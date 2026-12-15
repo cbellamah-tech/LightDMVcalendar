@@ -1,0 +1,256 @@
+import { get, list, loadMany } from "./db";
+import { today as todayYmd, addDays } from "./dates";
+import { r2, sum, totals } from "./money";
+import { getSettings } from "./setup";
+import {
+  addressLine, billMoney, billStatus, clientName, invoiceMoney, invoiceStatus, jobBilling, jobStatus, quoteStatus, requestStatus,
+} from "./status";
+import type { Client, Settings } from "./types";
+
+/* What each list and detail page shows: the records plus the figures a person would otherwise add up by hand. */
+
+export async function clientsView() {
+  const s = await getSettings();
+  const d = await loadMany(["clients", "invoices", "payments", "jobs", "quotes", "requests"]);
+  const bal = new Map<string, number>();
+  for (const inv of d.invoices) {
+    if (inv.status !== "sent") continue;
+    const m = invoiceMoney(inv, d.payments, s);
+    bal.set(inv.clientId, r2((bal.get(inv.clientId) ?? 0) + m.balance));
+  }
+  // Money paid with no invoice yet (deposits) is a credit on the account.
+  for (const p of d.payments) if (!p.invoiceId) bal.set(p.clientId, r2((bal.get(p.clientId) ?? 0) - p.amount));
+  const hasWork = new Set([...d.jobs.map((j) => j.clientId), ...d.invoices.map((i) => i.clientId)]);
+  const last = new Map<string, string>();
+  for (const r of [...d.jobs, ...d.quotes, ...d.requests, ...d.invoices]) {
+    const at = r.updatedAt || r.createdAt;
+    if (at > (last.get(r.clientId) ?? "")) last.set(r.clientId, at);
+  }
+  return d.clients.map((c) => ({
+    ...c, name: clientName(c), address: addressLine(c.properties[0] || c.billing), balance: bal.get(c.id) ?? 0,
+    lead: !hasWork.has(c.id), lastActivity: last.get(c.id) || c.updatedAt || c.createdAt,
+  })).sort((a, b) => (b.lastActivity || "").localeCompare(a.lastActivity || ""));
+}
+
+export async function requestsView() {
+  const d = await loadMany(["requests", "clients"]);
+  const cs = new Map(d.clients.map((c) => [c.id, c]));
+  const t = todayYmd();
+  return d.requests.map((r) => {
+    const c = cs.get(r.clientId);
+    const prop = c?.properties.find((p) => p.id === r.propertyId) || c?.properties[0];
+    return { ...r, clientName: clientName(c), address: addressLine(prop), view: requestStatus(r, t) };
+  }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function quotesView() {
+  const s = await getSettings();
+  const d = await loadMany(["quotes", "clients"]);
+  const cs = new Map(d.clients.map((c) => [c.id, c]));
+  const t = todayYmd();
+  return d.quotes.map((q) => {
+    const c = cs.get(q.clientId);
+    const prop = c?.properties.find((p) => p.id === q.propertyId) || c?.properties[0];
+    return { ...q, clientName: clientName(c), address: addressLine(prop), total: totals(q, s).total, view: quoteStatus(q, t) };
+  }).sort((a, b) => b.num - a.num);
+}
+
+export async function jobsView() {
+  const s = await getSettings();
+  const d = await loadMany(["jobs", "clients", "visits", "invoices"]);
+  const cs = new Map(d.clients.map((c) => [c.id, c]));
+  const t = todayYmd();
+  return d.jobs.map((j) => {
+    const c = cs.get(j.clientId);
+    const prop = c?.properties.find((p) => p.id === j.propertyId) || c?.properties[0];
+    const b = jobBilling(j, d.invoices, d.visits, s);
+    const jv = d.visits.filter((v) => v.jobId === j.id);
+    const next = jv.filter((v) => !v.completedAt).sort((a, b) => a.date.localeCompare(b.date))[0];
+    return {
+      ...j, clientName: clientName(c), address: addressLine(prop), total: b.total, toInvoice: b.toInvoice,
+      view: jobStatus(j, d.visits, b.toInvoice > 0, t), nextVisit: next?.date, visitCount: jv.length, doneCount: jv.filter((v) => v.completedAt).length,
+    };
+  }).sort((a, b) => b.num - a.num);
+}
+
+export async function invoicesView() {
+  const s = await getSettings();
+  const d = await loadMany(["invoices", "clients", "payments"]);
+  const cs = new Map(d.clients.map((c) => [c.id, c]));
+  const t = todayYmd();
+  return d.invoices.map((i) => {
+    const m = invoiceMoney(i, d.payments, s);
+    return { ...i, clientName: clientName(cs.get(i.clientId)), total: m.total, paid: m.paid, balance: m.balance, view: invoiceStatus(i, m.balance, t) };
+  }).sort((a, b) => b.num - a.num);
+}
+
+export async function paymentsView() {
+  const d = await loadMany(["payments", "clients", "invoices", "accounts"]);
+  const cs = new Map(d.clients.map((c) => [c.id, c]));
+  const inv = new Map(d.invoices.map((i) => [i.id, i]));
+  const acc = new Map(d.accounts.map((a) => [a.id, a.name]));
+  return d.payments.map((p) => ({ ...p, clientName: clientName(cs.get(p.clientId)), invoiceNum: p.invoiceId ? inv.get(p.invoiceId)?.num : undefined, depositName: p.depositTo ? acc.get(p.depositTo) : undefined }))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.num - a.num);
+}
+
+/** Everything on the calendar between two dates: visits, tasks, and request assessments. */
+export async function scheduleView(from: string, to: string) {
+  const d = await loadMany(["visits", "jobs", "clients", "requests", "members"]);
+  const cs = new Map(d.clients.map((c) => [c.id, c]));
+  const js = new Map(d.jobs.map((j) => [j.id, j]));
+  const t = todayYmd();
+  const items = d.visits.filter((v) => v.date >= from && v.date <= to).map((v) => {
+    const j = v.jobId ? js.get(v.jobId) : undefined;
+    const c = cs.get(v.clientId || j?.clientId || "");
+    const prop = c?.properties.find((p) => p.id === j?.propertyId) || c?.properties[0];
+    return {
+      type: "visit" as const, id: v.id, jobId: v.jobId, jobNum: j?.num, clientId: c?.id, clientName: c ? clientName(c) : "", title: v.title, date: v.date,
+      startTime: v.startTime, endTime: v.endTime, assignees: v.assignees, done: !!v.completedAt, late: !v.completedAt && v.date < t, address: addressLine(prop), kind: v.kind || "visit",
+      instructions: v.instructions, notes: v.notes,
+    };
+  });
+  for (const r of d.requests) {
+    const a = r.assessment;
+    if (!a?.start || r.status === "archived") continue;
+    const date = a.start.slice(0, 10);
+    if (date < from || date > to) continue;
+    const c = cs.get(r.clientId);
+    items.push({
+      type: "assessment" as any, id: r.id, jobId: undefined, jobNum: undefined, clientId: c?.id, clientName: clientName(c), title: `Assessment: ${r.title}`, date,
+      startTime: a.start.slice(11, 16) || undefined, endTime: a.end?.slice(11, 16) || undefined, assignees: a.assignees, done: !!a.completedAt, late: !a.completedAt && date < t,
+      address: addressLine(c?.properties.find((p) => p.id === r.propertyId) || c?.properties[0]), kind: "assessment" as any, instructions: r.details, notes: a.notes,
+    });
+  }
+  const unscheduled = d.jobs.filter((j) => j.status === "active" && !d.visits.some((v) => v.jobId === j.id)).map((j) => ({ id: j.id, num: j.num, title: j.title, clientName: clientName(cs.get(j.clientId)) }));
+  return { items: items.sort((a, b) => a.date.localeCompare(b.date) || (a.startTime || "99").localeCompare(b.startTime || "99")), unscheduled, members: d.members };
+}
+
+export async function clientDetail(id: string) {
+  const s = await getSettings();
+  const c = await get("clients", id);
+  if (!c) return null;
+  const d = await loadMany(["requests", "quotes", "jobs", "visits", "invoices", "payments", "activity"]);
+  const mine = <T extends { clientId?: string }>(xs: T[]) => xs.filter((x) => x.clientId === id);
+  const t = todayYmd();
+  const invoices = mine(d.invoices).map((i) => { const m = invoiceMoney(i, d.payments, s); return { ...i, total: m.total, balance: m.balance, view: invoiceStatus(i, m.balance, t) }; });
+  const payments = mine(d.payments);
+  const balance = r2(sum(invoices.filter((i) => i.status === "sent").map((i) => i.balance)) - sum(payments.filter((p) => !p.invoiceId).map((p) => p.amount)));
+  return {
+    client: { ...c, name: clientName(c) },
+    requests: mine(d.requests).map((r) => ({ ...r, view: requestStatus(r, t) })),
+    quotes: mine(d.quotes).map((q) => ({ ...q, total: totals(q, s).total, view: quoteStatus(q, t) })),
+    jobs: mine(d.jobs).map((j) => { const b = jobBilling(j, d.invoices, d.visits, s); return { ...j, total: b.total, view: jobStatus(j, d.visits, b.toInvoice > 0, t) }; }),
+    visits: d.visits.filter((v) => v.clientId === id).sort((a, b) => b.date.localeCompare(a.date)),
+    invoices, payments, balance,
+    lifetime: sum(payments.map((p) => p.amount)),
+    activity: d.activity.filter((a) => a.clientId === id).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50),
+  };
+}
+
+/** A job with its visits, invoices, time and costs (job costing). */
+export async function jobDetail(id: string, withCosts: boolean) {
+  const s = await getSettings();
+  const job = await get("jobs", id);
+  if (!job) return null;
+  const d = await loadMany(["visits", "invoices", "payments", "time", "members", "expenses", "bills", "clients", "quotes", "activity"]);
+  const c = d.clients.find((x) => x.id === job.clientId);
+  const t = todayYmd();
+  const visits = d.visits.filter((v) => v.jobId === id).sort((a, b) => a.date.localeCompare(b.date));
+  const b = jobBilling(job, d.invoices, d.visits, s);
+  const invoices = d.invoices.filter((i) => i.jobIds?.includes(id)).map((i) => { const m = invoiceMoney(i, d.payments, s); return { ...i, total: m.total, balance: m.balance, view: invoiceStatus(i, m.balance, t) }; });
+  const time = d.time.filter((x) => x.jobId === id);
+  const rate = new Map(d.members.map((m) => [m.id, m.costRate ?? 0]));
+  const labor = r2(sum(time.map((x) => (x.minutes / 60) * (rate.get(x.memberId) ?? 0))));
+  const expLines = [
+    ...d.expenses.filter((e) => !e.void).flatMap((e) => e.lines.filter((l) => l.jobId === id).map((l) => ({ id: e.id, kind: "expense", date: e.date, description: l.description || e.memo || e.payee || "Expense", amount: l.amount }))),
+    ...d.bills.filter((x) => !x.void).flatMap((x) => x.lines.filter((l) => l.jobId === id).map((l) => ({ id: x.id, kind: "bill", date: x.date, description: l.description || x.memo || "Bill", amount: l.amount }))),
+  ];
+  const expenses = sum(expLines.map((e) => e.amount));
+  const lineCost = totals(job, s).cost;
+  const revenue = invoices.length ? sum(invoices.filter((i) => i.status !== "void" && i.status !== "draft").map((i) => totals(i, s).subtotal - totals(i, s).discount)) : r2(totals(job, s).subtotal - totals(job, s).discount);
+  const cost = r2(lineCost + labor + expenses);
+  const deposits = d.payments.filter((p) => !p.invoiceId && (p.jobId === id || (job.quoteId && p.quoteId === job.quoteId)));
+  return {
+    job, client: c ? { ...c, name: clientName(c) } : null, visits, invoices, time, billing: b,
+    view: jobStatus(job, d.visits, b.toInvoice > 0, t),
+    quote: job.quoteId ? d.quotes.find((q) => q.id === job.quoteId) : undefined,
+    costing: withCosts ? { revenue, lineCost, labor, expenses, cost, profit: r2(revenue - cost), margin: revenue ? Math.round(((revenue - cost) / revenue) * 1000) / 10 : 0, expLines, hours: r2(sum(time.map((x) => x.minutes)) / 60) } : null,
+    deposits,
+    activity: d.activity.filter((a) => a.ref?.id === id || (a.ref?.col === "jobs" && a.ref.id === id)).sort((a, b) => b.at.localeCompare(a.at)),
+  };
+}
+
+export async function docWithClient(col: "quotes" | "invoices" | "requests", id: string) {
+  const s = await getSettings();
+  const rec: any = await get(col, id);
+  if (!rec) return null;
+  const c = await get("clients", rec.clientId);
+  const out: any = { rec, client: c ? { ...c, name: clientName(c) } : null, settings: pickPublicSettings(s) };
+  const t = todayYmd();
+  if (col === "quotes") {
+    out.totals = totals(rec, s);
+    out.view = quoteStatus(rec, t);
+    const pays = (await list("payments")).filter((p) => p.quoteId === id);
+    out.deposits = pays;
+  }
+  if (col === "invoices") {
+    const pays = (await list("payments")).filter((p) => p.invoiceId === id);
+    const m = invoiceMoney(rec, pays, s);
+    out.totals = m;
+    out.view = invoiceStatus(rec, m.balance, t);
+    out.payments = pays;
+    const jobs = (await list("jobs")).filter((j) => rec.jobIds?.includes(j.id));
+    out.jobs = jobs.map((j) => ({ id: j.id, num: j.num, title: j.title }));
+  }
+  if (col === "requests") out.view = requestStatus(rec, t);
+  out.activity = (await list("activity")).filter((a) => a.ref?.id === id).sort((a, b) => b.at.localeCompare(a.at));
+  return out;
+}
+
+export const pickPublicSettings = (s: Settings) => ({ company: s.company, taxRates: s.taxRates, paymentInstructions: s.paymentInstructions, hub: s.hub });
+
+/** The home page: today's work and everything waiting on someone. */
+export async function homeView() {
+  const s = await getSettings();
+  const t = todayYmd();
+  const d = await loadMany(["requests", "quotes", "jobs", "visits", "invoices", "payments", "clients", "members", "activity"]);
+  const cs = new Map<string, Client>(d.clients.map((c) => [c.id, c]));
+  const todays = d.visits.filter((v) => v.date === t).map((v) => ({ ...v, clientName: clientName(cs.get(v.clientId || "")) }));
+  const inv = d.invoices.map((i) => { const m = invoiceMoney(i, d.payments, s); return { i, m, v: invoiceStatus(i, m.balance, t) }; });
+  const jobs = d.jobs.map((j) => { const b = jobBilling(j, d.invoices, d.visits, s); return { j, b, v: jobStatus(j, d.visits, b.toInvoice > 0, t) }; });
+  const qs = d.quotes.map((q) => ({ q, v: quoteStatus(q, t), total: totals(q, s).total }));
+  const rs = d.requests.map((r) => ({ r, v: requestStatus(r, t) }));
+  const monthStart = t.slice(0, 8) + "01";
+  const followQuotes = qs.filter((x) => x.v.key === "sent" && x.q.sentAt && x.q.sentAt.slice(0, 10) <= addDays(t, -s.quoteFollowUpDays))
+    .map((x) => ({ id: x.q.id, num: x.q.num, title: x.q.title, clientName: clientName(cs.get(x.q.clientId)), sentAt: x.q.sentAt, total: x.total }));
+  const chaseInvoices = inv.filter((x) => x.v.key === "past_due").map((x) => ({ id: x.i.id, num: x.i.num, clientName: clientName(cs.get(x.i.clientId)), dueDate: x.i.dueDate, balance: x.m.balance }));
+  return {
+    today: t,
+    company: s.company.name,
+    visitsToday: todays.sort((a, b) => (a.startTime || "99").localeCompare(b.startTime || "99")),
+    workflow: {
+      requests: { new: rs.filter((x) => x.v.key === "new").length, assessments: rs.filter((x) => ["today", "upcoming", "overdue"].includes(x.v.key)).length, overdue: rs.filter((x) => x.v.key === "overdue").length },
+      quotes: { draft: qs.filter((x) => x.v.key === "draft").length, sent: qs.filter((x) => x.v.key === "sent").length, changes: qs.filter((x) => x.v.key === "changes").length, approved: qs.filter((x) => x.v.key === "approved").length, approvedValue: sum(qs.filter((x) => x.v.key === "approved").map((x) => x.total)), sentValue: sum(qs.filter((x) => x.v.key === "sent").map((x) => x.total)) },
+      jobs: { today: jobs.filter((x) => x.v.key === "today").length, late: jobs.filter((x) => x.v.key === "late").length, action: jobs.filter((x) => x.v.key === "action_required").length, unscheduled: jobs.filter((x) => x.v.key === "unscheduled").length, toInvoice: jobs.filter((x) => x.v.key === "requires_invoicing").length, toInvoiceValue: sum(jobs.map((x) => x.b.toInvoice)) },
+      invoices: { draft: inv.filter((x) => x.v.key === "draft").length, awaiting: inv.filter((x) => x.v.key === "awaiting").length, pastDue: inv.filter((x) => x.v.key === "past_due").length, owed: sum(inv.filter((x) => ["awaiting", "past_due"].includes(x.v.key)).map((x) => x.m.balance)), pastDueValue: sum(inv.filter((x) => x.v.key === "past_due").map((x) => x.m.balance)) },
+    },
+    money: {
+      collectedMonth: sum(d.payments.filter((p) => p.date >= monthStart && p.date <= t).map((p) => p.amount)),
+      invoicedMonth: sum(inv.filter((x) => x.i.issueDate && x.i.issueDate >= monthStart && x.i.issueDate <= t && ["sent", "bad_debt"].includes(x.i.status)).map((x) => x.m.total)),
+      // Booked: approved quotes plus active jobs not yet invoiced.
+      upcoming: sum(jobs.filter((x) => x.j.status === "active").map((x) => Math.max(0, x.b.total - x.b.invoiced))),
+    },
+    followQuotes, chaseInvoices,
+    activity: d.activity.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 15),
+    counts: { clients: d.clients.length, members: d.members.length },
+    onboarded: !!s.onboarded,
+  };
+}
+
+export async function billsView() {
+  const d = await loadMany(["bills", "billpays", "vendors"]);
+  const vs = new Map(d.vendors.map((v) => [v.id, v.name]));
+  const t = todayYmd();
+  return d.bills.map((b) => { const m = billMoney(b, d.billpays); return { ...b, vendorName: vs.get(b.vendorId) || "Vendor", ...m, view: billStatus(b, m.balance, t) }; })
+    .sort((a, b) => b.date.localeCompare(a.date));
+}

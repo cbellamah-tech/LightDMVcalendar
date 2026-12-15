@@ -68,3 +68,16 @@ a, button { -webkit-tap-highlight-color: transparent; }
 
 /* Leaflet sets z-indexes up to 1000 inside the map; keep them inside the map so menus and sheets sit on top. */
 .leaflet-container { isolation: isolate; z-index: 0; }
+
+/* CRM: the business's own accent color, set on the CRM frame from Settings > Company. */
+.crm-root { --crm-accent: #0F766E; }
+.crm-accent-bg { background: var(--crm-accent); }
+.crm-accent-text { color: var(--crm-accent); }
+.crm-accent-border { border-color: var(--crm-accent); }
+.crm-accent-soft { background: color-mix(in srgb, var(--crm-accent) 9%, white); }
+.crm-root .crm-card { box-shadow: 0 1px 2px rgba(15,27,51,.04); }
+@media print {
+  .crm-root aside, .crm-root header, .no-print { display: none !important; }
+  .crm-root main { padding: 0 !important; margin: 0 !important; }
+  body { background: white !important; }
+}

@@ -1,0 +1,306 @@
+import { get, list, loadMany, newId, nowIso, put } from "./db";
+import { addDays, today } from "./dates";
+import { money, r2, sum, totals, termsDays } from "./money";
+import { getSettings } from "./setup";
+import { logActivity, saveRecord } from "./save";
+import { clientName, invoiceMoney, jobBilling } from "./status";
+import type { Invoice, Job, LineItem, Payment, Quote, WorkRequest, Client, TimeEntry, Settings } from "./types";
+
+/* The buttons: send, approve, convert, close, invoice, take a payment, clock in. Each one does every step a
+   person would otherwise do by hand, and leaves a line in the activity feed. */
+
+export type Draft = { to?: string; phone?: string; subject: string; body: string; link: string };
+
+const copyItems = (items: LineItem[], keepUnselected = false): LineItem[] =>
+  items.filter((l) => keepUnselected || !l.optional || l.selected).map((l) => ({ ...l, id: newId("li_"), optional: undefined, selected: undefined }));
+
+export const hubLink = (origin: string, c: Pick<Client, "hubToken">, path = "") => `${origin}/hub/${c.hubToken}${path}`;
+
+function fill(tpl: string, vars: Record<string, string>) {
+  return tpl.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+}
+
+function draftFor(kind: "quote" | "invoice", doc: Quote | Invoice, c: Client, s: Settings, origin: string, amount: number, extra = ""): Draft {
+  const link = hubLink(origin, c, `/${kind}/${doc.id}`);
+  const first = c.firstName || clientName(c);
+  const msg = (kind === "quote" ? (doc as Quote).message || s.quoteMessage : (doc as Invoice).message || s.invoiceMessage) || "";
+  const subject = kind === "quote" ? `Quote #${doc.num} from ${s.company.name}` : `Invoice #${doc.num} from ${s.company.name}`;
+  const body = fill(`Hi {first},\n\n${msg}\n\n${kind === "quote" ? "Quote" : "Invoice"} #{num}: {amount}${extra}\nView it here: {link}\n\nThank you,\n{company}${s.company.phone ? `\n${s.company.phone}` : ""}`,
+    { first, num: String(doc.num), amount: money(amount), link, company: s.company.name });
+  return { to: c.email, phone: c.phone, subject, body, link };
+}
+
+export async function act(action: string, p: any, ctx: { who: string; origin: string; owner: boolean; memberId?: string }): Promise<any> {
+  const s = await getSettings();
+  const t = today();
+  switch (action) {
+    /* ---------- Requests ---------- */
+    case "request.toQuote": {
+      const r = await need<WorkRequest>("requests", p.id);
+      const q = await saveRecord("quotes", { clientId: r.clientId, propertyId: r.propertyId, requestId: r.id, title: r.title, items: [], notes: r.details, status: "draft" } as Partial<Quote>, ctx.who);
+      await put("requests", { ...r, quoteId: q.id, status: "converted", updatedAt: nowIso() });
+      await logActivity("converted", `Request #${r.num} turned into quote #${q.num}`, { col: "quotes", id: q.id }, r.clientId, ctx.who);
+      return { id: q.id, col: "quotes" };
+    }
+    case "request.toJob": {
+      const r = await need<WorkRequest>("requests", p.id);
+      const j = await saveRecord("jobs", { clientId: r.clientId, propertyId: r.propertyId, requestId: r.id, title: r.title, instructions: r.details, items: [], kind: "one_off", billing: "on_close", assignees: [] } as Partial<Job>, ctx.who);
+      await put("requests", { ...r, jobId: j.id, status: "converted", updatedAt: nowIso() });
+      await logActivity("converted", `Request #${r.num} turned into job #${j.num}`, { col: "jobs", id: j.id }, r.clientId, ctx.who);
+      return { id: j.id, col: "jobs" };
+    }
+    case "request.completeAssessment": {
+      const r = await need<WorkRequest>("requests", p.id);
+      await put("requests", { ...r, status: "done", assessment: { ...(r.assessment ?? { start: `${t}T09:00`, assignees: [] }), completedAt: p.undo ? undefined : nowIso() }, updatedAt: nowIso() });
+      return { ok: true };
+    }
+
+    /* ---------- Quotes ---------- */
+    case "quote.send": {
+      const q = await need<Quote>("quotes", p.id);
+      const c = await need<Client>("clients", q.clientId);
+      const tt = totals(q, s);
+      const extra = tt.deposit ? `\nDeposit to book: ${money(tt.deposit)}` : "";
+      if (p.markSent !== false) {
+        await put("quotes", { ...q, status: q.status === "draft" || q.status === "changes" ? "sent" : q.status, sentAt: nowIso(), expiresAt: q.expiresAt || addDays(t, s.quoteExpiryDays || 30), updatedAt: nowIso() });
+        await logActivity("sent", `Quote #${q.num} sent (${money(tt.total)})`, { col: "quotes", id: q.id }, q.clientId, ctx.who);
+      }
+      return { draft: draftFor("quote", q, c, s, ctx.origin, tt.total, extra) };
+    }
+    case "quote.approve": {
+      const q = await need<Quote>("quotes", p.id);
+      await put("quotes", { ...q, status: "approved", approvedAt: nowIso(), approvedBy: p.by || `${ctx.who} (for the client)`, updatedAt: nowIso() });
+      await logActivity("approved", `Quote #${q.num} marked approved`, { col: "quotes", id: q.id }, q.clientId, ctx.who);
+      return { ok: true };
+    }
+    case "quote.status": {
+      const q = await need<Quote>("quotes", p.id);
+      const allowed = ["draft", "sent", "changes", "approved", "archived"];
+      if (!allowed.includes(p.status)) throw new Error("Unknown status");
+      await put("quotes", { ...q, status: p.status, updatedAt: nowIso() });
+      await logActivity("status", `Quote #${q.num} set to ${p.status}`, { col: "quotes", id: q.id }, q.clientId, ctx.who);
+      return { ok: true };
+    }
+    case "quote.convert": {
+      const q = await need<Quote>("quotes", p.id);
+      if (q.jobId && (await get("jobs", q.jobId))) return { id: q.jobId, col: "jobs" };
+      const j = await saveRecord("jobs", {
+        clientId: q.clientId, propertyId: q.propertyId, quoteId: q.id, requestId: q.requestId, title: q.title, items: copyItems(q.items),
+        discount: q.discount, taxRateId: q.taxRateId, kind: "one_off", billing: "on_close", assignees: [], instructions: q.message ? undefined : undefined, notes: q.notes,
+      } as Partial<Job>, ctx.who);
+      await put("quotes", { ...q, status: "converted", jobId: j.id, approvedAt: q.approvedAt || nowIso(), updatedAt: nowIso() });
+      for (const pay of (await list("payments")).filter((x) => x.quoteId === q.id && !x.jobId)) await put("payments", { ...pay, jobId: j.id });
+      await logActivity("converted", `Quote #${q.num} converted to job #${j.num}`, { col: "jobs", id: j.id }, q.clientId, ctx.who);
+      return { id: j.id, col: "jobs" };
+    }
+    case "quote.duplicate": {
+      const q = await need<Quote>("quotes", p.id);
+      const n = await saveRecord("quotes", { clientId: p.clientId || q.clientId, propertyId: p.clientId ? undefined : q.propertyId, title: q.title, items: copyItems(q.items, true).map((l, i) => ({ ...l, optional: q.items[i]?.optional, selected: undefined })), discount: q.discount, taxRateId: q.taxRateId, deposit: q.deposit, message: q.message, notes: q.notes, status: "draft" } as Partial<Quote>, ctx.who);
+      return { id: n.id, col: "quotes" };
+    }
+
+    /* ---------- Jobs and visits ---------- */
+    case "job.close": {
+      const j = await need<Job>("jobs", p.id);
+      const vs = (await list("visits")).filter((v) => v.jobId === j.id && !v.completedAt);
+      for (const v of vs) if (p.completeVisits !== false && v.date <= t) await put("visits", { ...v, completedAt: nowIso(), completedBy: ctx.who });
+      await put("jobs", { ...j, status: "closed", closedAt: nowIso(), updatedAt: nowIso() });
+      await logActivity("closed", `Job #${j.num} closed`, { col: "jobs", id: j.id }, j.clientId, ctx.who);
+      if (p.invoice) return act("invoice.fromJob", { jobId: j.id }, ctx);
+      return { ok: true };
+    }
+    case "job.reopen": {
+      const j = await need<Job>("jobs", p.id);
+      await put("jobs", { ...j, status: "active", closedAt: undefined, updatedAt: nowIso() });
+      return { ok: true };
+    }
+    case "job.archive": {
+      const j = await need<Job>("jobs", p.id);
+      await put("jobs", { ...j, status: p.undo ? "closed" : "archived", updatedAt: nowIso() });
+      return { ok: true };
+    }
+    case "job.checklist": {
+      const j = await need<Job>("jobs", p.id);
+      await put("jobs", { ...j, checklist: (j.checklist ?? []).map((c) => (c.id === p.itemId ? { ...c, done: !!p.done } : c)), updatedAt: nowIso() });
+      return { ok: true };
+    }
+    case "visit.complete": {
+      const v = await need<any>("visits", p.id);
+      await put("visits", { ...v, completedAt: p.undo ? undefined : nowIso(), completedBy: p.undo ? undefined : ctx.who, notes: p.notes ?? v.notes });
+      if (v.jobId && !p.undo) {
+        const j = await get("jobs", v.jobId);
+        if (j) await logActivity("visit", `Visit on ${v.date} completed (job #${j.num})`, { col: "jobs", id: j.id }, j.clientId, ctx.who);
+      }
+      return { ok: true };
+    }
+    case "visit.move": {
+      const v = await need<any>("visits", p.id);
+      const next = { ...v, date: p.date ?? v.date, startTime: p.startTime ?? v.startTime, endTime: p.endTime ?? v.endTime, assignees: p.assignees ?? v.assignees };
+      await put("visits", next);
+      if (v.jobId) {
+        const j = await get("jobs", v.jobId);
+        // A one-off job's dates follow its only visit.
+        if (j && j.kind === "one_off") await put("jobs", { ...j, startDate: next.date, startTime: next.startTime, endTime: next.endTime, assignees: next.assignees, updatedAt: nowIso() });
+      }
+      return { ok: true };
+    }
+    case "assessment.move": {
+      const r = await need<WorkRequest>("requests", p.id);
+      const a = r.assessment ?? { start: "", assignees: [] };
+      const time = p.startTime ?? a.start.slice(11, 16) ?? "";
+      await put("requests", { ...r, assessment: { ...a, start: `${p.date}${time ? `T${time}` : ""}`, end: p.endTime ? `${p.date}T${p.endTime}` : a.end, assignees: p.assignees ?? a.assignees }, updatedAt: nowIso() });
+      return { ok: true };
+    }
+
+    /* ---------- Invoices ---------- */
+    case "invoice.fromJob": {
+      const j = await need<Job>("jobs", p.jobId);
+      const d = await loadMany(["invoices", "visits", "payments"]);
+      const b = jobBilling(j, d.invoices, d.visits, s);
+      let items = copyItems(j.items);
+      let visitIds: string[] | undefined;
+      if (j.billing === "per_visit") {
+        const vs = d.visits.filter((v) => v.jobId === j.id && v.completedAt && !v.invoiceId);
+        if (vs.length) {
+          visitIds = vs.map((v) => v.id);
+          items = vs.flatMap((v) => copyItems(j.items).map((l) => ({ ...l, id: newId("li_"), description: [l.description, `Visit ${v.date}`].filter(Boolean).join("\n") })));
+        }
+      }
+      if (!items.length) items = [{ id: newId("li_"), name: j.title, qty: 1, unitPrice: b.toInvoice || b.total, taxable: true }];
+      const inv = await saveRecord("invoices", {
+        clientId: j.clientId, propertyId: j.propertyId, jobIds: [j.id], visitIds, subject: j.title, items, discount: j.discount, taxRateId: j.taxRateId, status: "draft", terms: s.defaultTerms,
+      } as Partial<Invoice>, ctx.who);
+      for (const id of visitIds ?? []) { const v = d.visits.find((x) => x.id === id)!; await put("visits", { ...v, invoiceId: inv.id }); }
+      // Deposits taken on the quote or job come off this invoice.
+      for (const pay of d.payments.filter((x) => !x.invoiceId && (x.jobId === j.id || (j.quoteId && x.quoteId === j.quoteId)))) {
+        await put("payments", { ...pay, invoiceId: inv.id, appliedDate: t > pay.date ? t : pay.date });
+      }
+      return { id: inv.id, col: "invoices" };
+    }
+    case "invoice.batch": {
+      const ids: string[] = Array.isArray(p.jobIds) ? p.jobIds : [];
+      const made: string[] = [];
+      for (const id of ids) made.push((await act("invoice.fromJob", { jobId: id }, ctx)).id);
+      return { ids: made };
+    }
+    case "invoice.send": {
+      const inv = await need<Invoice>("invoices", p.id);
+      const c = await need<Client>("clients", inv.clientId);
+      const issued = inv.issueDate || t;
+      const next: Invoice = { ...inv, status: inv.status === "draft" ? "sent" : inv.status, issueDate: issued, dueDate: inv.terms === "custom" && inv.dueDate ? inv.dueDate : addDays(issued, termsDays(inv.terms)), sentAt: p.markSent === false ? inv.sentAt : nowIso(), updatedAt: nowIso() };
+      await put("invoices", next);
+      const m = invoiceMoney(next, await list("payments"), s);
+      if (p.markSent !== false) await logActivity("sent", `Invoice #${inv.num} sent (${money(m.total)})`, { col: "invoices", id: inv.id }, inv.clientId, ctx.who);
+      const extra = m.paid ? `\nPaid so far: ${money(m.paid)}. Balance: ${money(m.balance)}` : "";
+      const draft = draftFor("invoice", next, c, s, ctx.origin, m.total, `${extra}\nDue: ${next.dueDate}`);
+      if (s.paymentInstructions) draft.body = draft.body.replace("\n\nThank you,", `\n\n${s.paymentInstructions}\n\nThank you,`);
+      return { draft };
+    }
+    case "invoice.remind": {
+      const inv = await need<Invoice>("invoices", p.id);
+      const c = await need<Client>("clients", inv.clientId);
+      const m = invoiceMoney(inv, await list("payments"), s);
+      const d = draftFor("invoice", inv, c, s, ctx.origin, m.balance, `\nDue: ${inv.dueDate}`);
+      d.subject = `Reminder: invoice #${inv.num} from ${s.company.name}`;
+      d.body = d.body.replace(/^Hi (.*?),\n\n[\s\S]*?\n\nInvoice/, `Hi $1,\n\nA friendly reminder that this invoice has a balance of ${money(m.balance)}.\n\nInvoice`);
+      await logActivity("reminder", `Reminder for invoice #${inv.num}`, { col: "invoices", id: inv.id }, inv.clientId, ctx.who);
+      return { draft: d };
+    }
+    case "invoice.status": {
+      const inv = await need<Invoice>("invoices", p.id);
+      if (!["draft", "sent", "bad_debt", "void"].includes(p.status)) throw new Error("Unknown status");
+      const next: Invoice = { ...inv, status: p.status, updatedAt: nowIso() };
+      if (p.status === "sent" && !next.issueDate) { next.issueDate = t; next.dueDate = addDays(t, termsDays(inv.terms)); }
+      if (p.status === "bad_debt") next.badDebtDate = t;
+      if (p.status === "void") {
+        const pays = (await list("payments")).filter((x) => x.invoiceId === inv.id);
+        if (pays.length) throw new Error("Remove or refund this invoice's payments before voiding it.");
+        for (const v of (await list("visits")).filter((v) => v.invoiceId === inv.id)) await put("visits", { ...v, invoiceId: undefined });
+      }
+      await put("invoices", next);
+      await logActivity("status", `Invoice #${inv.num} marked ${p.status.replace("_", " ")}`, { col: "invoices", id: inv.id }, inv.clientId, ctx.who);
+      return { ok: true };
+    }
+
+    /* ---------- Payments ---------- */
+    case "payment.record": {
+      const amount = r2(Number(p.amount));
+      if (!amount) throw new Error("Enter an amount.");
+      let clientId = p.clientId;
+      let inv: Invoice | null = null;
+      if (p.invoiceId) { inv = await need<Invoice>("invoices", p.invoiceId); clientId = inv.clientId; }
+      if (p.quoteId && !clientId) clientId = (await need<Quote>("quotes", p.quoteId)).clientId;
+      if (!clientId) throw new Error("Pick a client.");
+      const pay = await saveRecord("payments", {
+        clientId, invoiceId: inv?.id, quoteId: p.quoteId, jobId: p.jobId, amount, tip: p.tip, method: p.method, date: p.date || t, reference: p.reference, notes: p.notes, depositTo: p.depositTo,
+      } as Partial<Payment>, ctx.who);
+      if (inv && inv.status === "draft") await put("invoices", { ...inv, status: "sent", issueDate: inv.issueDate || pay.date, dueDate: inv.dueDate || addDays(pay.date, termsDays(inv.terms)), updatedAt: nowIso() });
+      await logActivity("payment", `${money(amount)} payment${inv ? ` on invoice #${inv.num}` : p.quoteId ? " (deposit)" : ""} by ${p.method || "other"}`, { col: inv ? "invoices" : "payments", id: inv?.id || pay.id }, clientId, ctx.who);
+      return { id: pay.id, col: "payments" };
+    }
+    case "payment.refund": {
+      const orig = await need<Payment>("payments", p.id);
+      const amount = r2(Math.abs(Number(p.amount ?? orig.amount)));
+      if (amount > orig.amount) throw new Error("A refund can't be more than the payment.");
+      const ref = await saveRecord("payments", { clientId: orig.clientId, invoiceId: orig.invoiceId, quoteId: orig.quoteId, jobId: orig.jobId, amount: -amount, method: orig.method, date: p.date || t, reference: `Refund of payment #${orig.num}`, depositTo: orig.depositTo === "acc_undeposited" ? "acc_checking" : orig.depositTo } as Partial<Payment>, ctx.who);
+      await logActivity("refund", `${money(amount)} refunded`, { col: "payments", id: ref.id }, orig.clientId, ctx.who);
+      return { id: ref.id };
+    }
+    case "payment.apply": {
+      const pay = await need<Payment>("payments", p.id);
+      const inv = await need<Invoice>("invoices", p.invoiceId);
+      if (inv.clientId !== pay.clientId) throw new Error("That invoice is for another client.");
+      await put("payments", { ...pay, invoiceId: inv.id, appliedDate: t > pay.date ? t : pay.date });
+      return { ok: true };
+    }
+
+    /* ---------- Time ---------- */
+    case "time.clockIn": {
+      const memberId = p.memberId || ctx.memberId;
+      if (!memberId) throw new Error("Pick who is clocking in.");
+      const running = (await list("time")).find((x) => x.memberId === memberId && x.start && !x.end);
+      if (running) throw new Error("Already clocked in. Clock out first.");
+      const e: TimeEntry = { id: newId("ti_"), memberId, jobId: p.jobId, visitId: p.visitId, date: t, start: nowIso(), minutes: 0, notes: p.notes, createdAt: nowIso() };
+      await put("time", e);
+      return { id: e.id };
+    }
+    case "time.clockOut": {
+      const all = await list("time");
+      const e = p.id ? all.find((x) => x.id === p.id) : all.find((x) => x.memberId === (p.memberId || ctx.memberId) && x.start && !x.end);
+      if (!e) throw new Error("Not clocked in.");
+      const end = nowIso();
+      await put("time", { ...e, end, minutes: Math.max(1, Math.round((Date.parse(end) - Date.parse(e.start!)) / 60000)) });
+      return { ok: true };
+    }
+
+    /* ---------- Clients ---------- */
+    case "client.archive": {
+      const c = await need<Client>("clients", p.id);
+      await put("clients", { ...c, archived: !p.undo, updatedAt: nowIso() });
+      return { ok: true };
+    }
+    case "client.newHubLink": {
+      const c = await need<Client>("clients", p.id);
+      const { newToken } = await import("./db");
+      await put("clients", { ...c, hubToken: newToken(), updatedAt: nowIso() });
+      return { ok: true };
+    }
+    case "client.hubLink": {
+      const c = await need<Client>("clients", p.id);
+      return { link: hubLink(ctx.origin, c) };
+    }
+    case "client.note": {
+      await logActivity("note", String(p.text || "").slice(0, 2000), p.ref, p.clientId, ctx.who);
+      return { ok: true };
+    }
+  }
+  throw new Error(`Unknown action ${action}`);
+}
+
+async function need<T>(col: any, id: string): Promise<T> {
+  const r = await get(col, id);
+  if (!r) throw new Error("That record no longer exists.");
+  return r as T;
+}
+
+export { sum };

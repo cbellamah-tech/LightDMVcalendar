@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { COOKIE, verifySession } from "./lib/session";
 
+// /hub/ is a client's private CRM page (long random link) and /book the public work-request form.
 // The bot drop box checks its own key; the crons check CRON_SECRET; the callbacks check the session themselves; /r/ is a review card tapped by a customer's phone; /t/ is a customer's live tracker link.
-const PUBLIC = ["/login", "/api/auth/", "/api/jobber/callback", "/api/jobber/cron", "/api/marketing/bot", "/api/marketing/cron", "/api/bots/cron", "/api/marketing/linkedin/cron", "/api/jobs/crew-notes/cron", "/api/marketing/runner/", "/api/google/callback", "/api/customers/run", "/api/mockups/runner", "/api/public/", "/manifest.webmanifest", "/icon", "/r/", "/t/", "/api/t/"];
-const OWNER_ONLY = ["/tracker", "/api/track", "/calendar", "/api/board", "/insurance", "/api/insurance", "/people", "/api/people", "/settings", "/api/jobber", "/marketing", "/api/marketing", "/api/google", "/briefing", "/reviews", "/api/reviews", "/calls", "/api/calls"];
+const PUBLIC = ["/login", "/api/auth/", "/api/jobber/callback", "/api/jobber/cron", "/api/marketing/bot", "/api/marketing/cron", "/api/bots/cron", "/api/marketing/linkedin/cron", "/api/jobs/crew-notes/cron", "/api/marketing/runner/", "/api/google/callback", "/api/customers/run", "/api/mockups/runner", "/api/public/", "/hub/", "/api/hub/", "/book", "/api/book", "/manifest.webmanifest", "/icon", "/r/", "/t/", "/api/t/"];
+const OWNER_ONLY = ["/crm", "/api/crm", "/tracker", "/api/track", "/calendar", "/api/board", "/insurance", "/api/insurance", "/people", "/api/people", "/settings", "/api/jobber", "/marketing", "/api/marketing", "/api/google", "/briefing", "/reviews", "/api/reviews", "/calls", "/api/calls"];
 
 // Crew leads and crew see their home page, their own jobs and the install course, nothing else.
-const CREW_OK = ["/", "/jobs", "/api/jobs", "/install", "/api/install", "/api/me", "/api/upload", "/api/photos", "/api/training/img"];
+const CREW_OK = ["/", "/jobs", "/api/jobs", "/install", "/api/install", "/api/me", "/api/upload", "/api/photos", "/api/training/img", "/crm/work", "/api/crm/work", "/api/crm/boot"];
 // Crew leads also see their crew's course progress and sign people off.
 const CREW_NEVER = ["/install/team", "/api/install/team", "/api/install/signoff"];
 
@@ -14,7 +15,7 @@ const CREW_NEVER = ["/install/team", "/api/install/team", "/api/install/signoff"
 const SIGNS_OK = ["/signs", "/api/signs", "/api/me", "/api/upload", "/api/photos", "/api/geocode"];
 
 // Owners only, not the manager either.
-const STRICT_OWNER = ["/bots", "/api/bots", "/calendar", "/api/board", "/insurance", "/api/insurance", "/costs", "/api/costs", "/expenses", "/api/expenses", "/customers", "/api/customers"];
+const STRICT_OWNER = ["/crm/books", "/bots", "/api/bots", "/calendar", "/api/board", "/insurance", "/api/insurance", "/costs", "/api/costs", "/expenses", "/api/expenses", "/customers", "/api/customers"];
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
