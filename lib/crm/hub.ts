@@ -4,7 +4,8 @@ import { r2, totals } from "./money";
 import { getSettings } from "./setup";
 import { logActivity, saveRecord } from "./save";
 import { clientName, invoiceMoney, invoiceStatus, quoteStatus, addressLine } from "./status";
-import type { Client, Quote, WorkRequest, Payment } from "./types";
+import type { Client, Quote, WorkRequest } from "./types";
+import { confirmSession, createCheckout, stripeKey } from "./stripe";
 
 /* The client hub: a private page per client (no password, a long random link) where they approve quotes,
    pick optional extras, ask for changes, see visits, pay invoices and ask for new work. */
@@ -22,18 +23,18 @@ export async function hubView(token: string) {
   const t = today();
   const quotes = d.quotes.filter((q) => q.clientId === c.id && !["draft", "archived"].includes(q.status)).map((q) => ({
     id: q.id, num: q.num, title: q.title, status: q.status, view: quoteStatus(q, t), items: q.items, discount: q.discount, taxRateId: q.taxRateId, deposit: q.deposit,
-    message: q.message, sentAt: q.sentAt, approvedAt: q.approvedAt, approvedBy: q.approvedBy, expiresAt: q.expiresAt, totals: totals(q, s), changesNote: q.changesNote,
-    depositPaid: r2(d.payments.filter((p) => p.quoteId === q.id).reduce((a, p) => a + p.amount, 0)),
+    message: q.message, sentAt: q.sentAt, approvedAt: q.approvedAt, approvedBy: q.approvedBy, expiresAt: q.expiresAt, totals: totals(q, s), changesNote: q.changesNote, intro: q.intro, introImage: q.introImage, contract: q.contract,
+    depositPaid: r2(d.payments.filter((p) => p.quoteId === q.id && p.status !== "failed").reduce((a, p) => a + p.amount, 0)),
   })).sort((a, b) => b.num - a.num);
   const invoices = d.invoices.filter((i) => i.clientId === c.id && ["sent", "bad_debt"].includes(i.status)).map((i) => {
     const m = invoiceMoney(i, d.payments, s);
-    return { id: i.id, num: i.num, subject: i.subject, items: i.items, discount: i.discount, taxRateId: i.taxRateId, issueDate: i.issueDate, dueDate: i.dueDate, message: i.message, totals: m, view: invoiceStatus(i, m.balance, t), payments: d.payments.filter((p) => p.invoiceId === i.id).map((p) => ({ date: p.date, amount: p.amount, method: p.method })) };
+    return { id: i.id, num: i.num, subject: i.subject, items: i.items, discount: i.discount, taxRateId: i.taxRateId, issueDate: i.issueDate, dueDate: i.dueDate, message: i.message, contract: i.contract, show: i.show, allowPartial: !!i.allowPartial, totals: m, view: invoiceStatus(i, m.balance, t), payments: d.payments.filter((p) => p.invoiceId === i.id).filter((p) => p.status !== "failed").map((p) => ({ date: p.date, amount: p.amount, method: p.method, status: p.status })) };
   }).sort((a, b) => b.num - a.num);
   const visits = s.hub.showVisits ? d.visits.filter((v) => v.clientId === c.id && v.date >= t && !v.completedAt).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 20).map((v) => ({ id: v.id, title: v.title, date: v.date, startTime: v.startTime, endTime: v.endTime })) : [];
   const done = d.visits.filter((v) => v.clientId === c.id && v.completedAt).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map((v) => ({ id: v.id, title: v.title, date: v.date }));
   const requests = d.requests.filter((r) => r.clientId === c.id && r.status !== "archived").map((r) => ({ id: r.id, num: r.num, title: r.title, createdAt: r.createdAt, status: r.status })).slice(0, 10);
   return {
-    company: s.company, hub: s.hub, paymentInstructions: s.paymentInstructions, taxRates: s.taxRates, online: !!process.env.STRIPE_SECRET_KEY && s.hub.payOnline,
+    company: s.company, hub: s.hub, paymentInstructions: s.paymentInstructions, taxRates: s.taxRates, online: !!(await stripeKey()) && s.hub.payOnline, payments: s.payments,
     client: { name: clientName(c), firstName: c.firstName, email: c.email, phone: c.phone, address: addressLine(c.properties[0] || c.billing), properties: c.properties.map((p) => ({ id: p.id, label: addressLine(p) })) },
     quotes, invoices, visits, done, requests,
     balance: r2(invoices.reduce((a, i) => a + (i.view.key === "paid" ? 0 : i.totals.balance), 0)),
@@ -87,67 +88,42 @@ export async function hubAct(token: string, action: string, p: any, origin: stri
   throw new Error("Unknown action");
 }
 
-/* Online card payments through Stripe, only when the business has put a Stripe key in. Without one the hub shows
-   the business's own payment instructions instead. */
-async function stripe(path: string, body?: Record<string, string>) {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) throw new Error("Online payment isn't turned on.");
-  const res = await fetch(`https://api.stripe.com/v1/${path}`, {
-    method: body ? "POST" : "GET",
-    headers: { authorization: `Bearer ${key}`, ...(body ? { "content-type": "application/x-www-form-urlencoded" } : {}) },
-    body: body ? new URLSearchParams(body).toString() : undefined,
-  });
-  const j = await res.json();
-  if (!res.ok) throw new Error(j?.error?.message || "Payment service error");
-  return j;
-}
-
+/* Online payments go through lib/crm/stripe.ts (Stripe Checkout). Without Stripe connected the hub shows the
+   business's own payment instructions instead. */
 async function startCheckout(c: Client, p: any, origin: string) {
   const s = await getSettings();
   let amount = 0;
   let label = "";
-  const meta: Record<string, string> = { client: c.id };
+  let methods: ("card" | "ach")[] = [];
+  const back = `${origin}/hub/${c.hubToken}`;
+  const tip = s.payments.tips && Number(p.tip) > 0 ? r2(Math.min(Number(p.tip), 10000)) : 0;
   if (p.kind === "invoice") {
     const inv = (await list("invoices")).find((i) => i.id === p.id && i.clientId === c.id && i.status === "sent");
     if (!inv) throw new Error("This invoice can't be paid online.");
-    amount = invoiceMoney(inv, await list("payments"), s).balance;
+    const bal = invoiceMoney(inv, await list("payments"), s).balance;
+    amount = inv.allowPartial && Number(p.amount) > 0 ? Math.min(r2(Number(p.amount)), bal) : bal;
     label = `Invoice #${inv.num}`;
-    meta.invoice = inv.id;
-  } else {
-    const q = (await list("quotes")).find((x) => x.id === p.id && x.clientId === c.id && x.status === "approved");
-    if (!q) throw new Error("This deposit can't be paid online.");
-    const paid = (await list("payments")).filter((x) => x.quoteId === q.id).reduce((a, x) => a + x.amount, 0);
-    amount = r2(totals(q, s).deposit - paid);
-    label = `Deposit for quote #${q.num}`;
-    meta.quote = q.id;
+    if (inv.allowCard ?? s.payments.invoiceCard) methods.push("card");
+    if (inv.allowAch ?? s.payments.invoiceAch) methods.push("ach");
+    const ses = await createCheckout({ clientId: c.id, invoiceIds: [inv.id], amount, tip, label, email: c.email, methods, successUrl: `${back}/invoice/${inv.id}?paid={CHECKOUT_SESSION_ID}`, cancelUrl: `${back}/invoice/${inv.id}`, by: "Client hub" });
+    return { url: ses.url };
   }
-  if (amount <= 0) throw new Error("Nothing to pay.");
-  const back = `${origin}/hub/${c.hubToken}`;
-  const body: Record<string, string> = {
-    mode: "payment",
-    success_url: `${back}?paid={CHECKOUT_SESSION_ID}`,
-    cancel_url: back,
-    "line_items[0][quantity]": "1",
-    "line_items[0][price_data][currency]": "usd",
-    "line_items[0][price_data][unit_amount]": String(Math.round(amount * 100)),
-    "line_items[0][price_data][product_data][name]": `${s.company.name}: ${label}`,
-  };
-  if (c.email) body.customer_email = c.email;
-  for (const [k, v] of Object.entries(meta)) body[`metadata[${k}]`] = v;
-  const session = await stripe("checkout/sessions", body);
-  return { url: session.url };
+  const q = (await list("quotes")).find((x) => x.id === p.id && x.clientId === c.id && ["approved", "converted"].includes(x.status));
+  if (!q) throw new Error("This deposit can't be paid online.");
+  const paid = (await list("payments")).filter((x) => x.quoteId === q.id && x.status !== "failed").reduce((a, x) => a + x.amount, 0);
+  amount = r2(totals(q, s).deposit - paid);
+  label = `Deposit for quote #${q.num}`;
+  if (q.allowCard ?? s.payments.quoteCard) methods.push("card");
+  if (q.allowAch ?? s.payments.quoteAch) methods.push("ach");
+  if (!methods.length) throw new Error("Please call us to pay the deposit.");
+  const ses = await createCheckout({ clientId: c.id, quoteId: q.id, amount, tip, label, email: c.email, methods, successUrl: `${back}/quote/${q.id}?paid={CHECKOUT_SESSION_ID}`, cancelUrl: `${back}/quote/${q.id}`, by: "Client hub" });
+  return { url: ses.url };
 }
 
 async function confirmCheckout(c: Client, session: string) {
-  if (!/^cs_[A-Za-z0-9_]+$/.test(session)) throw new Error("Unknown payment");
-  const done = (await list("payments")).find((p) => p.reference === `Stripe ${session}`);
-  if (done) return { ok: true, already: true };
-  const ses = await stripe(`checkout/sessions/${session}`);
-  if (ses.payment_status !== "paid" || ses.metadata?.client !== c.id) throw new Error("That payment didn't go through.");
-  const amount = r2(ses.amount_total / 100);
-  await saveRecord("payments", { clientId: c.id, invoiceId: ses.metadata.invoice, quoteId: ses.metadata.quote, amount, method: "online", date: today(), reference: `Stripe ${session}` } as Partial<Payment>, "Client hub");
-  await logActivity("payment", `$${amount.toFixed(2)} paid online in the client hub`, ses.metadata.invoice ? { col: "invoices", id: ses.metadata.invoice } : { col: "quotes", id: ses.metadata.quote }, c.id, "Client hub");
-  return { ok: true };
+  const r = await confirmSession(session, `${clientName(c)} (client hub)`);
+  if (!r.ok) throw new Error("That payment didn't go through.");
+  return r;
 }
 
 /** The public "request work" form (online booking). Finds the client by email or phone, or adds a new lead. */

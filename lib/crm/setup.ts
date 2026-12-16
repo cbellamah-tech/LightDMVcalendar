@@ -5,7 +5,7 @@ import type { Account, AccountSub, AccountType, Member, Settings } from "./types
    accounts that suits a service business, and the team (from the app's own logins when there are any). */
 
 export const DEFAULT_SETTINGS: Settings = {
-  company: { name: "My Company", color: "#0F766E" },
+  company: { name: "My Company", color: "#112E5B" },
   taxRates: [],
   defaultTerms: "net30",
   quoteExpiryDays: 30,
@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   clientTags: ["VIP", "Commercial", "Residential", "Do not service"],
   customFields: [],
   hub: { approveQuotes: true, requestChanges: true, requestWork: true, showVisits: true, payOnline: true },
+  payments: { quoteCard: true, quoteAch: true, invoiceCard: true, invoiceAch: true, tips: true },
   depositAccountId: "acc_undeposited",
 };
 
@@ -27,6 +28,7 @@ type Seed = [id: string, code: string, name: string, type: AccountType, sub: Acc
 export const CHART: Seed[] = [
   ["acc_checking", "1000", "Business checking", "asset", "bank", "checking", "Your main bank account."],
   ["acc_savings", "1010", "Business savings", "asset", "bank"],
+  ["acc_stripe", "1060", "Online payments clearing", "asset", "current_asset", "stripe", "Card and bank payments taken online, until the processor pays them out to your bank."],
   ["acc_undeposited", "1050", "Undeposited funds", "asset", "undeposited", "undeposited", "Payments received but not yet deposited in the bank."],
   ["acc_ar", "1100", "Accounts receivable", "asset", "ar", "ar", "What clients owe on invoices."],
   ["acc_inventory", "1200", "Inventory", "asset", "current_asset"],
@@ -77,18 +79,20 @@ export const SYS = {
   checking: "acc_checking", undeposited: "acc_undeposited", ar: "acc_ar", ap: "acc_ap", salesTax: "acc_sales_tax",
   deposits: "acc_deposits", tips: "acc_tips", opening: "acc_opening", retained: "acc_retained", income: "acc_income",
   discounts: "acc_discounts", badDebt: "acc_bad_debt", uncatIn: "acc_other_income", uncatOut: "acc_uncategorized",
-  ownerEquity: "acc_owner_equity", labor: "acc_job_labor",
+  ownerEquity: "acc_owner_equity", labor: "acc_job_labor", stripe: "acc_stripe", fees: "acc_bank_fees",
 } as const;
 
 const COLORS = ["#0F766E", "#B45309", "#7C3AED", "#BE123C", "#1D4ED8", "#15803D", "#C2410C", "#0E7490", "#A21CAF", "#4D7C0F"];
 export const memberColor = (i: number) => COLORS[i % COLORS.length];
 
 let ensured: Promise<Settings> | null = null;
+let chartChecked = false;
 
 /** Settings, creating the starting setup on first use. Safe to call on every request. */
 export async function getSettings(): Promise<Settings> {
   const s = await getSettingsRaw();
-  if (s) return { ...DEFAULT_SETTINGS, ...s, hub: { ...DEFAULT_SETTINGS.hub, ...(s.hub ?? {}) }, company: { ...DEFAULT_SETTINGS.company, ...s.company } };
+  if (s && !chartChecked) { chartChecked = true; ensureChart().catch(() => { chartChecked = false; }); }
+  if (s) return { ...DEFAULT_SETTINGS, ...s, hub: { ...DEFAULT_SETTINGS.hub, ...(s.hub ?? {}) }, payments: { ...DEFAULT_SETTINGS.payments, ...(s.payments ?? {}) }, company: { ...DEFAULT_SETTINGS.company, ...s.company } };
   return (ensured ??= firstRun().finally(() => { ensured = null; }));
 }
 

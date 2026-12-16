@@ -16,7 +16,7 @@ export default function SettingsPage() {
   const owner = boot!.me.owner;
   const set = (p: Partial<Settings>) => setS((x) => ({ ...x, ...p }));
   const save = async () => { if (await run(() => doAct("settings.save", { settings: s }), "Settings saved")) reload(); };
-  const tabs = [{ id: "company", label: "Company" }, { id: "money", label: "Taxes and invoicing" }, { id: "hub", label: "Client hub and request form" }, { id: "lists", label: "Lists and custom fields" }, { id: "items", label: "Products and services" }, { id: "team", label: "Team" }, ...(owner ? [{ id: "import", label: "Import" }, { id: "data", label: "Data" }] : [])];
+  const tabs = [{ id: "company", label: "Company" }, { id: "money", label: "Taxes and invoicing" }, { id: "payments", label: "Payments" }, { id: "quotes", label: "Quotes" }, { id: "hub", label: "Client hub and request form" }, { id: "lists", label: "Lists and custom fields" }, { id: "items", label: "Products and services" }, { id: "team", label: "Team" }, ...(owner ? [{ id: "import", label: "Import" }, { id: "data", label: "Data" }] : [])];
   const SaveBar = () => owner ? <div className="mt-5 flex justify-end"><Btn kind="primary" onClick={save}>Save settings</Btn></div> : <div className="mt-4 text-[13px] text-slate-500">Only an owner can change these.</div>;
   return (
     <div>
@@ -75,6 +75,17 @@ export default function SettingsPage() {
           <SaveBar />
         </Card>
       )}
+      {tab === "payments" && <PaymentsSettings s={s} set={set} SaveBar={SaveBar} />}
+      {tab === "quotes" && (
+        <Card>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Required deposit on new quotes (%)" hint="Leave empty for no deposit"><NumInput value={s.defaultDepositPct ?? ""} onValue={(v) => set({ defaultDepositPct: v === "" ? undefined : Number(v) })} /></Field>
+          </div>
+          <Field label="Contract / disclaimer on every new quote" className="mt-4"><Textarea rows={6} value={s.defaultContract ?? ""} onValue={(v) => set({ defaultContract: v })} /></Field>
+          <p className="mt-2 text-[13px] text-slate-500">Quote templates live under Quotes &gt; More &gt; Templates.</p>
+          <SaveBar />
+        </Card>
+      )}
       {tab === "hub" && <HubSettings s={s} set={set} SaveBar={SaveBar} />}
       {tab === "lists" && (
         <Card>
@@ -92,10 +103,59 @@ export default function SettingsPage() {
           <SaveBar />
         </Card>
       )}
-      {tab === "items" && <ItemsSettings />}
+      {tab === "items" && <><p className="mb-3 text-[14px] text-slate-600">These are also on the <a className="crm-link" href="/crm/pricebook">Products &amp; Services</a> page.</p><ItemsSettings /></>}
       {tab === "team" && <TeamSettings />}
       {tab === "import" && <ImportSettings />}
       {tab === "data" && <DataSettings />}
+    </div>
+  );
+}
+
+function PaymentsSettings({ s, set, SaveBar }: { s: Settings; set: (p: Partial<Settings>) => void; SaveBar: () => JSX.Element }) {
+  const { boot } = useBoot();
+  const owner = boot!.me.owner;
+  const [st, setSt] = useState<any>(null);
+  const [key, setKey] = useState("");
+  const load = () => doAct("stripe.status", {}).then(setSt).catch(() => setSt({ connected: false }));
+  useEffect(() => { load(); }, []);
+  const p = s.payments;
+  const setP = (x: Partial<Settings["payments"]>) => set({ payments: { ...p, ...x } });
+  const connect = async () => { if (await run(() => doAct("stripe.connect", { key }), "Stripe connected")) { setKey(""); load(); } };
+  return (
+    <div className="space-y-5">
+      <Card title="Online payments (Stripe)">
+        {!st ? <div className="text-[14px] text-slate-500">Checking...</div> : st.connected ? (
+          <div className="space-y-3 text-[14px]">
+            <div className="flex flex-wrap items-center gap-2"><Pill tone="green">Connected</Pill>{st.mode === "test" && <Pill tone="amber">Test mode</Pill>}{st.name && <span className="font-semibold">{st.name}</span>}</div>
+            <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+              {st.bank && <div><dt className="inline text-slate-500">Payouts to: </dt><dd className="inline font-semibold">{st.bank}</dd></div>}
+              {st.payoutSchedule && <div><dt className="inline text-slate-500">Payout schedule: </dt><dd className="inline font-semibold">{st.payoutSchedule}{st.payoutDelay ? `, ${st.payoutDelay} day delay` : ""}</dd></div>}
+              {st.lastSync?.at && <div><dt className="inline text-slate-500">Last sync: </dt><dd className="inline">{new Date(st.lastSync.at).toLocaleString()}</dd></div>}
+            </dl>
+            {owner && !st.fromEnv && <Btn small kind="danger" onClick={async () => { if (confirm("Disconnect Stripe? Clients won't be able to pay online until you connect again.")) { await run(() => doAct("stripe.disconnect", {}), "Disconnected"); load(); } }}>Disconnect</Btn>}
+          </div>
+        ) : owner ? (
+          <div className="space-y-3 text-[14px]">
+            <p className="text-slate-600">Paste your Stripe secret key to take card and bank (ACH) payments on quotes and invoices. Money lands in your Stripe balance and pays out to your bank on Stripe&apos;s schedule. Find the key in Stripe under Developers &gt; API keys (it starts with sk_live_). It is stored in your database and never shown again.</p>
+            <div className="flex flex-wrap gap-2"><Input type="password" autoComplete="off" value={key} onValue={setKey} placeholder="sk_live_..." className="max-w-md" /><Btn kind="primary" onClick={connect} disabled={!key.trim()}>Connect Stripe</Btn></div>
+          </div>
+        ) : <p className="text-[14px] text-slate-600">Not connected. Ask an owner to connect Stripe.</p>}
+      </Card>
+      <Card title="What clients can pay with">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div><div className="mb-2 font-bold text-[14px]">Quote deposits</div>
+            <div className="space-y-2"><Toggle checked={p.quoteCard} onChange={(v) => setP({ quoteCard: v })} label="Credit and debit card" />
+            <Toggle checked={p.quoteAch} onChange={(v) => setP({ quoteAch: v })} label="Bank payment (ACH)" /></div></div>
+          <div><div className="mb-2 font-bold text-[14px]">Invoices</div>
+            <div className="space-y-2"><Toggle checked={p.invoiceCard} onChange={(v) => setP({ invoiceCard: v })} label="Credit and debit card" />
+            <Toggle checked={p.invoiceAch} onChange={(v) => setP({ invoiceAch: v })} label="Bank payment (ACH)" /></div></div>
+        </div>
+        <div className="mt-4 space-y-2"><div><Toggle checked={p.tips} onChange={(v) => setP({ tips: v })} label="Let clients add a tip when they pay an invoice" /></div>
+        <div><Toggle checked={s.hub.payOnline} onChange={(v) => set({ hub: { ...s.hub, payOnline: v } })} label="Show the Pay button in the client hub" /></div></div>
+        <p className="mt-3 text-[13px] text-slate-500">Each quote and invoice can turn card or bank payments off for itself in its Client hub payments box. Fees are Stripe&apos;s standard US pricing (cards 2.9% + 30¢, ACH 0.8% capped at $5, as of this writing) and show on each payment.</p>
+        {owner && boot!.accounts.length > 0 && <div className="mt-4 max-w-sm"><Field label="Payouts land in"><Select value={s.payoutAccountId} onValue={(v) => set({ payoutAccountId: v || undefined })} options={boot!.accounts.filter((a) => a.sub === "bank").map((a) => ({ id: a.id, label: a.name }))} placeholder="Checking" /></Field></div>}
+        <SaveBar />
+      </Card>
     </div>
   );
 }

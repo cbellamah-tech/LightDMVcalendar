@@ -2,12 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, Circle, Plus, Trash2 } from "lucide-react";
-import { Avatar, Btn, call, Card, delRec, doAct, Field, fmt$, fmtDate, hours, Input, KV, Loading, Menu, Modal, NumInput, PageHead, Pill, run, saveRec, Select, StatusPill, Table, Textarea, timeRange, Toggle, useBoot, useView } from "@/components/crm/ui";
+import { CheckCircle2, Circle, Pencil, Plus, Trash2 } from "lucide-react";
+import { Avatar, Btn, call, delRec, doAct, fmt$, fmtDate, hours, Input, inputCls, Loading, Modal, NumInput, Pill, run, saveRec, Select, StatusPill, Table, Tabs, Textarea, timeRange, Toggle, useBoot, useView } from "@/components/crm/ui";
 import { TimeDialog } from "@/components/crm/TimeDialog";
-import { Activity, addr, Assignees, ClientPicker, LineItemsEditor, MembersPicker, PaymentDialog, PropertyPicker, TotalsEditor } from "@/components/crm/editors";
+import { addr, Assignees, ClientPicker, Draft, LineItemsEditor, MembersPicker, PropertyPicker, SendDialog, TotalsEditor } from "@/components/crm/editors";
+import { ClientBlock, Dashed, Float, FormPage, HistoryPanel, LinesView, MoreBtn, NotesPanel, RecordTop, Section, SubHead, TotalsView, downloadCsv } from "@/components/crm/jb";
+import { totals as calc } from "@/lib/crm/money";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const uid = () => Math.random().toString(36).slice(2, 9);
 
 export default function JobPage() {
   const { id } = useParams<{ id: string }>();
@@ -18,184 +21,291 @@ export default function JobPage() {
   const { data, reload } = useView<any>(isNew ? null : "job", { id });
   const [j, setJ] = useState<any>(null);
   const [client, setClient] = useState<any>(null);
-  const [editing, setEditing] = useState(isNew);
-  const [moving, setMoving] = useState<any>(null);
+  const [editing, setEditing] = useState(isNew || sp.get("edit") === "1");
+  const [extra, setExtra] = useState<any[]>([]);
+  const [visit, setVisit] = useState<any>(null);
   const [timeOpen, setTimeOpen] = useState(false);
-  const [pay, setPay] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [billTab, setBillTab] = useState("invoicing");
   useEffect(() => {
+    if (!boot) return;
     if (isNew) {
-      setJ({ title: "", kind: "one_off", billing: "on_close", assignees: [], items: [{ id: "li_first", name: "", qty: 1, unitPrice: 0, taxable: true }], checklist: [], startDate: sp.get("date") || boot?.today, taxRateId: boot?.settings.taxRates.find((t) => t.isDefault)?.id ?? null });
+      setJ({ title: "", kind: "one_off", billing: "on_close", assignees: [], items: [{ id: "li_first", name: "", qty: 1, unitPrice: 0, taxable: true }], checklist: [], startDate: sp.get("date") || boot.today, taxRateId: boot.settings.taxRates.find((t) => t.isDefault)?.id ?? null, salespersonId: boot.me.memberId });
       const cid = sp.get("client");
-      if (cid) call(`/api/crm/rec?col=clients&id=${cid}`).then(setClient).catch(() => {});
+      if (cid) call(`/api/crm/rec?col=clients&id=${cid}`).then((c: any) => setClient({ ...c, name: [c.firstName, c.lastName].filter(Boolean).join(" ") || c.companyName })).catch(() => {});
     } else if (data) { setJ(data.job); setClient(data.client); }
-  }, [isNew, data]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isNew, data, boot]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!j || !boot || (!isNew && !data)) return <Loading />;
   const set = (p: any) => setJ((x: any) => ({ ...x, ...p }));
   const owner = boot.me.owner;
+  const s = boot.settings;
   const save = async () => {
-    if (!client) { await run(async () => { throw new Error("Pick a client."); }); return; }
+    if (!client) { await run(async () => { throw new Error("Select a client first."); }); return; }
     const saved: any = await run(() => saveRec("jobs", { ...j, clientId: client.id, propertyId: j.propertyId || client.properties?.[0]?.id }), "Job saved");
     if (!saved) return;
+    for (const v of extra.filter((x) => x.date)) await run(() => saveRec("visits", { ...v, id: undefined, jobId: saved.id, clientId: client.id, title: v.title || saved.title, manual: true, kind: "visit" }));
+    setExtra([]);
+    if (isNew) { router.replace(`/crm/jobs/${saved.id}`); return; }
     setEditing(false);
-    if (isNew) router.replace(`/crm/jobs/${saved.id}`); else reload();
+    reload();
   };
+
   if (editing) {
     const rec = j.recurrence ?? { freq: "weekly", interval: 1, weekdays: [], count: 10 };
+    const later = !j.startDate;
     return (
-      <div className="mx-auto max-w-4xl">
-        <PageHead back={{ href: "/crm/jobs", label: "Jobs" }} title={isNew ? "New job" : `Edit job #${j.num}`} />
-        <Card>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Client"><ClientPicker value={client?.id} onChange={(c) => { setClient(c); set({ propertyId: c?.properties?.[0]?.id }); }} /></Field>
-            <Field label="Property">{client ? <PropertyPicker client={client} value={j.propertyId} onChange={(v) => set({ propertyId: v })} /> : <div className="pt-2 text-[13px] text-slate-400">Pick a client first.</div>}</Field>
-            <Field label="Job title" className="sm:col-span-2"><Input value={j.title} onValue={(v) => set({ title: v })} /></Field>
-            <Field label="Instructions for the crew" className="sm:col-span-2"><Textarea value={j.instructions ?? ""} onValue={(v) => set({ instructions: v })} /></Field>
+      <FormPage kind="job" title={isNew ? "New Job" : `Edit Job #${j.num}`}
+        footer={<>
+          <Btn onClick={() => (isNew ? router.push("/crm/jobs") : (setEditing(false), setJ(data.job)))}>Cancel</Btn>
+          <Btn kind="primary" onClick={save}>Save Job</Btn>
+        </>}>
+        <Float label="Title"><Input value={j.title} onValue={(v) => set({ title: v })} aria-label="Job title" /></Float>
+        <div className="mt-4 grid gap-6 md:grid-cols-2">
+          <div className="rounded-lg border border-[var(--crm-line)] p-3">
+            <div className="mb-1.5 text-[13px] font-bold text-slate-700">Client</div>
+            <ClientPicker value={client?.id} onChange={(c) => { setClient(c); set({ propertyId: c?.properties?.[0]?.id }); }} />
+            {client && <div className="mt-2"><div className="mb-1 text-[13px] font-bold text-slate-700">Property address</div><PropertyPicker client={client} value={j.propertyId} onChange={(v) => set({ propertyId: v })} /></div>}
           </div>
-          <h3 className="mb-2 mt-6 text-[13px] font-bold uppercase tracking-wide text-slate-500">Schedule</h3>
-          <div className="mb-3 flex gap-2">
-            {[["one_off", "One-off job"], ["recurring", "Recurring job"]].map(([k, l]) => <button key={k} onClick={() => set({ kind: k, recurrence: k === "recurring" ? rec : null })} className={`rounded-lg border px-3 py-1.5 text-[14px] font-semibold ${j.kind === k ? "crm-accent-border crm-accent-soft crm-accent-text" : "border-slate-200"}`}>{l}</button>)}
+          <div className="divide-y divide-[var(--crm-line)] border-y border-[var(--crm-line)] text-[14px]">
+            <Row k="Job #">{j.num ? `#${j.num}` : <span className="text-slate-500">Set when saved</span>}</Row>
+            <Row k="Salesperson"><Select value={j.salespersonId} onValue={(v) => set({ salespersonId: v || undefined })} options={boot.members.filter((m) => m.active).map((m) => ({ id: m.id, label: m.name }))} placeholder="Nobody" /></Row>
+            {(s.customFields ?? []).filter((f) => f.entity === "job").map((f) => <Row key={f.id} k={f.label}><Input value={j.custom?.[f.id] ?? ""} onValue={(v) => set({ custom: { ...(j.custom ?? {}), [f.id]: v } })} /></Row>)}
           </div>
-          <div className="grid gap-3 sm:grid-cols-4">
-            <Field label={j.kind === "recurring" ? "First visit" : "Date"}><Input type="date" value={j.startDate ?? ""} onValue={(v) => set({ startDate: v })} /></Field>
-            <Field label="Start time"><Input type="time" value={j.startTime ?? ""} onValue={(v) => set({ startTime: v })} /></Field>
-            <Field label="End time"><Input type="time" value={j.endTime ?? ""} onValue={(v) => set({ endTime: v })} /></Field>
-            {j.kind === "one_off" && <Field label="Ends (multi-day)"><Input type="date" value={j.endDate ?? ""} onValue={(v) => set({ endDate: v })} /></Field>}
-          </div>
-          {!j.startDate && <div className="mt-1 text-[12.5px] text-slate-500">Leave the date empty to schedule it later.</div>}
-          {j.kind === "recurring" && (
-            <div className="mt-3 grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-4">
-              <Field label="Repeats"><Select value={rec.freq} onValue={(v) => set({ recurrence: { ...rec, freq: v } })} options={[{ id: "daily", label: "Daily" }, { id: "weekly", label: "Weekly" }, { id: "monthly", label: "Monthly" }, { id: "yearly", label: "Yearly" }]} /></Field>
-              <Field label="Every"><NumInput step="1" value={rec.interval} onValue={(v) => set({ recurrence: { ...rec, interval: Number(v) || 1 } })} /></Field>
-              <Field label="Number of visits"><NumInput step="1" value={rec.count ?? ""} onValue={(v) => set({ recurrence: { ...rec, count: v === "" ? undefined : Number(v) } })} /></Field>
-              <Field label="Or until"><Input type="date" value={rec.until ?? ""} onValue={(v) => set({ recurrence: { ...rec, until: v || undefined } })} /></Field>
-              {rec.freq === "weekly" && <div className="flex flex-wrap gap-1.5 sm:col-span-4">{DAYS.map((d, i) => { const on = (rec.weekdays ?? []).includes(i); return <button key={d} onClick={() => set({ recurrence: { ...rec, weekdays: on ? rec.weekdays.filter((x: number) => x !== i) : [...(rec.weekdays ?? []), i] } })} className={`h-9 w-11 rounded-lg border text-[13px] font-semibold ${on ? "crm-accent-bg border-transparent text-white" : "border-slate-200"}`}>{d}</button>; })}</div>}
+        </div>
+
+        <div className="mt-6 rounded-lg border border-[var(--crm-line)] p-4">
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <span className="text-[12px] font-bold uppercase tracking-wide text-slate-500">Schedule</span>
+            <div className="flex rounded-lg border border-[#CFD3DA] p-0.5 text-[13.5px] font-bold">
+              {[["one_off", "One-off"], ["recurring", "Recurring"]].map(([k, l]) => <button key={k} type="button" onClick={() => set({ kind: k, recurrence: k === "recurring" ? rec : null })} className={`rounded-md px-3.5 py-1 ${j.kind === k ? "bg-[#E1F1E6] text-[#1E5B32]" : "text-slate-500"}`}>{l}</button>)}
             </div>
-          )}
-          <Field label="Team" className="mt-4"><MembersPicker value={j.assignees} onChange={(v) => set({ assignees: v })} /></Field>
-          <Field label="Invoicing" className="mt-4"><Select value={j.billing} onValue={(v) => set({ billing: v })} options={[{ id: "on_close", label: "One invoice when the job is done" }, { id: "per_visit", label: "Invoice each visit (the line items are per visit)" }, { id: "none", label: "Don't remind me to invoice" }]} /></Field>
-          <h3 className="mb-2 mt-6 text-[13px] font-bold uppercase tracking-wide text-slate-500">Line items</h3>
-          <LineItemsEditor items={j.items} onChange={(items) => set({ items })} showCost={owner} />
-          <div className="mt-5"><TotalsEditor doc={j} onChange={set} showCost={owner} /></div>
-          <h3 className="mb-2 mt-6 text-[13px] font-bold uppercase tracking-wide text-slate-500">Checklist</h3>
-          <div className="space-y-2">
-            {(j.checklist ?? []).map((c: any, i: number) => (
-              <div key={c.id} className="flex gap-2"><Input value={c.text} onValue={(v) => set({ checklist: j.checklist.map((x: any, k: number) => (k === i ? { ...x, text: v } : x)) })} /><button className="rounded p-2 text-rose-500 hover:bg-rose-50" onClick={() => set({ checklist: j.checklist.filter((_: any, k: number) => k !== i) })}><Trash2 size={15} /></button></div>
-            ))}
-            <Btn small onClick={() => set({ checklist: [...(j.checklist ?? []), { id: `ck_${Math.random().toString(36).slice(2, 8)}`, text: "" }] })}><Plus size={14} /> Add a step</Btn>
+            <span className="text-[13px] text-slate-500">{j.kind === "recurring" ? "Visits repeat on a schedule" : `${later ? 0 : 1 + extra.length} visit${!later && extra.length === 0 ? "" : "s"}`}</span>
           </div>
-          <Field label="Internal notes" className="mt-5"><Textarea value={j.notes ?? ""} onValue={(v) => set({ notes: v })} /></Field>
-          <div className="mt-6 flex justify-end gap-2"><Btn onClick={() => (isNew ? router.push("/crm/jobs") : (setEditing(false), setJ(data.job)))}>Cancel</Btn><Btn kind="primary" onClick={save}>Save job</Btn></div>
-        </Card>
-      </div>
+          <div className="rounded-lg border border-[var(--crm-line)] p-3">
+            <div className="grid gap-3 sm:grid-cols-4">
+              <Float label={j.kind === "recurring" ? "First visit" : "Date"}><input type="date" disabled={later} className={inputCls} value={j.startDate ?? ""} onChange={(e) => set({ startDate: e.target.value })} /></Float>
+              <Float label="Start time"><input type="time" className={inputCls} value={j.startTime ?? ""} onChange={(e) => set({ startTime: e.target.value })} /></Float>
+              <Float label="End time"><input type="time" className={inputCls} value={j.endTime ?? ""} onChange={(e) => set({ endTime: e.target.value })} /></Float>
+              {j.kind === "one_off" ? <Float label="Ends (multi-day)"><input type="date" className={inputCls} value={j.endDate ?? ""} onChange={(e) => set({ endDate: e.target.value })} /></Float> : <div />}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-4">
+              <Toggle checked={later} onChange={(v) => set({ startDate: v ? undefined : boot.today })} label="Schedule later" />
+              <Toggle checked={!j.startTime} onChange={(v) => set(v ? { startTime: undefined, endTime: undefined } : { startTime: "09:00", endTime: "12:00" })} label="Anytime" />
+            </div>
+            {j.kind === "recurring" && (
+              <div className="mt-3 grid gap-3 rounded-lg bg-[#F7F7F4] p-3 sm:grid-cols-4">
+                <Float label="Repeats"><select className={inputCls} value={rec.freq} onChange={(e) => set({ recurrence: { ...rec, freq: e.target.value } })}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></Float>
+                <Float label="Every"><input type="number" min={1} className={inputCls} value={rec.interval} onChange={(e) => set({ recurrence: { ...rec, interval: Number(e.target.value) || 1 } })} /></Float>
+                <Float label="Number of visits"><input type="number" min={1} className={inputCls} value={rec.count ?? ""} onChange={(e) => set({ recurrence: { ...rec, count: e.target.value === "" ? undefined : Number(e.target.value) } })} /></Float>
+                <Float label="Or until"><input type="date" className={inputCls} value={rec.until ?? ""} onChange={(e) => set({ recurrence: { ...rec, until: e.target.value || undefined } })} /></Float>
+                {rec.freq === "weekly" && <div className="flex flex-wrap gap-1.5 sm:col-span-4">{DAYS.map((d, i) => { const on = (rec.weekdays ?? []).includes(i); return <button type="button" key={d} onClick={() => set({ recurrence: { ...rec, weekdays: on ? rec.weekdays.filter((x: number) => x !== i) : [...(rec.weekdays ?? []), i] } })} className={`h-9 w-11 rounded-lg border text-[13px] font-semibold ${on ? "crm-accent-bg border-transparent text-white" : "border-slate-200 bg-white"}`}>{d}</button>; })}</div>}
+              </div>
+            )}
+            <div className="mt-3"><div className="mb-1 text-[13px] font-bold text-slate-700">Assign</div><MembersPicker value={j.assignees} onChange={(v) => set({ assignees: v })} /></div>
+            <div className="mt-3"><Textarea rows={2} placeholder="Visit instructions" value={j.instructions ?? ""} onValue={(v) => set({ instructions: v })} /></div>
+          </div>
+          {j.kind === "one_off" && extra.map((v, i) => (
+            <div key={v.key} className="mt-3 grid gap-3 rounded-lg border border-[var(--crm-line)] p-3 sm:grid-cols-4">
+              <Float label="Date"><input type="date" className={inputCls} value={v.date} onChange={(e) => setExtra(extra.map((x, k) => (k === i ? { ...x, date: e.target.value } : x)))} /></Float>
+              <Float label="Start time"><input type="time" className={inputCls} value={v.startTime ?? ""} onChange={(e) => setExtra(extra.map((x, k) => (k === i ? { ...x, startTime: e.target.value } : x)))} /></Float>
+              <Float label="End time"><input type="time" className={inputCls} value={v.endTime ?? ""} onChange={(e) => setExtra(extra.map((x, k) => (k === i ? { ...x, endTime: e.target.value } : x)))} /></Float>
+              <button type="button" className="text-left text-[13px] font-semibold text-rose-600" onClick={() => setExtra(extra.filter((_, k) => k !== i))}>Remove visit</button>
+              <Float label="Visit title" className="sm:col-span-4"><input className={inputCls} value={v.title ?? ""} onChange={(e) => setExtra(extra.map((x, k) => (k === i ? { ...x, title: e.target.value } : x)))} placeholder="e.g. Takedown" /></Float>
+            </div>
+          ))}
+          {j.kind === "one_off" && !later && <div className="mt-3"><Btn small onClick={() => setExtra([...extra, { key: uid(), date: "", assignees: j.assignees }])}><Plus size={14} /> Add a Visit</Btn></div>}
+        </div>
+
+        <SubHead>Billing</SubHead>
+        <div className="space-y-2 rounded-lg border border-[var(--crm-line)] p-4">
+          <Toggle checked={j.billing !== "none"} onChange={(v) => set({ billing: v ? "on_close" : "none" })} label="Remind me to invoice when I close the job" />
+          {j.billing !== "none" && <Toggle checked={j.billing === "per_visit"} onChange={(v) => set({ billing: v ? "per_visit" : "on_close" })} label="Invoice after each visit (the line items are per visit)" />}
+        </div>
+        <SubHead>Product / Service</SubHead>
+        <LineItemsEditor items={j.items} onChange={(items) => set({ items })} showCost={owner} />
+        <div className="mt-4"><TotalsEditor doc={j} onChange={set} showCost={owner} /></div>
+        <SubHead>Checklist</SubHead>
+        <div className="space-y-2">
+          {(j.checklist ?? []).map((c: any, i: number) => (
+            <div key={c.id} className="flex gap-2"><Input value={c.text} onValue={(v) => set({ checklist: j.checklist.map((x: any, k: number) => (k === i ? { ...x, text: v } : x)) })} /><button type="button" aria-label="Remove step" className="rounded p-2 text-rose-500 hover:bg-rose-50" onClick={() => set({ checklist: j.checklist.filter((_: any, k: number) => k !== i) })}><Trash2 size={15} /></button></div>
+          ))}
+          <Btn small onClick={() => set({ checklist: [...(j.checklist ?? []), { id: `ck_${uid()}`, text: "" }] })}><Plus size={14} /> Add a step</Btn>
+        </div>
+        <SubHead>Internal notes</SubHead>
+        <Textarea rows={2} value={j.notes ?? ""} onValue={(v) => set({ notes: v })} placeholder="Only your team sees these" />
+      </FormPage>
     );
   }
-  const st = data.view.key;
+
   const b = data.billing;
   const c = data.costing;
   const prop = client?.properties?.find((p: any) => p.id === j.propertyId) || client?.properties?.[0];
+  const t = calc(j, s);
+  const sales = boot.members.find((m) => m.id === j.salespersonId);
+  const deposits = data.deposits.filter((p: any) => p.status !== "failed");
+  const depTotal = deposits.reduce((a: number, p: any) => a + p.amount, 0);
+  const hubLink = async () => { const r: any = await run(() => doAct("client.hubLink", { id: j.clientId })); return r?.link || ""; };
+  const compose = async (kind: "followup" | "booking") => {
+    const link = await hubLink();
+    const first = client?.firstName || client?.name || "";
+    const next = data.visits.find((v: any) => !v.completedAt);
+    const body = kind === "followup"
+      ? `Hi ${first},\n\nThank you for choosing ${s.company.name}. We hope you're happy with the work${j.title ? ` (${j.title})` : ""}. If anything needs attention, just reply here.\n\nYour account: ${link}\n\nThank you,\n${s.company.name}${s.company.phone ? `\n${s.company.phone}` : ""}`
+      : `Hi ${first},\n\nThis confirms your booking with ${s.company.name}${next ? ` on ${fmtDate(next.date, true)}${next.startTime ? `, ${timeRange(next.startTime, next.endTime)}` : ""}` : ""}${prop ? ` at ${addr(prop)}` : ""}.\n\nSee the details any time: ${link}\n\nThank you,\n${s.company.name}${s.company.phone ? `\n${s.company.phone}` : ""}`;
+    setDraft({ to: client?.email, phone: client?.phone, subject: kind === "followup" ? `Thank you from ${s.company.name}` : `Your booking with ${s.company.name}`, body, link });
+  };
+  const close = async (invoice: boolean) => { const r = await run(() => doAct("job.close", { id: j.id, invoice }), invoice ? "Job closed, invoice drafted" : "Job closed"); if (r?.id) router.push(`/crm/invoices/${r.id}?edit=1`); else reload(); };
   return (
     <div>
-      <PageHead back={{ href: "/crm/jobs", label: "Jobs" }} title={<span className="flex flex-wrap items-center gap-3">Job #{j.num}<StatusPill v={data.view} /></span>} sub={`${client?.name ?? ""} · ${j.title}`}
-        actions={<>
-          {j.status === "active" && <Btn kind="primary" onClick={async () => { const r = await run(() => doAct("job.close", { id: j.id, invoice: j.billing !== "none" && b.toInvoice > 0 })); if (r?.id) router.push(`/crm/invoices/${r.id}`); else reload(); }}>{j.billing !== "none" ? "Close and invoice" : "Close job"}</Btn>}
-          {b.toInvoice > 0 && j.status !== "active" && <Btn kind="primary" onClick={async () => { const r = await run(() => doAct("invoice.fromJob", { jobId: j.id })); if (r) router.push(`/crm/invoices/${r.id}`); }}>Create invoice</Btn>}
-          {j.billing === "per_visit" && j.status === "active" && b.toInvoice > 0 && <Btn onClick={async () => { const r = await run(() => doAct("invoice.fromJob", { jobId: j.id })); if (r) router.push(`/crm/invoices/${r.id}`); }}>Invoice done visits</Btn>}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <a href="/crm/jobs" className="text-[13.5px] font-semibold text-slate-500 hover:text-slate-800">← Back to Jobs</a>
+        <div className="flex flex-wrap items-center gap-2">
+          {j.status === "active" && <Btn kind="primary" onClick={() => close(j.billing !== "none" && b.toInvoice > 0)}>{j.billing !== "none" && b.toInvoice > 0 ? "Close Job and Invoice" : "Close Job"}</Btn>}
+          {b.toInvoice > 0 && j.status !== "active" && <Btn kind="primary" onClick={async () => { const r = await run(() => doAct("invoice.fromJob", { jobId: j.id })); if (r) router.push(`/crm/invoices/${r.id}?edit=1`); }}>Create Invoice</Btn>}
           <Btn onClick={() => setEditing(true)}>Edit</Btn>
-          <Menu label="More" items={[
-            { label: "Record a deposit or payment", onClick: () => setPay(true) },
-            { label: "Add time", onClick: () => setTimeOpen(true) },
-            owner && { label: "Add an expense for this job", href: `/crm/books/expenses?new=1&job=${j.id}` },
-            j.status !== "active" && { label: "Reopen job", onClick: async () => { await run(() => doAct("job.reopen", { id: j.id })); reload(); } },
+          <MoreBtn items={[
+            j.status === "active" && { label: "Close Job", onClick: () => close(false) },
+            j.status !== "active" && { label: "Reopen Job", onClick: async () => { await run(() => doAct("job.reopen", { id: j.id })); reload(); } },
+            { label: "Create Similar Job", onClick: async () => { const r = await run(() => doAct("job.duplicate", { id: j.id }), "Copied"); if (r) router.push(`/crm/jobs/${r.id}?edit=1`); } },
+            { divider: true, label: "" },
+            { label: "Send Job Follow-up Email", onClick: () => compose("followup") },
+            { label: "Send Booking Confirmation", onClick: () => compose("booking") },
+            { divider: true, label: "" },
+            { label: "Create Invoice", onClick: async () => { const r = await run(() => doAct("invoice.fromJob", { jobId: j.id })); if (r) router.push(`/crm/invoices/${r.id}?edit=1`); } },
+            { label: "Collect Deposit or Payment", href: `/crm/payments/collect?client=${j.clientId}${j.quoteId ? `&quote=${j.quoteId}` : ""}` },
+            { label: "Add Time Entry", onClick: () => setTimeOpen(true) },
+            owner && { label: "Add Expense", href: `/crm/books/expenses?new=1&job=${j.id}` },
+            owner && c && { label: "Download Job Costs CSV", onClick: () => downloadCsv(`job-${j.num}-costs.csv`, [["Type", "Date", "Description", "Amount"], ["Revenue", "", j.title, c.revenue], ["Line item cost", "", "", c.lineCost], ["Labor", "", `${c.hours} hours`, c.labor], ...c.expLines.map((e: any) => [e.kind, e.date, e.description, e.amount]), ["Profit", "", "", c.profit]]) },
+            { label: "Print Job Sheet", onClick: () => window.print() },
+            { divider: true, label: "" },
             j.status === "closed" && { label: "Archive", onClick: async () => { await run(() => doAct("job.archive", { id: j.id })); reload(); } },
             j.status === "archived" && { label: "Unarchive", onClick: async () => { await run(() => doAct("job.archive", { id: j.id, undo: true })); reload(); } },
-            { label: "Print job sheet", onClick: () => window.print() },
-            { label: "Delete job", danger: true, onClick: async () => { if (confirm("Delete this job and its visits?") && (await run(() => delRec("jobs", j.id)))) router.push("/crm/jobs"); } },
+            { label: "Delete", danger: true, onClick: async () => { if (confirm("Delete this job and its visits?") && (await run(() => delRec("jobs", j.id)))) router.push("/crm/jobs"); } },
           ]} />
-        </>} />
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="space-y-5 lg:col-span-2">
-          <Card title={`Visits (${data.visits.length})`} pad={false} actions={<Btn small href={`/crm/schedule?date=${data.visits.find((v: any) => !v.completedAt)?.date ?? boot.today}`}>On the schedule</Btn>}>
-            {!data.visits.length ? <div className="p-5 text-[14px] text-slate-500">Not scheduled yet. <button className="crm-accent-text font-semibold" onClick={() => setEditing(true)}>Pick a date</button></div> : (
-              <ul className="divide-y divide-slate-100">
-                {data.visits.map((v: any) => (
-                  <li key={v.id} className="flex items-center gap-3 px-4 py-2.5">
-                    <button onClick={async () => { await run(() => doAct("visit.complete", { id: v.id, undo: !!v.completedAt })); reload(); }}>{v.completedAt ? <CheckCircle2 size={22} className="text-emerald-600" /> : <Circle size={22} className="text-slate-300" />}</button>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[14px] font-semibold text-slate-800">{fmtDate(v.date, true)} · {timeRange(v.startTime, v.endTime)}</div>
-                      <div className="text-[12.5px] text-slate-500">{v.completedAt ? `Done${v.completedBy ? ` by ${v.completedBy}` : ""}` : v.date < boot.today ? "Late" : "Upcoming"}{v.invoiceId ? " · invoiced" : ""}{v.notes ? ` · ${v.notes}` : ""}</div>
-                    </div>
-                    <Assignees ids={v.assignees} members={boot.members} />
-                    {!v.completedAt && <Btn small kind="ghost" onClick={() => setMoving({ ...v })}>Reschedule</Btn>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-          <Card title="Line items" pad={false}>
-            <Table rows={j.items} columns={[
-              { key: "name", label: "Item", render: (l: any) => <div><div className="font-semibold">{l.name}</div>{l.description && <div className="whitespace-pre-line text-[12.5px] text-slate-500">{l.description}</div>}</div> },
-              { key: "qty", label: "Qty", align: "right" }, { key: "unitPrice", label: "Price", align: "right", render: (l: any) => fmt$(l.unitPrice) },
-              ...(owner ? [{ key: "unitCost", label: "Cost", align: "right" as const, render: (l: any) => (l.unitCost != null ? fmt$(l.unitCost) : "") }] : []),
-              { key: "t", label: "Total", align: "right", render: (l: any) => fmt$(l.qty * l.unitPrice) },
-            ]} />
-            <div className="border-t border-slate-100 px-4 py-3 text-right text-[15px] font-extrabold">Total {fmt$(b.total)}</div>
-          </Card>
-          <Card title={`Invoices (${data.invoices.length})`} pad={false}>
-            <Table rows={data.invoices} href={(i: any) => `/crm/invoices/${i.id}`} empty={b.toInvoice > 0 ? `${fmt$(b.toInvoice)} still to invoice.` : "No invoices yet."} columns={[
-              { key: "num", label: "Invoice", render: (i: any) => `#${i.num}` }, { key: "issueDate", label: "Issued", render: (i: any) => fmtDate(i.issueDate) },
-              { key: "status", label: "Status", render: (i: any) => <StatusPill v={i.view} /> }, { key: "total", label: "Total", align: "right", render: (i: any) => fmt$(i.total) },
-              { key: "balance", label: "Balance", align: "right", render: (i: any) => fmt$(i.balance) },
-            ]} />
-          </Card>
-          <Card title={`Time (${hours(data.time.reduce((a: number, x: any) => a + x.minutes, 0))})`} pad={false} actions={<Btn small onClick={() => setTimeOpen(true)}>Add time</Btn>}>
-            <Table rows={data.time} empty="No time logged." columns={[
-              { key: "date", label: "Date", render: (x: any) => fmtDate(x.date) },
-              { key: "memberId", label: "Who", render: (x: any) => boot.members.find((m) => m.id === x.memberId)?.name },
-              { key: "minutes", label: "Time", align: "right", render: (x: any) => (x.end || !x.start ? hours(x.minutes) : <Pill tone="green">Running</Pill>) },
-              { key: "notes", label: "Notes", hideSm: true },
-              { key: "del", label: "", render: (x: any) => <button className="text-rose-500" onClick={async () => { if (confirm("Delete this time entry?")) { await run(() => delRec("time", x.id)); reload(); } }}><Trash2 size={14} /></button> },
-            ]} />
-          </Card>
-          <Card title="Activity"><Activity items={data.activity} clientId={j.clientId} refId={j.id} refCol="jobs" onAdded={reload} /></Card>
-        </div>
-        <div className="space-y-5">
-          <Card title="Client and property">
-            <a href={`/crm/clients/${client?.id}`} className="text-[15px] font-bold text-slate-800 hover:underline">{client?.name}</a>
-            <a target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr(prop))}`} className="mt-1 block text-[14px] text-slate-600 hover:underline">{addr(prop)}</a>
-            {prop?.notes && <div className="text-[13px] text-amber-700">{prop.notes}</div>}
-            <div className="text-[14px] text-slate-600">{client?.phone}</div>
-            {data.quote && <div className="mt-2"><Btn small href={`/crm/quotes/${data.quote.id}`}>Quote #{data.quote.num}</Btn></div>}
-          </Card>
-          <Card title="Details">
-            <KV rows={[["Type", j.kind === "recurring" ? "Recurring" : "One-off"], ["Starts", fmtDate(j.startDate, true)], ["Ends", fmtDate(j.endDate, true)], ["Invoicing", j.billing === "per_visit" ? "Each visit" : j.billing === "none" ? "No reminder" : "When done"], ["Team", <span key="t" className="flex justify-end gap-1">{j.assignees.map((m: string) => <Avatar key={m} m={boot.members.find((x) => x.id === m)} />)}</span>], ["Invoiced", fmt$(b.invoiced)], ["Left to invoice", fmt$(b.toInvoice)], ["Deposits", fmt$(data.deposits.reduce((a: number, p: any) => a + p.amount, 0))]]} />
-            {j.instructions && <div className="mt-3 rounded-lg bg-slate-50 p-3 text-[13.5px] text-slate-700"><b>Instructions:</b> {j.instructions}</div>}
-          </Card>
-          {(j.checklist ?? []).length > 0 && (
-            <Card title="Checklist">
-              <div className="space-y-1.5">{j.checklist.map((x: any) => <div key={x.id}><Toggle checked={!!x.done} onChange={async (v) => { await run(() => doAct("job.checklist", { id: j.id, itemId: x.id, done: v })); reload(); }} label={x.text} /></div>)}</div>
-            </Card>
-          )}
-          {c && (
-            <Card title="Job costing">
-              <KV rows={[["Revenue", fmt$(c.revenue)], ["Line item cost", fmt$(c.lineCost)], ["Labor", `${fmt$(c.labor)} (${c.hours}h)`], ["Expenses", fmt$(c.expenses)], ["Profit", <b key="p" className={c.profit < 0 ? "text-rose-600" : "text-emerald-700"}>{fmt$(c.profit)}</b>], ["Margin", `${c.margin}%`]]} />
-              {c.expLines.length > 0 && <ul className="mt-2 space-y-1 text-[12.5px] text-slate-500">{c.expLines.map((e: any, i: number) => <li key={i}>{fmtDate(e.date)} · {e.description} · {fmt$(e.amount)}</li>)}</ul>}
-              <div className="mt-2 text-[12px] text-slate-400">Labor uses each person&apos;s hourly cost from Settings &gt; Team.</div>
-            </Card>
-          )}
-          {j.notes && <Card title="Internal notes"><p className="whitespace-pre-line text-[14px] text-slate-700">{j.notes}</p></Card>}
         </div>
       </div>
-      <Modal open={!!moving} onClose={() => setMoving(null)} title="Reschedule visit" footer={<><Btn onClick={() => setMoving(null)}>Cancel</Btn><Btn kind="primary" onClick={async () => { await run(() => doAct("visit.move", moving), "Visit moved"); setMoving(null); reload(); }}>Save</Btn></>}>
-        {moving && <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Date"><Input type="date" value={moving.date} onValue={(v) => setMoving({ ...moving, date: v })} /></Field>
-          <Field label="Start"><Input type="time" value={moving.startTime ?? ""} onValue={(v) => setMoving({ ...moving, startTime: v })} /></Field>
-          <Field label="End"><Input type="time" value={moving.endTime ?? ""} onValue={(v) => setMoving({ ...moving, endTime: v })} /></Field>
-          <Field label="Team" className="sm:col-span-3"><MembersPicker value={moving.assignees} onChange={(v) => setMoving({ ...moving, assignees: v })} /></Field>
+      <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
+        <div className="min-w-0 space-y-5">
+          <RecordTop kind="job" status={<StatusPill v={data.view} />} title={j.title || `Job #${j.num}`}
+            left={<ClientBlock client={client} address={addr(prop)} />}
+            facts={[
+              ["Job #", `#${j.num}`],
+              ["Job type", j.kind === "recurring" ? "Recurring job" : "One-off job"],
+              ["Started on", j.startDate ? fmtDate(j.startDate, true) : "Not scheduled"],
+              ["Ends on", j.endDate ? fmtDate(j.endDate, true) : undefined],
+              ["Billing frequency", j.billing === "per_visit" ? "After each visit" : j.billing === "none" ? "No invoice reminder" : "Upon job completion"],
+              ["Salesperson", sales?.name],
+              ["Team", j.assignees.length ? <span className="inline-flex items-center gap-1">{j.assignees.map((m: string) => <Avatar key={m} m={boot.members.find((x) => x.id === m)} size={22} />)}</span> : undefined],
+              ["From quote", data.quote ? <a className="crm-link" href={`/crm/quotes/${data.quote.id}`}>Quote #{data.quote.num}</a> : undefined],
+              ["From request", j.requestId ? <a className="crm-link" href={`/crm/requests/${j.requestId}`}>View request</a> : undefined],
+            ]}>
+            {prop?.notes && <div className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-[13.5px] text-amber-900"><b>Property notes:</b> {prop.notes}</div>}
+            {j.instructions && <div className="mt-3 rounded-lg bg-[#F7F7F4] px-3 py-2 text-[13.5px] text-slate-700"><b>Instructions:</b> {j.instructions}</div>}
+          </RecordTop>
+
+          <Section title="Product / Service" pad={false} actions={<Btn small onClick={() => setEditing(true)}>Edit</Btn>}>
+            <LinesView items={j.items} showCost={owner} />
+            <TotalsView rows={[
+              ["Subtotal", fmt$(t.subtotal)], t.discount > 0 && ["Discount", `-${fmt$(t.discount)}`], t.tax > 0 && ["Tax", fmt$(t.tax)], ["Total price", fmt$(t.total), "bold"],
+              ...deposits.map((p: any) => [`Deposit collected • ${fmtDate(p.date)}`, `-${fmt$(p.amount)}`, "muted"] as [string, string, "muted"]),
+              depTotal > 0 && ["Left to collect", fmt$(Math.max(0, t.total - depTotal)), "shade"],
+            ]} />
+          </Section>
+
+          <Section title="Visits" pad={false} actions={<Btn small onClick={() => setVisit({ date: boot.today, assignees: j.assignees, title: j.title, isNew: true })}><Plus size={14} /> New Visit</Btn>}>
+            {!data.visits.length ? <div className="px-5 pb-5"><Dashed text="Not scheduled yet." action={<Btn small onClick={() => setEditing(true)}>Schedule it</Btn>} /></div> : (
+              <Table rows={data.visits} columns={[
+                { key: "done", label: "", render: (v: any) => <button aria-label={v.completedAt ? "Mark not done" : "Mark done"} onClick={async () => { await run(() => doAct("visit.complete", { id: v.id, undo: !!v.completedAt })); reload(); }}>{v.completedAt ? <CheckCircle2 size={22} className="text-emerald-600" /> : <Circle size={22} className="text-slate-300" />}</button> },
+                { key: "date", label: "Date and time", render: (v: any) => <div><div className="font-semibold">{fmtDate(v.date, true)}</div><div className="text-[12.5px] text-slate-500">{timeRange(v.startTime, v.endTime)}</div></div> },
+                { key: "title", label: "Title and instructions", hideSm: true, render: (v: any) => <div><div>{v.title}</div>{(v.instructions || v.notes) && <div className="text-[12.5px] text-slate-500">{v.notes || v.instructions}</div>}</div> },
+                { key: "status", label: "Status", render: (v: any) => v.completedAt ? <Pill tone="green">Completed</Pill> : v.date < boot.today ? <Pill tone="red">Late</Pill> : v.date === boot.today ? <Pill tone="blue">Today</Pill> : <Pill tone="teal">Upcoming</Pill> },
+                { key: "assigned", label: "Assigned", hideSm: true, render: (v: any) => <Assignees ids={v.assignees} members={boot.members} /> },
+                { key: "x", label: "", render: (v: any) => <span className="flex gap-1">
+                  {!v.completedAt && <button aria-label="Edit visit" className="rounded p-1 text-slate-500 hover:bg-slate-100" onClick={() => setVisit({ ...v })}><Pencil size={15} /></button>}
+                  {v.manual && !v.completedAt && <button aria-label="Delete visit" className="rounded p-1 text-rose-500 hover:bg-rose-50" onClick={async () => { if (confirm("Delete this visit?")) { await run(() => delRec("visits", v.id)); reload(); } }}><Trash2 size={15} /></button>}
+                </span> },
+              ]} />
+            )}
+          </Section>
+
+          <Section title="Labor" pad={false} actions={<Btn small onClick={() => setTimeOpen(true)}><Plus size={14} /> Add Time Entry</Btn>}>
+            <Table rows={data.time} empty="Time tracked on this job shows here." columns={[
+              { key: "memberId", label: "Team member", render: (x: any) => <span className="flex items-center gap-2"><Avatar m={boot.members.find((m) => m.id === x.memberId)} size={22} />{boot.members.find((m) => m.id === x.memberId)?.name}</span> },
+              { key: "date", label: "Date", render: (x: any) => fmtDate(x.date) },
+              { key: "minutes", label: "Hours", align: "right", render: (x: any) => (x.end || !x.start ? hours(x.minutes) : <Pill tone="green">Running</Pill>) },
+              ...(owner ? [{ key: "cost", label: "Cost", align: "right" as const, render: (x: any) => fmt$((x.minutes / 60) * (boot.members.find((m) => m.id === x.memberId)?.costRate ?? 0)) }] : []),
+              { key: "del", label: "", render: (x: any) => <button aria-label="Delete time entry" className="text-rose-500" onClick={async () => { if (confirm("Delete this time entry?")) { await run(() => delRec("time", x.id)); reload(); } }}><Trash2 size={14} /></button> },
+            ]} />
+          </Section>
+
+          {owner && c && (
+            <Section title="Expenses" pad={false} actions={<Btn small href={`/crm/books/expenses?new=1&job=${j.id}`}><Plus size={14} /> Add Expense</Btn>}>
+              <Table rows={c.expLines.map((e: any, i: number) => ({ ...e, id: `${e.id}${i}` }))} empty="Receipts and bills for this job show here." columns={[
+                { key: "date", label: "Date", render: (e: any) => fmtDate(e.date) },
+                { key: "description", label: "Item" },
+                { key: "kind", label: "From", render: (e: any) => (e.kind === "bill" ? "Bill" : "Expense") },
+                { key: "amount", label: "Total", align: "right", render: (e: any) => fmt$(e.amount) },
+              ]} />
+            </Section>
+          )}
+
+          <Section title="Billing" pad={false}>
+            <div className="px-5"><Tabs value={billTab} onChange={setBillTab} tabs={[{ id: "invoicing", label: "Invoicing" }, { id: "payments", label: "Deposits" }]} /></div>
+            {billTab === "invoicing" ? (
+              <Table rows={data.invoices} href={(i: any) => `/crm/invoices/${i.id}`} empty={b.toInvoice > 0 ? `${fmt$(b.toInvoice)} still to invoice.` : j.billing === "none" ? "No invoice reminder on this job." : "No invoices yet."} columns={[
+                { key: "num", label: "Invoice", render: (i: any) => <span className="font-semibold">#{i.num}</span> }, { key: "issueDate", label: "Issued", render: (i: any) => fmtDate(i.issueDate) },
+                { key: "status", label: "Status", render: (i: any) => <StatusPill v={i.view} /> }, { key: "total", label: "Total", align: "right", render: (i: any) => fmt$(i.total) },
+                { key: "balance", label: "Balance", align: "right", render: (i: any) => fmt$(i.balance) },
+              ]} />
+            ) : (
+              <Table rows={deposits} empty="No deposits taken." columns={[{ key: "date", label: "Date", render: (p: any) => fmtDate(p.date) }, { key: "method", label: "Method" }, { key: "amount", label: "Amount", align: "right", render: (p: any) => fmt$(p.amount) }]} />
+            )}
+          </Section>
+
+          {(j.checklist ?? []).length > 0 && (
+            <Section title="Checklist">
+              <div className="space-y-1.5">{j.checklist.map((x: any) => <div key={x.id}><Toggle checked={!!x.done} onChange={async (v) => { await run(() => doAct("job.checklist", { id: j.id, itemId: x.id, done: v })); reload(); }} label={x.text} /></div>)}</div>
+            </Section>
+          )}
+        </div>
+        <div className="space-y-5">
+          {c && (
+            <Section title="Profitability">
+              <div className="text-[13px] text-slate-500">Total price</div>
+              <div className="crm-display text-[24px] font-extrabold text-[var(--crm-ink)]">{fmt$(c.revenue)}</div>
+              <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-slate-100">
+                {[["#9F2849", c.lineCost], ["#C25E0A", c.labor], ["#1F5FAD", c.expenses], ["#2E7D46", Math.max(0, c.profit)]].map(([col, v], i) => <div key={i} style={{ width: `${c.revenue ? (Number(v) / Math.max(c.revenue, c.cost)) * 100 : 0}%`, background: col as string }} />)}
+              </div>
+              <div className="mt-3 space-y-1 text-[13.5px]">
+                {[["#9F2849", "Line item cost", c.lineCost], ["#C25E0A", `Labor (${c.hours}h)`, c.labor], ["#1F5FAD", "Expenses", c.expenses]].map(([col, l, v]) => <div key={l as string} className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: col as string }} /><span className="flex-1 text-slate-600">{l}</span><span className="tabular-nums">{fmt$(Number(v))}</span></div>)}
+                <div className="flex items-center gap-2 border-t border-[var(--crm-line)] pt-1.5 font-bold"><span className="h-2.5 w-2.5 rounded-full bg-[#2E7D46]" /><span className="flex-1">Profit</span><span className={`tabular-nums ${c.profit < 0 ? "text-rose-600" : "text-emerald-700"}`}>{fmt$(c.profit)} ({c.margin}%)</span></div>
+              </div>
+            </Section>
+          )}
+          {j.notes && <Section title="Internal notes"><p className="whitespace-pre-line text-[14px] text-slate-700">{j.notes}</p></Section>}
+          <NotesPanel items={data.activity} clientId={j.clientId} refCol="jobs" refId={j.id} onAdded={reload} />
+          <HistoryPanel items={data.activity} />
+        </div>
+      </div>
+
+      <Modal open={!!visit} onClose={() => setVisit(null)} title={visit?.isNew ? "New visit" : "Edit visit"} footer={<><Btn onClick={() => setVisit(null)}>Cancel</Btn><Btn kind="primary" onClick={async () => {
+        const ok = visit.isNew ? await run(() => saveRec("visits", { jobId: j.id, clientId: j.clientId, title: visit.title || j.title, date: visit.date, startTime: visit.startTime || undefined, endTime: visit.endTime || undefined, assignees: visit.assignees, instructions: visit.instructions, manual: true, kind: "visit" }), "Visit added")
+          : await run(() => doAct("visit.move", visit), "Visit saved");
+        if (ok) { setVisit(null); reload(); }
+      }}>Save</Btn></>}>
+        {visit && <div className="grid gap-3 sm:grid-cols-3">
+          {visit.isNew && <Float label="Title" className="sm:col-span-3"><input className={inputCls} value={visit.title ?? ""} onChange={(e) => setVisit({ ...visit, title: e.target.value })} /></Float>}
+          <Float label="Date"><input type="date" className={inputCls} value={visit.date} onChange={(e) => setVisit({ ...visit, date: e.target.value })} /></Float>
+          <Float label="Start"><input type="time" className={inputCls} value={visit.startTime ?? ""} onChange={(e) => setVisit({ ...visit, startTime: e.target.value })} /></Float>
+          <Float label="End"><input type="time" className={inputCls} value={visit.endTime ?? ""} onChange={(e) => setVisit({ ...visit, endTime: e.target.value })} /></Float>
+          <div className="sm:col-span-3"><div className="mb-1 text-[13px] font-bold text-slate-700">Assign</div><MembersPicker value={visit.assignees ?? []} onChange={(v) => setVisit({ ...visit, assignees: v })} /></div>
+          {visit.isNew && <Textarea className="sm:col-span-3" rows={2} placeholder="Visit instructions" value={visit.instructions ?? ""} onValue={(v) => setVisit({ ...visit, instructions: v })} />}
         </div>}
       </Modal>
       <TimeDialog open={timeOpen} onClose={() => setTimeOpen(false)} jobId={j.id} onSaved={reload} />
-      <PaymentDialog open={pay} onClose={() => setPay(false)} onSaved={reload} preset={{ clientId: j.clientId, jobId: j.id, quoteId: j.quoteId, label: `Deposit or payment for job #${j.num}` }} />
+      <SendDialog draft={draft} onClose={() => setDraft(null)} />
     </div>
   );
 }
 
+const Row = ({ k, children }: { k: string; children: React.ReactNode }) => <div className="grid grid-cols-[140px_1fr] items-center gap-3 py-2"><span className="font-semibold text-slate-700">{k}</span><div>{children}</div></div>;

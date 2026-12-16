@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
-import { Avatar, Btn, Card, delRec, doAct, Field, fmtDate, Input, Loading, Modal, PageHead, Pill, run, saveRec, Select, Tabs, Textarea, timeRange, useBoot, useView } from "@/components/crm/ui";
+import { Avatar, Btn, Card, delRec, doAct, Field, fmtDate, Input, Loading, Modal, Pill, run, saveRec, Select, Textarea, timeRange, useBoot, useView } from "@/components/crm/ui";
+import { FilterPill, ListHead } from "@/components/crm/jb";
 import { MembersPicker } from "@/components/crm/editors";
 
 const add = (ymd: string, n: number) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -17,8 +18,10 @@ type Item = { type: string; id: string; jobId?: string; jobNum?: number; clientI
 export default function SchedulePage() {
   const { boot } = useBoot();
   const sp = useSearchParams();
-  const [mode, setMode] = useState<"day" | "week" | "month" | "list">("week");
-  useEffect(() => { if (window.innerWidth < 768) setMode("day"); }, []);
+  const [mode, setMode] = useState<"day" | "week" | "month" | "list">((sp.get("mode") as any) || "month");
+  useEffect(() => { if (!sp.get("mode") && window.innerWidth < 768) setMode("list"); }, [sp]);
+  const [typeF, setTypeF] = useState("all");
+  const [statusF, setStatusF] = useState("all");
   const [date, setDate] = useState(sp.get("date") || boot!.today);
   const [who, setWho] = useState("");
   const [open, setOpen] = useState<Item | null>(null);
@@ -31,7 +34,9 @@ export default function SchedulePage() {
     return { from: date, to: add(date, 30) };
   }, [mode, date]);
   const { data, reload } = useView<{ items: Item[]; unscheduled: any[] }>("schedule", range);
-  const items = (data?.items ?? []).filter((i) => !who || (who === "none" ? !i.assignees.length : i.assignees.includes(who)));
+  const items = (data?.items ?? []).filter((i) => (!who || (who === "none" ? !i.assignees.length : i.assignees.includes(who)))
+    && (typeF === "all" || (typeF === "visit" ? i.type !== "assessment" && i.kind !== "task" && i.kind !== "event" : typeF === "assessment" ? i.type === "assessment" : i.kind === typeF))
+    && (statusF === "all" || (statusF === "done" ? i.done : statusF === "late" ? i.late && !i.done : !i.done)));
   const days: string[] = [];
   for (let d = range.from; d <= range.to; d = add(d, 1)) days.push(d);
   const step = (n: number) => setDate(mode === "day" ? add(date, n) : mode === "week" ? add(date, 7 * n) : mode === "month" ? (() => { const d = new Date(monthStart(date) + "T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); })() : add(date, 30 * n));
@@ -58,30 +63,35 @@ export default function SchedulePage() {
   const DayCell = ({ d, children, tall }: { d: string; children: React.ReactNode; tall?: boolean }) => (
     <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const { id } = JSON.parse(e.dataTransfer.getData("text/plain") || "{}"); const it = items.find((x) => x.id === id); if (it) move(it, d); }}
       onDoubleClick={() => setCreating({ title: "", date: d, assignees: who && who !== "none" ? [who] : [], kind: "task" })}
-      className={`border-b border-r border-slate-200 p-1.5 ${tall ? "min-h-[420px]" : "min-h-[110px]"} ${d === boot!.today ? "bg-amber-50/40" : mode === "month" && d.slice(0, 7) !== date.slice(0, 7) ? "bg-slate-50" : "bg-white"}`}>
+      className={`border-b border-r border-slate-200 p-1.5 ${tall ? "min-h-[420px]" : "min-h-[110px]"} ${d === boot!.today ? "bg-[#F3F6FB]" : mode === "month" && d.slice(0, 7) !== date.slice(0, 7) ? "bg-slate-50" : "bg-white"}`}>
       {children}
     </div>
   );
 
   return (
     <div>
-      <PageHead title="Schedule" sub="Drag a visit to another day to move it. Double-click a day to add a task."
-        actions={<><Btn href="/crm/jobs/new">New job</Btn><Btn kind="primary" onClick={() => setCreating({ title: "", date, assignees: [], kind: "task" })}>New task</Btn></>} />
+      <ListHead title="Schedule" actions={<>
+        <Btn href="/crm/jobs/new">New Job</Btn>
+        <Btn kind="primary" onClick={() => setCreating({ title: "", date, assignees: [], kind: "task" })}>New Task</Btn>
+      </>} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Btn small onClick={() => step(-1)}><ChevronLeft size={16} /></Btn>
         <Btn small onClick={() => setDate(boot!.today)}>Today</Btn>
-        <Btn small onClick={() => step(1)}><ChevronRight size={16} /></Btn>
-        <div className="px-2 text-[16px] font-bold text-slate-800">{title}</div>
-        <div className="ml-auto flex items-center gap-2">
-          <select className="rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" value={who} onChange={(e) => setWho(e.target.value)}>
-            <option value="">Everyone</option><option value="none">Unassigned</option>{boot!.members.filter((m) => m.active).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
+        <button onClick={() => step(-1)} className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100" aria-label="Previous"><ChevronLeft size={18} /></button>
+        <button onClick={() => step(1)} className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100" aria-label="Next"><ChevronRight size={18} /></button>
+        <h2 className="px-1 text-[20px] font-extrabold text-[var(--crm-ink)]">{title}</h2>
+        <div className="ml-auto inline-flex overflow-hidden rounded-lg border border-[#CFD3DA]">
+          {(["month", "week", "day", "list"] as const).map((m) => <button key={m} onClick={() => setMode(m)} className={`px-3.5 py-1.5 text-[13.5px] font-semibold capitalize ${mode === m ? "bg-[#112E5B] text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`}>{m}</button>)}
         </div>
       </div>
-      <Tabs value={mode} onChange={(v) => setMode(v as any)} tabs={[{ id: "day", label: "Day" }, { id: "week", label: "Week" }, { id: "month", label: "Month" }, { id: "list", label: "List" }]} />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <FilterPill label="Type" value={typeF} onChange={setTypeF} options={[{ id: "all", label: "All" }, { id: "visit", label: "Visits" }, { id: "assessment", label: "Assessments" }, { id: "task", label: "Tasks" }, { id: "event", label: "Events" }]} />
+        <FilterPill label="Team" value={who || "all"} onChange={(v) => setWho(v === "all" ? "" : v)} options={[{ id: "all", label: "Everyone" }, { id: "none", label: "Unassigned" }, ...boot!.members.filter((m) => m.active).map((m) => ({ id: m.id, label: m.name }))]} />
+        <FilterPill label="Status" value={statusF} onChange={setStatusF} options={[{ id: "all", label: "All" }, { id: "open", label: "Not done" }, { id: "late", label: "Overdue" }, { id: "done", label: "Completed" }]} />
+        <span className="ml-auto hidden text-[13px] text-slate-500 md:inline">Drag a visit to move it. Double-click a day to add a task.</span>
+      </div>
       {!data ? <Loading /> : (
         <div className="grid gap-5 xl:grid-cols-[1fr_260px]">
-          <div>
+          <div className="min-w-0">
             {mode === "list" || mode === "day" ? (
               <Card pad={false}>
                 {days.map((d) => { const its = items.filter((i) => i.date === d); if (!its.length && mode === "list") return null; return (
@@ -104,7 +114,7 @@ export default function SchedulePage() {
                   {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d} className="border-b border-r border-slate-200 bg-slate-50 px-2 py-1.5 text-[12px] font-bold uppercase text-slate-500">{d}</div>)}
                   {days.map((d) => (
                     <DayCell key={d} d={d} tall={mode === "week"}>
-                      <div className={`mb-1 text-[12px] font-bold ${d === boot!.today ? "crm-accent-text" : "text-slate-500"}`}>{Number(d.slice(8))}</div>
+                      <div className="mb-1 flex items-center justify-between"><span className={`text-[12.5px] font-bold ${d === boot!.today ? "flex h-6 w-6 items-center justify-center rounded-full bg-[#112E5B] text-white" : "text-slate-600"}`}>{Number(d.slice(8))}</span>{items.filter((i) => i.date === d).length > 0 && <span className="text-[11.5px] text-slate-500">{items.filter((i) => i.date === d).length} {items.filter((i) => i.date === d).length === 1 ? "visit" : "visits"}</span>}</div>
                       <div className="space-y-1">
                         {items.filter((i) => i.date === d).slice(0, mode === "month" ? 4 : 50).map((it) => <Chip key={it.id} it={it} compact={mode === "month"} />)}
                         {mode === "month" && items.filter((i) => i.date === d).length > 4 && <button onClick={() => { setDate(d); setMode("day"); }} className="text-[11.5px] font-semibold text-slate-500">+{items.filter((i) => i.date === d).length - 4} more</button>}

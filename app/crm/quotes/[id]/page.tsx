@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Btn, call, Card, delRec, doAct, Field, fmt$, fmtWhen, Input, Loading, Menu, PageHead, run, saveRec, Select, StatusPill, Textarea, useBoot, useView } from "@/components/crm/ui";
-import { Activity, addr, ClientPicker, DocPreview, Draft, LineItemsEditor, PaymentDialog, PropertyPicker, SendDialog, TotalsEditor } from "@/components/crm/editors";
+import { Btn, call, delRec, doAct, fmt$, fmtDate, fmtWhen, Input, inputCls, Loading, run, saveRec, Select, StatusPill, Textarea, Toggle, useBoot, useView } from "@/components/crm/ui";
+import { addr, ClientPicker, DocPreview, Draft, LineItemsEditor, PropertyPicker, SendDialog, TotalsEditor } from "@/components/crm/editors";
+import { ClientBlock, Float, FormPage, HistoryPanel, LinesView, MoreBtn, NotesPanel, RecordTop, Section, SubHead, Switch, TotalsView } from "@/components/crm/jb";
+import { TemplatesDrawer } from "@/components/crm/Templates";
 import { totals as calc } from "@/lib/crm/money";
 
 export default function QuotePage() {
@@ -11,104 +13,206 @@ export default function QuotePage() {
   const isNew = id === "new";
   const router = useRouter();
   const sp = useSearchParams();
-  const { boot } = useBoot();
+  const { boot, reload: reloadBoot } = useBoot();
   const { data, reload } = useView<any>(isNew ? null : "quote", { id });
   const [q, setQ] = useState<any>(null);
   const [client, setClient] = useState<any>(null);
-  const [editing, setEditing] = useState(isNew);
+  const [editing, setEditing] = useState(isNew || sp.get("edit") === "1");
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [pay, setPay] = useState(false);
+  const [tpl, setTpl] = useState(false);
+  const [applyMsg, setApplyMsg] = useState(false);
+  const [applyContract, setApplyContract] = useState(false);
+  const applyTemplate = async (tid: string) => {
+    const t: any = await run(() => call(`/api/crm/rec?col=templates&id=${tid}`));
+    if (!t) return;
+    setQ((x: any) => ({ ...x, templateId: t.id, title: x.title || t.title || t.name, intro: t.intro ?? x.intro, introImage: t.introImage ?? x.introImage, items: t.items.map((l: any) => ({ ...l, id: `li_${Math.random().toString(36).slice(2, 9)}` })), discount: t.discount ?? null, deposit: t.deposit ?? x.deposit, message: t.message || x.message, contract: t.contract || x.contract }));
+  };
   useEffect(() => {
+    if (!boot) return;
     if (isNew) {
-      setQ({ title: "", items: [{ id: "li_first", name: "", qty: 1, unitPrice: 0, taxable: true }], message: boot?.settings.quoteMessage, taxRateId: boot?.settings.taxRates.find((t) => t.isDefault)?.id ?? null });
+      const s = boot.settings;
+      setQ({ title: "", items: [{ id: "li_first", name: "", qty: 1, unitPrice: 0, taxable: true }], message: s.quoteMessage, contract: s.defaultContract, deposit: s.defaultDepositPct ? { kind: "pct", value: s.defaultDepositPct } : null, taxRateId: s.taxRates.find((t) => t.isDefault)?.id ?? null, salespersonId: boot.me.memberId });
       const cid = sp.get("client");
-      if (cid) call(`/api/crm/rec?col=clients&id=${cid}`).then(setClient).catch(() => {});
-    } else if (data) { setQ(data.rec); setClient(data.client); if (data.rec.status === "draft" && !data.rec.items.length) setEditing(true); }
-  }, [isNew, data]); // eslint-disable-line react-hooks/exhaustive-deps
+      if (cid) call(`/api/crm/rec?col=clients&id=${cid}`).then((c: any) => setClient({ ...c, name: [c.firstName, c.lastName].filter(Boolean).join(" ") || c.companyName })).catch(() => {});
+      const tid = sp.get("template");
+      if (tid) setTimeout(() => applyTemplate(tid), 0);
+    } else if (data) { setQ(data.rec); setClient(data.client); }
+  }, [isNew, data, boot]); // eslint-disable-line react-hooks/exhaustive-deps
+  const autoSent = useRef(false);
+  useEffect(() => {
+    if (isNew || !data || autoSent.current || sp.get("send") !== "1") return;
+    autoSent.current = true;
+    router.replace(`/crm/quotes/${id}`);
+    run(() => doAct("quote.send", { id })).then((r: any) => { if (r) { setDraft(r.draft); reload(); } });
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!q || !boot || (!isNew && !data)) return <Loading />;
   const set = (p: any) => setQ((x: any) => ({ ...x, ...p }));
-  const save = async (then?: "send") => {
-    if (!client) { await run(async () => { throw new Error("Pick a client."); }); return; }
+  const owner = boot.me.owner;
+  const s = boot.settings;
+  const hubUrl = async (path = "") => { const r: any = await run(() => doAct("client.hubLink", { id: q.clientId })); return r ? `${r.link}${path}` : null; };
+
+  const save = async (then?: "send" | "convert") => {
+    if (!client) { await run(async () => { throw new Error("Select a client first."); }); return; }
     const saved: any = await run(() => saveRec("quotes", { ...q, clientId: client.id, propertyId: q.propertyId || client.properties?.[0]?.id }), "Quote saved");
     if (!saved) return;
-    setEditing(false);
+    if (owner && (applyMsg || applyContract)) {
+      await run(() => doAct("settings.save", { settings: { ...(applyMsg ? { quoteMessage: q.message } : {}), ...(applyContract ? { defaultContract: q.contract } : {}) } }));
+      reloadBoot();
+    }
+    if (isNew && then === "send") { router.replace(`/crm/quotes/${saved.id}?send=1`); return; }
+    if (!isNew) setEditing(false);
     if (then === "send") { const r = await run(() => doAct("quote.send", { id: saved.id })); if (r) setDraft(r.draft); }
+    if (then === "convert") { const r = await run(() => doAct("quote.convert", { id: saved.id }), "Job created"); if (r) { router.push(`/crm/jobs/${r.id}`); return; } }
     if (isNew) router.replace(`/crm/quotes/${saved.id}`); else reload();
   };
-  const owner = boot.me.owner;
+
   if (editing) {
+    const t = calc(q, s);
     return (
-      <div className="mx-auto max-w-4xl">
-        <PageHead back={{ href: "/crm/quotes", label: "Quotes" }} title={isNew ? "New quote" : `Edit quote #${q.num}`} />
-        <Card>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Client"><ClientPicker value={client?.id} onChange={(c) => { setClient(c); set({ propertyId: c?.properties?.[0]?.id }); }} /></Field>
-            <Field label="Property">{client ? <PropertyPicker client={client} value={q.propertyId} onChange={(v) => set({ propertyId: v })} /> : <div className="pt-2 text-[13px] text-slate-400">Pick a client first.</div>}</Field>
-            <Field label="Quote title" className="sm:col-span-2"><Input value={q.title} onValue={(v) => set({ title: v })} placeholder="e.g. Front of house package" /></Field>
-          </div>
-          <h3 className="mb-2 mt-6 text-[13px] font-bold uppercase tracking-wide text-slate-500">Line items</h3>
-          <LineItemsEditor quote items={q.items} onChange={(items) => set({ items })} showCost={owner} />
-          <div className="mt-5"><TotalsEditor doc={q} onChange={set} deposit showCost={owner} /></div>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            <Field label="Message to the client" className="sm:col-span-2"><Textarea rows={3} value={q.message ?? ""} onValue={(v) => set({ message: v })} /></Field>
-            <Field label="Internal notes (the client never sees these)" className="sm:col-span-2"><Textarea rows={2} value={q.notes ?? ""} onValue={(v) => set({ notes: v })} /></Field>
-            <Field label="Good until"><Input type="date" value={q.expiresAt ?? ""} onValue={(v) => set({ expiresAt: v })} /></Field>
-            <Field label="Salesperson"><Select value={q.salespersonId} onValue={(v) => set({ salespersonId: v || undefined })} options={boot.members.map((m) => ({ id: m.id, label: m.name }))} placeholder="Nobody" /></Field>
-          </div>
-          <div className="mt-6 flex flex-wrap justify-end gap-2">
+      <>
+        <FormPage kind="quote" title={isNew ? "New Quote" : `Edit Quote #${q.num}`} top={<Btn small onClick={() => setTpl(true)}>Use a template</Btn>}
+          footer={<>
             <Btn onClick={() => (isNew ? router.push("/crm/quotes") : (setEditing(false), setQ(data.rec)))}>Cancel</Btn>
-            <Btn onClick={() => save()}>Save</Btn>
-            <Btn kind="primary" onClick={() => save("send")}>Save and send</Btn>
+            <Btn onClick={() => save("convert")}>Save and Convert to Job</Btn>
+            <Btn onClick={() => save("send")}>Save and Send</Btn>
+            <Btn kind="primary" onClick={() => save()}>Save Quote</Btn>
+          </>}>
+          <Float label="Job title"><Input value={q.title} onValue={(v) => set({ title: v })} placeholder="" aria-label="Quote title" /></Float>
+          <div className="mt-4 grid gap-6 md:grid-cols-2">
+            <div className="space-y-3">
+              <div className="rounded-lg border border-[var(--crm-line)] p-3">
+                <div className="mb-1.5 text-[13px] font-bold text-slate-700">Client</div>
+                <ClientPicker value={client?.id} onChange={(c) => { setClient(c); set({ propertyId: c?.properties?.[0]?.id }); }} />
+                {client && <div className="mt-2"><div className="mb-1 text-[13px] font-bold text-slate-700">Property address</div><PropertyPicker client={client} value={q.propertyId} onChange={(v) => set({ propertyId: v })} /></div>}
+              </div>
+            </div>
+            <div className="divide-y divide-[var(--crm-line)] border-y border-[var(--crm-line)] text-[14px]">
+              <Row k="Quote #">{q.num ? `#${q.num}` : <span className="text-slate-500">Set when saved</span>}</Row>
+              <Row k="Salesperson"><Select value={q.salespersonId} onValue={(v) => set({ salespersonId: v || undefined })} options={boot.members.filter((m) => m.active).map((m) => ({ id: m.id, label: m.name }))} placeholder="Nobody" /></Row>
+              <Row k="Good until"><input type="date" className={inputCls} value={q.expiresAt ?? ""} onChange={(e) => set({ expiresAt: e.target.value || undefined })} /></Row>
+              {(s.customFields ?? []).filter((f) => f.entity === "quote").map((f) => <Row key={f.id} k={f.label}><Input value={q.custom?.[f.id] ?? ""} onValue={(v) => set({ custom: { ...(q.custom ?? {}), [f.id]: v } })} /></Row>)}
+            </div>
           </div>
-        </Card>
-      </div>
+
+          <SubHead>Introduction</SubHead>
+          <div className="grid gap-3 md:grid-cols-[1fr_260px]">
+            <Textarea rows={3} placeholder="Project summary shown at the top of the quote (optional)" value={q.intro ?? ""} onValue={(v) => set({ intro: v })} />
+            <Float label="Cover image link"><input className={inputCls} value={q.introImage ?? ""} onChange={(e) => set({ introImage: e.target.value || undefined })} placeholder="https://…" /></Float>
+          </div>
+
+          <SubHead>Product / Service</SubHead>
+          <LineItemsEditor quote items={q.items} onChange={(items) => set({ items })} showCost={owner} />
+          <div className="mt-4"><TotalsEditor doc={q} onChange={set} deposit showCost={owner} /></div>
+          {t.deposit > 0 && <div className="mt-1 text-right text-[12.5px] text-slate-500">The client pays {fmt$(t.deposit)} to book when they approve.</div>}
+
+          <SubHead>Client message</SubHead>
+          <Textarea rows={3} value={q.message ?? ""} onValue={(v) => set({ message: v })} />
+          {owner && <div className="mt-1.5"><Toggle checked={applyMsg} onChange={setApplyMsg} label="Apply to all future quotes" /></div>}
+          <SubHead>Contract / Disclaimer</SubHead>
+          <Textarea rows={4} value={q.contract ?? ""} onValue={(v) => set({ contract: v })} placeholder="Terms printed at the bottom of the quote" />
+          {owner && <div className="mt-1.5"><Toggle checked={applyContract} onChange={setApplyContract} label="Apply to all future quotes" /></div>}
+          <SubHead>Internal notes</SubHead>
+          <Textarea rows={2} value={q.notes ?? ""} onValue={(v) => set({ notes: v })} placeholder="Only your team sees these" />
+        </FormPage>
+        <TemplatesDrawer open={tpl} onClose={() => setTpl(false)} onPick={applyTemplate} />
+      </>
     );
   }
+
   const t = data.totals;
   const st = data.view.key;
-  const depositPaid = data.deposits.reduce((a: number, p: any) => a + p.amount, 0);
+  const deps = (data.deposits as any[]).filter((p) => p.status !== "failed");
+  const depositPaid = deps.reduce((a, p) => a + p.amount, 0);
+  const prop = client?.properties?.find((p: any) => p.id === q.propertyId) || client?.properties?.[0];
+  const sales = boot.members.find((m) => m.id === q.salespersonId);
+  const canSend = ["draft", "sent", "changes", "expired"].includes(st);
+  const collect = () => router.push(`/crm/payments/collect?client=${q.clientId}&quote=${q.id}`);
   return (
     <div>
-      <PageHead back={{ href: "/crm/quotes", label: "Quotes" }} title={<span className="flex flex-wrap items-center gap-3">Quote #{q.num}<StatusPill v={data.view} /></span>} sub={`${client?.name ?? ""} · ${fmt$(t.total)}`}
-        actions={<>
-          {["draft", "sent", "changes", "expired"].includes(st) && <Btn kind="primary" onClick={async () => { const r = await run(() => doAct("quote.send", { id: q.id })); if (r) { setDraft(r.draft); reload(); } }}>{st === "draft" ? "Send" : "Resend"}</Btn>}
-          {st === "approved" && <Btn kind="primary" onClick={async () => { const r = await run(() => doAct("quote.convert", { id: q.id }), "Job created"); if (r) router.push(`/crm/jobs/${r.id}`); }}>Convert to job</Btn>}
-          {q.jobId && <Btn href={`/crm/jobs/${q.jobId}`}>Open job</Btn>}
-          {!["converted"].includes(st) && <Btn onClick={() => setEditing(true)}>Edit</Btn>}
-          <Menu label="More" items={[
-            ["sent", "changes", "draft", "expired"].includes(st) && { label: "Mark approved (client said yes)", onClick: async () => { await run(() => doAct("quote.approve", { id: q.id }), "Marked approved"); reload(); } },
-            ["sent", "changes", "draft", "expired"].includes(st) && { label: "Convert to job now", onClick: async () => { const r = await run(() => doAct("quote.convert", { id: q.id })); if (r) router.push(`/crm/jobs/${r.id}`); } },
-            t.deposit > 0 && { label: "Record the deposit", onClick: () => setPay(true) },
-            { label: "Copy to a new quote", onClick: async () => { const r = await run(() => doAct("quote.duplicate", { id: q.id }), "Copied"); if (r) router.push(`/crm/quotes/${r.id}`); } },
-            { label: "Print or save as PDF", onClick: () => window.print() },
-            st === "draft" && { label: "Mark as sent (sent another way)", onClick: async () => { await run(() => doAct("quote.status", { id: q.id, status: "sent" })); reload(); } },
-            st !== "archived" && { label: "Archive", onClick: async () => { await run(() => doAct("quote.status", { id: q.id, status: "archived" })); reload(); } },
-            st === "archived" && { label: "Unarchive", onClick: async () => { await run(() => doAct("quote.status", { id: q.id, status: "draft" })); reload(); } },
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <a href="/crm/quotes" className="text-[13.5px] font-semibold text-slate-500 hover:text-slate-800">← Back to Quotes</a>
+        <div className="flex flex-wrap items-center gap-2">
+          {canSend && <Btn kind={st === "approved" ? "secondary" : "primary"} onClick={async () => { const r = await run(() => doAct("quote.send", { id: q.id })); if (r) { setDraft(r.draft); reload(); } }}>{st === "draft" ? "Send Quote" : "Resend"}</Btn>}
+          {st === "approved" && <Btn kind="primary" onClick={async () => { const r = await run(() => doAct("quote.convert", { id: q.id }), "Job created"); if (r) router.push(`/crm/jobs/${r.id}`); }}>Convert to Job</Btn>}
+          {t.deposit > 0 && depositPaid < t.deposit && <Btn onClick={collect}>Collect Deposit</Btn>}
+          {q.jobId && <Btn href={`/crm/jobs/${q.jobId}`}>View Job</Btn>}
+          {st !== "converted" && <Btn onClick={() => setEditing(true)}>Edit</Btn>}
+          <MoreBtn items={[
+            st !== "converted" && { label: "Convert to Job", onClick: async () => { const r = await run(() => doAct("quote.convert", { id: q.id }), "Job created"); if (r) router.push(`/crm/jobs/${r.id}`); } },
+            { label: "Create Similar Quote", onClick: async () => { const r = await run(() => doAct("quote.duplicate", { id: q.id }), "Copied"); if (r) router.push(`/crm/quotes/${r.id}?edit=1`); } },
+            { label: "Save as Template", onClick: async () => { const name = prompt("Template name", q.title); if (name) { const r = await run(() => doAct("quote.toTemplate", { id: q.id, name }), "Template saved"); if (r) router.push(`/crm/quotes/templates/${r.id}`); } } },
+            { divider: true, label: "" },
+            canSend && { label: "Send as Email or Text", onClick: async () => { const r = await run(() => doAct("quote.send", { id: q.id })); if (r) { setDraft(r.draft); reload(); } } },
+            ["sent", "changes", "draft", "expired"].includes(st) && { label: "Mark as Approved", onClick: async () => { await run(() => doAct("quote.approve", { id: q.id }), "Marked approved"); reload(); } },
+            st === "draft" && { label: "Mark as Awaiting Response", onClick: async () => { await run(() => doAct("quote.status", { id: q.id, status: "sent" })); reload(); } },
+            { label: "Collect Deposit", onClick: collect },
+            { divider: true, label: "" },
+            { label: "Preview as Client", onClick: async () => { const u = await hubUrl(`/quote/${q.id}`); if (u) window.open(u, "_blank"); } },
+            ["sent", "changes", "draft"].includes(st) && { label: "Collect Signature (on this device)", onClick: async () => { if (st === "draft") await run(() => doAct("quote.status", { id: q.id, status: "sent" })); const u = await hubUrl(`/quote/${q.id}`); if (u) window.open(u, "_blank"); } },
+            { label: "Print or Save PDF", onClick: () => window.print() },
+            { divider: true, label: "" },
+            st !== "archived" ? { label: "Archive", onClick: async () => { await run(() => doAct("quote.status", { id: q.id, status: "archived" })); reload(); } } : { label: "Unarchive", onClick: async () => { await run(() => doAct("quote.status", { id: q.id, status: "draft" })); reload(); } },
             { label: "Delete", danger: true, onClick: async () => { if (confirm("Delete this quote?") && (await run(() => delRec("quotes", q.id)))) router.push("/crm/quotes"); } },
           ]} />
-        </>} />
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          {st === "changes" && q.changesNote && <div className="mb-4 rounded-xl border border-violet-200 bg-violet-50 p-4 text-[14px] text-violet-900"><b>The client asked for changes:</b> {q.changesNote}</div>}
-          <DocPreview kind="Quote" doc={q} client={client ? { name: client.name, email: client.email, phone: client.phone, address: addr(client.properties?.find((p: any) => p.id === q.propertyId) || client.properties?.[0]) } : null} company={boot.settings.company} totals={t} taxRates={boot.settings.taxRates} />
-        </div>
-        <div className="space-y-5 print:hidden">
-          <Card title="Status">
-            <ul className="space-y-1.5 text-[13.5px] text-slate-600">
-              <li>Created {fmtWhen(q.createdAt)}</li>
-              {q.sentAt && <li>Sent {fmtWhen(q.sentAt)}</li>}
-              {q.viewedAt && <li>Viewed by the client {fmtWhen(q.viewedAt)}</li>}
-              {q.approvedAt && <li className="font-semibold text-emerald-700">Approved {fmtWhen(q.approvedAt)}{q.approvedBy ? ` by ${q.approvedBy}` : ""}</li>}
-            </ul>
-            {t.deposit > 0 && <div className="mt-3 rounded-lg bg-slate-50 p-3 text-[13.5px]">Deposit {fmt$(t.deposit)} · paid {fmt$(depositPaid)} {depositPaid < t.deposit && <Btn small className="ml-2" onClick={() => setPay(true)}>Record</Btn>}</div>}
-            {owner && t.cost > 0 && <div className="mt-3 text-[13px] text-slate-500">Item cost {fmt$(t.cost)} · margin {Math.round(((t.subtotal - t.discount - t.cost) / ((t.subtotal - t.discount) || 1)) * 100)}%</div>}
-          </Card>
-          {q.notes && <Card title="Internal notes"><p className="whitespace-pre-line text-[14px] text-slate-700">{q.notes}</p></Card>}
-          <Card title="Activity"><Activity items={data.activity} clientId={q.clientId} refId={q.id} refCol="quotes" onAdded={reload} /></Card>
         </div>
       </div>
+
+      <div className="grid gap-5 xl:grid-cols-[1fr_320px] print:hidden">
+        <div className="min-w-0 space-y-5">
+          {st === "changes" && q.changesNote && <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-[14px] text-rose-900"><b>The client asked for changes:</b> {q.changesNote}</div>}
+          <RecordTop kind="quote" status={<StatusPill v={data.view} />} title={q.title || `Quote for ${client?.name ?? ""}`}
+            left={<ClientBlock client={client} address={addr(prop)} />}
+            facts={[
+              ["Quote #", `#${q.num}`],
+              ["Salesperson", sales?.name],
+              ["Created", fmtDate(q.createdAt.slice(0, 10), true)],
+              ["Sent", q.sentAt ? fmtWhen(q.sentAt) : undefined],
+              ["Viewed", q.viewedAt ? fmtWhen(q.viewedAt) : undefined],
+              ["Approved", q.approvedAt ? `${fmtWhen(q.approvedAt)}${q.approvedBy ? ` by ${q.approvedBy}` : ""}` : undefined],
+              ["Good until", q.expiresAt ? fmtDate(q.expiresAt, true) : undefined],
+              ["Required deposit", t.deposit ? fmt$(t.deposit) : undefined],
+              ["From request", q.requestId ? <a className="crm-link" href={`/crm/requests/${q.requestId}`}>View request</a> : undefined],
+            ]} />
+          {(q.intro || q.introImage) && (
+            <Section title="Introduction">
+              <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
+                {q.intro && <p className="whitespace-pre-line text-[14px] text-slate-700">{q.intro}</p>}
+                {q.introImage && <img src={q.introImage} alt="" className="max-h-56 rounded-lg border object-cover" />}
+              </div>
+            </Section>
+          )}
+          <Section title="Product / Service" pad={false} actions={st !== "converted" ? <Btn small onClick={() => setEditing(true)}>Edit</Btn> : undefined}>
+            <LinesView items={q.items} showCost={owner} />
+            <TotalsView rows={[
+              ["Subtotal", fmt$(t.subtotal)],
+              t.discount > 0 && ["Discount", `-${fmt$(t.discount)}`],
+              t.tax > 0 && [s.taxRates.find((r) => r.id === q.taxRateId)?.name ?? "Tax", fmt$(t.tax)],
+              ["Total", fmt$(t.total), "bold"],
+              t.deposit > 0 && ["Required deposit", fmt$(t.deposit)],
+              deps.length > 0 && [`Deposit collected • ${fmtDate(deps[deps.length - 1].date)}`, fmt$(depositPaid), "muted"],
+              t.deposit > 0 && ["Outstanding deposit", fmt$(Math.max(0, t.deposit - depositPaid)), "shade"],
+            ]} />
+          </Section>
+          {q.message && <Section title="Client message"><p className="whitespace-pre-line text-[14px] text-slate-700">{q.message}</p></Section>}
+          {q.contract && <Section title="Contract / Disclaimer"><p className="whitespace-pre-line text-[13.5px] text-slate-600">{q.contract}</p></Section>}
+        </div>
+        <div className="space-y-5">
+          <Section title="Client hub payments">
+            <p className="mb-2 text-[13px] text-slate-500">How the client can pay the deposit online.</p>
+            <Switch label="Card" checked={q.allowCard ?? s.payments.quoteCard} onChange={async (v) => { await run(() => saveRec("quotes", { id: q.id, allowCard: v })); reload(); }} />
+            <Switch label="Bank payment (ACH)" checked={q.allowAch ?? s.payments.quoteAch} onChange={async (v) => { await run(() => saveRec("quotes", { id: q.id, allowAch: v })); reload(); }} />
+          </Section>
+          {q.notes && <Section title="Internal notes"><p className="whitespace-pre-line text-[14px] text-slate-700">{q.notes}</p></Section>}
+          <NotesPanel items={data.activity} clientId={q.clientId} refCol="quotes" refId={q.id} onAdded={reload} />
+          <HistoryPanel items={data.activity} />
+        </div>
+      </div>
+      <div className="hidden print:block">
+        <DocPreview kind="Quote" doc={q} client={client ? { name: client.name, email: client.email, phone: client.phone, address: addr(prop) } : null} company={s.company} totals={t} taxRates={s.taxRates} />
+      </div>
       <SendDialog draft={draft} onClose={() => setDraft(null)} title={`Send quote #${q.num}`} />
-      <PaymentDialog open={pay} onClose={() => setPay(false)} onSaved={reload} preset={{ clientId: q.clientId, quoteId: q.id, jobId: q.jobId, amount: Math.max(0, calc(q, boot.settings).deposit - depositPaid), label: `Deposit for quote #${q.num}` }} />
     </div>
   );
 }
+
+const Row = ({ k, children }: { k: string; children: React.ReactNode }) => <div className="grid grid-cols-[140px_1fr] items-center gap-3 py-2"><span className="font-semibold text-slate-700">{k}</span><div>{children}</div></div>;

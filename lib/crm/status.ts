@@ -20,7 +20,7 @@ export type StatusView = { key: string; label: string; tone: Tone };
 
 export function invoiceMoney(inv: Invoice, payments: Payment[], settings: Pick<Settings, "taxRates">) {
   const t = totals(inv, settings);
-  const mine = payments.filter((p) => p.invoiceId === inv.id);
+  const mine = payments.filter((p) => p.invoiceId === inv.id && p.status !== "failed");
   const paid = sum(mine.map((p) => p.amount));
   const tips = sum(mine.map((p) => p.tip || 0));
   return { ...t, paid, tips, balance: r2(t.total - paid) };

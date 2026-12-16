@@ -4,24 +4,25 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft, BarChart3, BookOpen, Briefcase, CalendarDays, Clock, CreditCard, FileText, Home, Inbox, Landmark, ListTree, Menu as MenuIcon,
-  Plus, Receipt, ScrollText, Search, Settings, Users, Wallet, Wrench, X, NotebookPen, HardHat,
+  ArrowLeft, BarChart3, BookOpen, CalendarDays, ChevronDown, ChevronsLeft, ChevronsRight, Clock, CreditCard, FileText, HardHat, Home, Inbox, Landmark, ListTree,
+  Menu as MenuIcon, NotebookPen, Plus, Receipt, ScrollText, Search, Settings, Tag, Users, Wallet, Wrench, X,
 } from "lucide-react";
 import { BootProvider, Toaster, useBoot, view } from "./ui";
+import { KIND } from "./jb";
 
-type NavItem = { href: string; label: string; icon: typeof Home; badge?: "requests" | "review"; exact?: boolean };
+type NavItem = { href: string; label: string; icon: typeof Home; badge?: "requests" | "review"; exact?: boolean; also?: string[] };
 
-const WORK: NavItem[] = [
+const TOP: NavItem[] = [
   { href: "/crm", label: "Home", icon: Home, exact: true },
   { href: "/crm/schedule", label: "Schedule", icon: CalendarDays },
+];
+const WORK: NavItem[] = [
   { href: "/crm/clients", label: "Clients", icon: Users },
   { href: "/crm/requests", label: "Requests", icon: Inbox, badge: "requests" },
   { href: "/crm/quotes", label: "Quotes", icon: FileText },
   { href: "/crm/jobs", label: "Jobs", icon: Wrench },
   { href: "/crm/invoices", label: "Invoices", icon: Receipt },
   { href: "/crm/payments", label: "Payments", icon: CreditCard },
-  { href: "/crm/timesheets", label: "Timesheets", icon: Clock },
-  { href: "/crm/reports", label: "Reports", icon: BarChart3 },
 ];
 const BOOKS: NavItem[] = [
   { href: "/crm/books", label: "Overview", icon: BookOpen, exact: true },
@@ -46,104 +47,147 @@ function Inner({ children }: { children: ReactNode }) {
   const { boot } = useBoot();
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  const [mini, setMini] = useState(false);
+  const [booksOpen, setBooksOpen] = useState(path.startsWith("/crm/books"));
   useEffect(() => setOpen(false), [path]);
-  const color = boot?.settings.company.color || "#0F766E";
+  useEffect(() => { setMini(localStorage.getItem("crm:mini") === "1"); }, []);
+  useEffect(() => { if (path.startsWith("/crm/books")) setBooksOpen(true); }, [path]);
+  // Old installs kept a green default; the business color is Light DMV navy unless someone picked another.
+  const raw = boot?.settings.company.color;
+  const color = !raw || raw === "#0F766E" ? "#112E5B" : raw;
   const worker = boot && !boot.me.office;
   const isActive = (n: NavItem) => (n.exact ? path === n.href : path === n.href || path.startsWith(n.href + "/"));
-  const nav = (
-    <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-6">
+  const nav = (m: boolean) => (
+    <nav className="flex-1 overflow-y-auto px-2.5 pb-4">
       {worker ? (
-        <div className="space-y-0.5"><NavLink n={{ href: "/crm/work", label: "My work", icon: HardHat }} on={path === "/crm/work"} /></div>
+        <NavLink n={{ href: "/crm/work", label: "My work", icon: HardHat }} on={path === "/crm/work"} mini={m} />
       ) : (
         <>
-          <div className="space-y-0.5">{WORK.map((n) => <NavLink key={n.href} n={n} on={isActive(n)} count={n.badge ? boot?.badges[n.badge] : undefined} />)}</div>
+          <CreateMenu mini={m} />
+          {TOP.map((n) => <NavLink key={n.href} n={n} on={isActive(n)} mini={m} />)}
+          <Divider />
+          {WORK.map((n) => <NavLink key={n.href} n={n} on={isActive(n)} mini={m} count={n.badge ? boot?.badges[n.badge] : undefined} />)}
+          <Divider />
           {boot?.me.owner && (
-            <div>
-              <div className="px-3 pb-1.5 text-[10.5px] font-bold uppercase tracking-[.12em] text-slate-400">Books</div>
-              <div className="space-y-0.5">{BOOKS.map((n) => <NavLink key={n.href} n={n} on={isActive(n)} count={n.badge ? boot?.badges[n.badge] : undefined} />)}</div>
-            </div>
+            <>
+              <button onClick={() => setBooksOpen((o) => !o)} className={`flex w-full items-center gap-3 rounded-lg px-3 py-[7px] text-[14.5px] font-semibold text-[#2B3A4F] hover:bg-black/[.04] ${path.startsWith("/crm/books") && m ? "bg-white shadow-sm" : ""}`} title="Bookkeeping">
+                <BookOpen size={18} className="shrink-0 text-slate-500" />{!m && <><span className="flex-1 text-left">Bookkeeping</span><ChevronDown size={15} className={`text-slate-400 transition ${booksOpen ? "rotate-180" : ""}`} /></>}
+              </button>
+              {booksOpen && !m && <div className="mb-1 ml-5 border-l border-[var(--crm-line)] pl-2">{BOOKS.map((n) => <NavLink key={n.href} n={n} on={isActive(n)} sub count={n.badge ? boot?.badges[n.badge] : undefined} />)}</div>}
+            </>
           )}
-          <div className="space-y-0.5">
-            <NavLink n={{ href: "/crm/work", label: "My work", icon: HardHat }} on={path === "/crm/work"} />
-            <NavLink n={{ href: "/crm/settings", label: "Settings", icon: Settings }} on={path.startsWith("/crm/settings")} />
-          </div>
+          <NavLink n={{ href: "/crm/pricebook", label: "Pricebook", icon: Tag }} on={path.startsWith("/crm/pricebook")} mini={m} />
+          <NavLink n={{ href: "/crm/reports", label: "Reports", icon: BarChart3 }} on={path.startsWith("/crm/reports")} mini={m} />
+          {boot?.me.owner && <NavLink n={{ href: "/crm/books/expenses", label: "Expenses", icon: Wallet }} on={false} mini={m} />}
+          <NavLink n={{ href: "/crm/timesheets", label: "Timesheets", icon: Clock }} on={path.startsWith("/crm/timesheets")} mini={m} />
+          <NavLink n={{ href: "/crm/work", label: "My work", icon: HardHat }} on={path === "/crm/work"} mini={m} />
         </>
       )}
-      <Link href="/" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800"><ArrowLeft size={15} /> Back to the app</Link>
+      <Divider />
+      <Link href="/" title="Back to the app" className="flex items-center gap-3 rounded-lg px-3 py-[7px] text-[14px] font-medium text-slate-500 hover:bg-black/[.04] hover:text-slate-800"><ArrowLeft size={17} />{!m && "Back to the app"}</Link>
     </nav>
   );
   return (
-    <div className="crm-root min-h-screen bg-[#F5F6F8] lg:pl-60" style={{ ["--crm-accent" as any]: color }}>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-slate-200 bg-white lg:flex">
+    <div className="crm-root min-h-screen bg-[var(--crm-shell)]" style={{ ["--crm-accent" as any]: color, ["--crm-side" as any]: mini ? "68px" : "240px" }}>
+      <header className="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-2 bg-[var(--crm-shell)] px-3 lg:px-4">
+        <button className="rounded-lg p-2 text-slate-600 hover:bg-black/5 lg:hidden" aria-label="Menu" onClick={() => setOpen(true)}><MenuIcon size={20} /></button>
         <Brand name={boot?.settings.company.name} logo={boot?.settings.company.logoUrl} />
-        {!worker && <div className="px-3 pb-3"><NewMenu /></div>}
-        {nav}
-      </aside>
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur lg:px-6">
-        <button className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="Menu" onClick={() => setOpen(true)}><MenuIcon size={20} /></button>
-        <div className="min-w-0 shrink-0 lg:hidden"><span className="block max-w-[38vw] truncate whitespace-nowrap font-extrabold text-slate-900">{boot?.settings.company.name ?? ""}</span></div>
-        <div className="ml-auto flex w-full max-w-md items-center gap-2 lg:ml-0">{!worker && <GlobalSearch />}</div>
-        {!worker && <div className="lg:hidden"><NewMenu compact /></div>}
+        <div className="ml-auto flex items-center gap-1.5">
+          {!worker && <GlobalSearch />}
+          {!worker && <div className="lg:hidden"><CreateMenu compact /></div>}
+          {boot?.me.office && <Link href="/crm/settings" title="Settings" className={`rounded-full p-2 hover:bg-black/5 ${path.startsWith("/crm/settings") ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}><Settings size={19} /></Link>}
+          <span title={boot?.me.name} className="crm-accent-bg ml-1 hidden h-8 w-8 items-center justify-center rounded-full text-[13px] font-bold text-white sm:flex">{(boot?.me.name || "?").split(/\s+/).map((x) => x[0]).slice(0, 2).join("").toUpperCase()}</span>
+        </div>
       </header>
+      <aside className={`fixed bottom-0 left-0 top-14 z-20 hidden flex-col bg-[var(--crm-shell)] pt-1 lg:flex ${mini ? "w-[68px]" : "w-60"}`}>
+        {nav(mini)}
+        <button onClick={() => { localStorage.setItem("crm:mini", mini ? "0" : "1"); setMini(!mini); }} className="m-2.5 flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] text-slate-500 hover:bg-black/[.04]" title={mini ? "Expand" : "Collapse"}>
+          {mini ? <ChevronsRight size={17} /> : <><ChevronsLeft size={17} /> Collapse</>}
+        </button>
+      </aside>
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden" onClick={() => setOpen(false)}>
           <div className="absolute inset-0 bg-slate-900/40" />
-          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between pr-3"><Brand name={boot?.settings.company.name} logo={boot?.settings.company.logoUrl} /><button onClick={() => setOpen(false)} className="p-2"><X size={18} /></button></div>
-            {nav}
+          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col bg-[var(--crm-shell)] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex h-14 items-center justify-between pl-1 pr-3"><Brand name={boot?.settings.company.name} logo={boot?.settings.company.logoUrl} /><button onClick={() => setOpen(false)} className="p-2" aria-label="Close menu"><X size={18} /></button></div>
+            {nav(false)}
+            {boot?.me.office && <div className="px-2.5 pb-4"><NavLink n={{ href: "/crm/settings", label: "Settings", icon: Settings }} on={path.startsWith("/crm/settings")} /></div>}
           </aside>
         </div>
       )}
-      <main className="mx-auto max-w-[1400px] px-3 py-5 sm:px-5 lg:px-8 lg:py-7">{boot ? children : <div className="p-8 text-slate-500">Loading…</div>}</main>
+      <div className={`pt-14 ${mini ? "lg:pl-[68px]" : "lg:pl-60"}`}>
+        <main className="min-h-[calc(100vh-3.5rem)] border-[var(--crm-line)] bg-white lg:rounded-tl-2xl lg:border-l lg:border-t">
+          <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:px-9 lg:py-8">{boot ? children : <div className="p-8 text-slate-500">Loading…</div>}</div>
+        </main>
+      </div>
     </div>
   );
 }
 
+const Divider = () => <div className="mx-3 my-2 border-t border-[#DCDCD5]" />;
+
 function Brand({ name, logo }: { name?: string; logo?: string }) {
   return (
-    <Link href="/crm" className="flex h-16 shrink-0 items-center gap-2.5 px-5">
-      {logo ? <img src={logo} alt="" className="h-8 w-8 rounded-lg object-contain" /> : <span className="crm-accent-bg flex h-8 w-8 items-center justify-center rounded-lg text-[15px] font-extrabold text-white">{(name || "C").slice(0, 1)}</span>}
-      <span className="min-w-0 leading-tight"><span className="block truncate text-[15px] font-extrabold text-slate-900">{name || "CRM"}</span><span className="block text-[11px] font-medium text-slate-400">Field service and books</span></span>
+    <Link href="/crm" className="flex min-w-0 items-center gap-2.5 px-2 lg:w-56">
+      {logo ? <img src={logo} alt="" className="h-8 w-8 rounded-md object-contain" /> : <span className="crm-accent-bg flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[15px] font-extrabold text-white">{(name || "C").slice(0, 1)}</span>}
+      <span className="crm-display max-w-[42vw] truncate text-[15.5px] font-extrabold text-[var(--crm-ink)] lg:max-w-none">{name || "CRM"}</span>
     </Link>
   );
 }
 
-function NavLink({ n, on, count }: { n: NavItem; on: boolean; count?: number }) {
+function NavLink({ n, on, count, mini, sub }: { n: NavItem; on: boolean; count?: number; mini?: boolean; sub?: boolean }) {
   const Icon = n.icon;
   return (
-    <Link href={n.href} className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-semibold transition ${on ? "crm-accent-soft crm-accent-text" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}>
-      <Icon size={17} className={on ? "" : "text-slate-400"} />
-      <span className="flex-1">{n.label}</span>
-      {!!count && <span className="crm-accent-bg rounded-full px-1.5 text-[11px] font-bold text-white">{count}</span>}
+    <Link href={n.href} title={n.label} className={`relative flex items-center gap-3 rounded-lg px-3 ${sub ? "py-[5px] text-[13.5px]" : "py-[7px] text-[14.5px]"} font-semibold transition ${on ? "bg-white text-[var(--crm-ink)] shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "text-[#2B3A4F] hover:bg-black/[.04]"}`}>
+      {!sub && <Icon size={18} className={`shrink-0 ${on ? "text-[var(--crm-accent)]" : "text-slate-500"}`} />}
+      {!mini && <span className="flex-1">{n.label}</span>}
+      {!!count && (mini ? <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-rose-600" /> : <span className="rounded-full bg-rose-600 px-1.5 text-[11px] font-bold text-white">{count}</span>)}
     </Link>
   );
 }
 
-function NewMenu({ compact }: { compact?: boolean }) {
+/** "+ Create": the five things you make all day, each in its own color, plus the rest underneath. */
+function CreateMenu({ compact, mini }: { compact?: boolean; mini?: boolean }) {
   const [open, setOpen] = useState(false);
   const { boot } = useBoot();
   const ref = useRef<HTMLDivElement>(null);
+  const path = usePathname();
+  useEffect(() => setOpen(false), [path]);
   useEffect(() => {
     if (!open) return;
     const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
+    const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", h); window.addEventListener("keydown", k);
+    return () => { document.removeEventListener("mousedown", h); window.removeEventListener("keydown", k); };
   }, [open]);
-  const items: [string, string, typeof Home][] = [
-    ["Client", "/crm/clients/new", Users], ["Request", "/crm/requests/new", Inbox], ["Quote", "/crm/quotes/new", FileText], ["Job", "/crm/jobs/new", Briefcase],
-    ["Invoice", "/crm/invoices/new", Receipt], ["Payment", "/crm/payments?new=1", CreditCard], ["Task on the schedule", "/crm/schedule?new=task", CalendarDays],
-  ];
-  if (boot?.me.owner) items.push(["Expense", "/crm/books/expenses?new=1", Wallet], ["Bill", "/crm/books/bills?new=1", ScrollText]);
+  const big: [keyof typeof KIND, string][] = [["client", "/crm/clients/new"], ["request", "/crm/requests/new"], ["quote", "/crm/quotes/new"], ["job", "/crm/jobs/new"], ["invoice", "/crm/invoices/new"]];
+  const small: [string, string][] = [["Payment", "/crm/payments/collect"], ["Task on the schedule", "/crm/schedule?new=task"]];
+  if (boot?.me.owner) small.push(["Expense", "/crm/books/expenses?new=1"], ["Bill", "/crm/books/bills?new=1"]);
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen((o) => !o)} className={`crm-accent-bg flex items-center justify-center gap-1.5 rounded-lg font-bold text-white shadow-sm hover:brightness-110 ${compact ? "h-9 w-9" : "w-full py-2.5 text-[14px]"}`}>
-        <Plus size={17} />{!compact && "New"}
-      </button>
+      {compact ? (
+        <button onClick={() => setOpen((o) => !o)} aria-label="Create" className="crm-accent-bg flex h-9 w-9 items-center justify-center rounded-full text-white"><Plus size={19} /></button>
+      ) : (
+        <button onClick={() => setOpen((o) => !o)} title="Create" className={`mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-[7px] text-[14.5px] font-bold text-[var(--crm-ink)] hover:bg-black/[.04] ${open ? "bg-white shadow-sm" : ""}`}>
+          <span className="crm-accent-bg flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-white"><Plus size={15} strokeWidth={3} /></span>{!mini && "Create"}
+        </button>
+      )}
       {open && (
-        <div className={`absolute z-50 mt-1 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl ${compact ? "right-0" : "left-0"}`}>
-          {items.map(([label, href, Icon]) => (
-            <Link key={label} href={href} onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-3.5 py-2 text-[14px] font-medium text-slate-700 hover:bg-slate-50"><Icon size={16} className="text-slate-400" />{label}</Link>
-          ))}
+        <div className={`z-50 w-[300px] rounded-xl border border-slate-200 bg-white p-3 shadow-2xl ${compact ? "absolute right-0 mt-2" : "fixed left-[calc(var(--side,240px)+8px)] top-[66px]"}`} style={compact ? undefined : { ["--side" as any]: mini ? "68px" : "240px" }}>
+          <div className="grid grid-cols-3 gap-2">
+            {big.map(([k, href]) => {
+              const K = KIND[k];
+              const Icon = K.icon;
+              return (
+                <Link key={k} href={href} className="flex flex-col items-center gap-1.5 rounded-lg border border-slate-200 px-1 py-3 text-[13px] font-bold text-slate-800 hover:border-slate-300 hover:bg-slate-50">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full" style={{ background: K.soft, color: K.color }}><Icon size={18} /></span>{K.label}
+                </Link>
+              );
+            })}
+          </div>
+          <div className="mt-2 border-t border-slate-100 pt-2">
+            {small.map(([label, href]) => <Link key={label} href={href} className="block rounded-md px-2 py-1.5 text-[13.5px] font-semibold text-[#1D4380] hover:bg-slate-50">{label}</Link>)}
+          </div>
         </div>
       )}
     </div>
@@ -158,7 +202,11 @@ function GlobalSearch() {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); input.current?.focus(); } };
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+      if ((e.key === "/" && !typing) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) { e.preventDefault(); input.current?.focus(); }
+    };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, []);
@@ -168,17 +216,18 @@ function GlobalSearch() {
     return () => clearTimeout(t);
   }, [q]);
   const go = (href: string) => { setOpen(false); setQ(""); router.push(href); };
+  const color: Record<string, string> = { Client: "#1D4380", Request: KIND.request.color, Quote: KIND.quote.color, Job: KIND.job.color, Invoice: KIND.invoice.color };
   return (
-    <div className="relative w-full">
-      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+    <div className="relative w-[46vw] max-w-[320px] sm:w-72">
+      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
       <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
-        onKeyDown={(e) => { if (e.key === "ArrowDown") setHi((h) => Math.min(h + 1, res.length - 1)); if (e.key === "ArrowUp") setHi((h) => Math.max(h - 1, 0)); if (e.key === "Enter" && res[hi]) go(res[hi].href); }}
-        placeholder="Search clients, quotes, jobs, invoices (Ctrl+K)" className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-[14px] focus:bg-white" />
+        onKeyDown={(e) => { if (e.key === "ArrowDown") setHi((h) => Math.min(h + 1, res.length - 1)); if (e.key === "ArrowUp") setHi((h) => Math.max(h - 1, 0)); if (e.key === "Enter" && res[hi]) go(res[hi].href); if (e.key === "Escape") input.current?.blur(); }}
+        placeholder="Press / to search" aria-label="Search" className="w-full rounded-lg border border-transparent bg-[#E5E5DF] py-2 pl-9 pr-3 text-[14px] placeholder:text-slate-500 focus:border-[#CFD3DA] focus:bg-white" />
       {open && res.length > 0 && (
-        <div className="absolute left-0 right-0 z-50 mt-1 max-h-[60vh] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
+        <div className="absolute right-0 z-50 mt-1 max-h-[60vh] w-[min(420px,90vw)] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
           {res.map((r, i) => (
             <button key={r.href} onMouseDown={() => go(r.href)} className={`flex w-full items-center gap-3 px-3.5 py-2 text-left ${i === hi ? "bg-slate-50" : ""}`}>
-              <span className="w-16 shrink-0 text-[11px] font-bold uppercase text-slate-400">{r.kind}</span>
+              <span className="w-16 shrink-0 text-[11px] font-bold uppercase" style={{ color: color[r.kind] || "#64748B" }}>{r.kind}</span>
               <span className="min-w-0"><span className="block truncate text-[14px] font-semibold text-slate-800">{r.label}</span><span className="block truncate text-[12px] text-slate-500">{r.sub}</span></span>
             </button>
           ))}

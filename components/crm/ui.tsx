@@ -78,30 +78,33 @@ export const hours = (min: number) => `${Math.floor(min / 60)}h ${String(Math.ro
 
 /* ---------- Pieces ---------- */
 
-const TONES: Record<string, string> = {
-  gray: "bg-slate-100 text-slate-600 ring-slate-200",
-  blue: "bg-sky-50 text-sky-700 ring-sky-200",
-  amber: "bg-amber-50 text-amber-700 ring-amber-200",
-  green: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  red: "bg-rose-50 text-rose-700 ring-rose-200",
-  purple: "bg-violet-50 text-violet-700 ring-violet-200",
-  teal: "bg-teal-50 text-teal-700 ring-teal-200",
+const TONES: Record<string, [string, string]> = {
+  gray: ["bg-slate-100", "bg-slate-400"],
+  blue: ["bg-sky-100/70", "bg-sky-600"],
+  amber: ["bg-amber-100/70", "bg-amber-500"],
+  green: ["bg-emerald-100/70", "bg-emerald-600"],
+  red: ["bg-rose-100/70", "bg-rose-600"],
+  purple: ["bg-violet-100/70", "bg-violet-600"],
+  teal: ["bg-teal-100/70", "bg-teal-600"],
 };
+export const DOT: Record<string, string> = { gray: "#94A3B8", blue: "#0284C7", amber: "#F59E0B", green: "#059669", red: "#E11D48", purple: "#7C3AED", teal: "#0D9488" };
+/** Status pill: tinted, with a colored dot, like every status in the app. */
 export function Pill({ tone = "gray", children }: { tone?: string; children: ReactNode }) {
-  return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold ring-1 ring-inset ${TONES[tone] ?? TONES.gray}`}>{children}</span>;
+  const [bg, dot] = TONES[tone] ?? TONES.gray;
+  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-[3px] text-[12px] font-semibold text-slate-800 ${bg}`}><span className={`h-2 w-2 rounded-full ${dot}`} />{children}</span>;
 }
 export const StatusPill = ({ v }: { v?: { label: string; tone: string } }) => (v ? <Pill tone={v.tone}>{v.label}</Pill> : null);
 
 export function Card({ title, actions, children, className = "", pad = true }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) {
   return (
-    <section className={`crm-card rounded-xl border border-slate-200 bg-white ${className}`}>
+    <section className={`crm-card rounded-lg border border-[var(--crm-line)] bg-white ${className}`}>
       {(title || actions) && (
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
-          <h2 className="text-[15px] font-bold text-slate-800">{title}</h2>
+        <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
+          <h2 className="text-[18px] font-extrabold">{title}</h2>
           <div className="flex items-center gap-2">{actions}</div>
         </div>
       )}
-      <div className={pad ? "p-4" : ""}>{children}</div>
+      <div className={pad ? "px-5 pb-5 pt-3" : "pt-2"}>{children}</div>
     </section>
   );
 }
@@ -109,10 +112,10 @@ export function Card({ title, actions, children, className = "", pad = true }: {
 export function PageHead({ title, sub, actions, back }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; back?: { href: string; label: string } }) {
   return (
     <div className="mb-5">
-      {back && <Link href={back.href} className="mb-1 inline-block text-[13px] font-medium text-slate-500 hover:text-slate-800">← {back.label}</Link>}
+      {back && <Link href={back.href} className="mb-2 inline-flex items-center gap-1 text-[13.5px] font-semibold text-slate-500 hover:text-slate-800">← Back to {back.label}</Link>}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[24px] font-extrabold leading-tight text-slate-900">{title}</h1>
+          <h1 className="text-[28px] font-extrabold leading-tight sm:text-[32px]">{title}</h1>
           {sub && <div className="mt-1 text-[14px] text-slate-500">{sub}</div>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2 print:hidden">{actions}</div>}
@@ -124,11 +127,11 @@ export function PageHead({ title, sub, actions, back }: { title: ReactNode; sub?
 type BtnProps = { children: ReactNode; onClick?: () => any; href?: string; kind?: "primary" | "secondary" | "ghost" | "danger"; small?: boolean; disabled?: boolean; type?: "button" | "submit"; title?: string; className?: string };
 export function Btn({ children, onClick, href, kind = "secondary", small, disabled, type = "button", title, className = "" }: BtnProps) {
   const [busy, setBusy] = useState(false);
-  const cls = `inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition whitespace-nowrap disabled:opacity-50 ${small ? "px-2.5 py-1.5 text-[13px]" : "px-3.5 py-2 text-[14px]"} ${
-    kind === "primary" ? "crm-accent-bg text-white hover:brightness-110 shadow-sm" :
+  const cls = `inline-flex items-center justify-center gap-1.5 rounded-lg font-bold transition whitespace-nowrap disabled:opacity-50 ${small ? "px-3 py-1.5 text-[13px]" : "px-4 py-2 text-[14px]"} ${
+    kind === "primary" ? "crm-accent-bg text-white hover:brightness-125" :
     kind === "danger" ? "bg-rose-600 text-white hover:bg-rose-700" :
-    kind === "ghost" ? "text-slate-600 hover:bg-slate-100" :
-    "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"} ${className}`;
+    kind === "ghost" ? "text-[#1D4380] hover:bg-slate-100" :
+    "border border-[#CFD3DA] bg-white text-[#1D4380] hover:bg-slate-50"} ${className}`;
   if (href) return <Link href={href} className={cls} title={title}>{children}</Link>;
   return (
     <button type={type} title={title} className={cls} disabled={disabled || busy} onClick={onClick ? async () => { setBusy(true); try { await onClick(); } finally { setBusy(false); } } : undefined}>
@@ -139,9 +142,9 @@ export function Btn({ children, onClick, href, kind = "secondary", small, disabl
 
 export function Stat({ label, value, sub, href, tone }: { label: string; value: ReactNode; sub?: ReactNode; href?: string; tone?: "red" | "green" | "amber" }) {
   const body = (
-    <div className={`h-full rounded-xl border border-slate-200 bg-white p-4 ${href ? "transition hover:border-slate-300 hover:shadow-md" : ""}`}>
-      <div className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{label}</div>
-      <div className={`mt-1 text-[22px] font-extrabold ${tone === "red" ? "text-rose-600" : tone === "green" ? "text-emerald-600" : tone === "amber" ? "text-amber-600" : "text-slate-900"}`}>{value}</div>
+    <div className={`h-full rounded-lg border border-[var(--crm-line)] bg-white p-4 ${href ? "transition hover:border-slate-300 hover:shadow-md" : ""}`}>
+      <div className="text-[13.5px] font-bold text-slate-700">{label}</div>
+      <div className={`crm-display mt-1 text-[24px] font-extrabold ${tone === "red" ? "text-rose-600" : tone === "green" ? "text-emerald-600" : tone === "amber" ? "text-amber-600" : "text-slate-900"}`}>{value}</div>
       {sub && <div className="mt-0.5 text-[12.5px] text-slate-500">{sub}</div>}
     </div>
   );
@@ -182,10 +185,10 @@ export function Table<T extends { id?: string }>({ rows, columns, href, onRow, e
     <div className="overflow-x-auto">
       <table className="w-full text-[14px]">
         <thead>
-          <tr className="border-b border-slate-200 text-left text-[12px] uppercase tracking-wide text-slate-500">
+          <tr className="border-b border-[var(--crm-line)] bg-[#F7F7F4] text-left text-[13px] text-slate-600">
             {sel && <th className="w-8 px-3 py-2"><input type="checkbox" checked={sel.selected.size === rows.length} onChange={(e) => sel.onChange(new Set(e.target.checked ? rows.map((r) => r.id!) : []))} /></th>}
             {columns.map((c) => (
-              <th key={c.key} className={`px-3 py-2 font-semibold ${c.align === "right" ? "text-right" : ""} ${c.hideSm ? "hidden md:table-cell" : ""}`}>
+              <th key={c.key} className={`px-4 py-2.5 font-semibold ${c.align === "right" ? "text-right" : ""} ${c.hideSm ? "hidden md:table-cell" : ""}`}>
                 <button className="inline-flex items-center gap-0.5 hover:text-slate-800" onClick={() => setSort((s) => ({ key: c.key, dir: s?.key === c.key ? (-s.dir as 1 | -1) : 1 }))}>
                   {c.label}{sort?.key === c.key && (sort.dir === 1 ? <ChevronUp size={12} /> : <ChevronDown size={12} />)}
                 </button>
@@ -201,7 +204,7 @@ export function Table<T extends { id?: string }>({ rows, columns, href, onRow, e
                 onClick={(e) => { if ((e.target as HTMLElement).closest("a,button,input,select,label")) return; if (onRow) onRow(r); else if (link) window.location.assign(link); }}>
                 {sel && <td className="px-3 py-2.5"><input type="checkbox" checked={sel.selected.has(r.id!)} onChange={(e) => { const s = new Set(sel.selected); e.target.checked ? s.add(r.id!) : s.delete(r.id!); sel.onChange(s); }} /></td>}
                 {columns.map((c) => (
-                  <td key={c.key} className={`px-3 py-2.5 align-top ${c.align === "right" ? "text-right tabular-nums" : ""} ${c.hideSm ? "hidden md:table-cell" : ""} ${c.className ?? ""}`}>
+                  <td key={c.key} className={`px-4 py-3 align-top ${c.align === "right" ? "text-right tabular-nums" : ""} ${c.hideSm ? "hidden md:table-cell" : ""} ${c.className ?? ""}`}>
                     {c.render ? c.render(r) : String((r as any)[c.key] ?? "")}
                   </td>
                 ))}
@@ -240,7 +243,7 @@ export function SearchBox({ value, onChange, placeholder = "Search" }: { value: 
 
 /* ---------- Forms ---------- */
 
-export const inputCls = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[14px] disabled:bg-slate-50";
+export const inputCls = "w-full rounded-lg border border-[#CFD3DA] bg-white px-3 py-2 text-[14px] disabled:bg-slate-50";
 export function Field({ label, children, hint, className = "" }: { label: string; children: ReactNode; hint?: ReactNode; className?: string }) {
   return (
     <label className={`block ${className}`}>
@@ -323,7 +326,7 @@ export async function run<T>(fn: () => Promise<T>, ok?: string): Promise<T | und
   try { const r = await fn(); if (ok) toast(ok); return r; } catch (e: any) { toast(e.message || "Something went wrong", true); return undefined; }
 }
 
-export function Menu({ label, items, align = "right" }: { label: ReactNode; items: ({ label: string; onClick?: () => any; href?: string; danger?: boolean } | null | false)[]; align?: "left" | "right" }) {
+export function Menu({ label, items, align = "right" }: { label: ReactNode; items: ({ label: string; onClick?: () => any; href?: string; danger?: boolean; icon?: ReactNode; divider?: boolean } | null | false)[]; align?: "left" | "right" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -336,11 +339,11 @@ export function Menu({ label, items, align = "right" }: { label: ReactNode; item
     <div className="relative" ref={ref}>
       <Btn onClick={() => setOpen((o) => !o)}>{label}<ChevronDown size={14} /></Btn>
       {open && (
-        <div className={`absolute z-40 mt-1 min-w-[200px] overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl ${align === "right" ? "right-0" : "left-0"}`}>
-          {items.filter(Boolean).map((it: any) => it.href ? (
-            <Link key={it.label} href={it.href} onClick={() => setOpen(false)} className="block px-3.5 py-2 text-[14px] text-slate-700 hover:bg-slate-50">{it.label}</Link>
+        <div className={`absolute z-40 mt-1 max-h-[70vh] min-w-[230px] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl ${align === "right" ? "right-0" : "left-0"}`}>
+          {items.filter(Boolean).map((it: any) => it.divider ? <div key={it.label} className="mt-1 border-t border-slate-100 px-3.5 pb-1 pt-2 text-[11.5px] font-bold uppercase tracking-wide text-slate-400">{it.label}</div> : it.href ? (
+            <Link key={it.label} href={it.href} onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-3.5 py-2 text-[14px] text-slate-700 hover:bg-slate-50">{it.icon}{it.label}</Link>
           ) : (
-            <button key={it.label} onClick={async () => { setOpen(false); await it.onClick?.(); }} className={`block w-full px-3.5 py-2 text-left text-[14px] hover:bg-slate-50 ${it.danger ? "text-rose-600" : "text-slate-700"}`}>{it.label}</button>
+            <button key={it.label} onClick={async () => { setOpen(false); await it.onClick?.(); }} className={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[14px] hover:bg-slate-50 ${it.danger ? "text-rose-600" : "text-slate-700"}`}>{it.icon}{it.label}</button>
           ))}
         </div>
       )}
@@ -352,7 +355,7 @@ export function Tabs({ tabs, value, onChange }: { tabs: { id: string; label: str
   return (
     <div className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200">
       {tabs.map((t) => (
-        <button key={t.id} onClick={() => onChange(t.id)} className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-[14px] font-semibold ${value === t.id ? "crm-accent-border crm-accent-text" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
+        <button key={t.id} onClick={() => onChange(t.id)} className={`-mb-px whitespace-nowrap border-b-[3px] px-3 py-2.5 text-[14.5px] font-bold ${value === t.id ? "crm-accent-border text-[var(--crm-ink)]" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
           {t.label}{t.count != null && <span className="ml-1 text-[12px] opacity-60">{t.count}</span>}
         </button>
       ))}
@@ -362,9 +365,9 @@ export function Tabs({ tabs, value, onChange }: { tabs: { id: string; label: str
 
 export function KV({ rows }: { rows: [ReactNode, ReactNode][] }) {
   return (
-    <dl className="divide-y divide-slate-100 text-[14px]">
+    <dl className="divide-y divide-[var(--crm-line)] text-[14px]">
       {rows.filter(([, v]) => v !== undefined && v !== null && v !== "").map(([k, v], i) => (
-        <div key={i} className="flex justify-between gap-4 py-2"><dt className="text-slate-500">{k}</dt><dd className="text-right font-medium text-slate-800">{v}</dd></div>
+        <div key={i} className="flex justify-between gap-4 py-2.5"><dt className="text-slate-600">{k}</dt><dd className="text-right font-semibold text-slate-900">{v}</dd></div>
       ))}
     </dl>
   );

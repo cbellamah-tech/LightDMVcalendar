@@ -12,7 +12,7 @@ import { r2 } from "@/lib/crm/money";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const OWNER_ONLY = /^(bank|rec|settings|sample|wipe|deposit|import|bill)\./;
+const OWNER_ONLY = /^(bank|rec|settings|sample|wipe|deposit|import|bill)\.|^stripe\.(connect|disconnect|refund)$/;
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
@@ -60,11 +60,13 @@ export async function POST(req: NextRequest) {
       }
       case "settings.save": {
         const cur = await getSettings();
-        const next: Settings = { ...cur, ...body.settings, company: { ...cur.company, ...(body.settings?.company ?? {}) }, hub: { ...cur.hub, ...(body.settings?.hub ?? {}) } };
+        const next: Settings = { ...cur, ...body.settings, company: { ...cur.company, ...(body.settings?.company ?? {}) }, hub: { ...cur.hub, ...(body.settings?.hub ?? {}) }, payments: { ...cur.payments, ...(body.settings?.payments ?? {}) } };
         next.taxRates = (next.taxRates || []).filter((t) => t && t.name).map((t, i) => ({ id: t.id || `tx_${Date.now().toString(36)}${i}`, name: String(t.name).slice(0, 80), rate: Number(t.rate) || 0, isDefault: !!t.isDefault }));
         next.fiscalYearStart = Math.min(12, Math.max(1, Number(next.fiscalYearStart) || 1));
         return NextResponse.json(await saveSettings(next));
       }
+      case "stripe.connect": { const S = await import("@/lib/crm/stripe"); return NextResponse.json(await S.connectStripe(String(body.key || ""))); }
+      case "stripe.disconnect": { const S = await import("@/lib/crm/stripe"); return NextResponse.json(await S.disconnectStripe()); }
       case "sample.load": return NextResponse.json(await loadSample({ who: ctx.who, origin: ctx.origin }));
       case "wipe.all": {
         if (body.confirm !== "ERASE") return bad("Type ERASE to confirm.");

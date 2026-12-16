@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { DocPreview } from "./editors";
-import { Btn, Field, fmt$, fmtDate, Input, Modal, Pill, StatusPill, Textarea, Toggle, timeRange, Toaster, toast } from "./ui";
+import { Btn, Field, fmt$, fmtDate, Input, Modal, NumInput, Pill, StatusPill, Textarea, Toggle, timeRange, Toaster, toast } from "./ui";
 import { totals as calc } from "@/lib/crm/money";
 
 /* The client's own page: quotes to approve, invoices to pay, visits coming up, and a way to ask for more work. */
@@ -131,7 +131,7 @@ function QuoteView({ d, q, token, reload, back }: { d: any; q: any; token: strin
       {(q.status === "approved" || q.status === "converted") && t.deposit > q.depositPaid && (
         <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-[14px]">
           <div className="font-bold">Deposit to book: {fmt$(t.deposit - q.depositPaid)}</div>
-          {d.online ? <div className="mt-2"><Btn kind="primary" onClick={async () => { try { const r = await hub(token, { action: "pay", kind: "quote", id: q.id }); window.location.href = r.url; } catch (e: any) { toast(e.message, true); } }}>Pay the deposit by card</Btn></div> : d.paymentInstructions && <p className="mt-1 whitespace-pre-line text-slate-600">{d.paymentInstructions}</p>}
+          {d.online ? <div className="mt-2"><Btn kind="primary" onClick={async () => { try { const r = await hub(token, { action: "pay", kind: "quote", id: q.id }); window.location.href = r.url; } catch (e: any) { toast(e.message, true); } }}>Pay the deposit</Btn></div> : d.paymentInstructions && <p className="mt-1 whitespace-pre-line text-slate-600">{d.paymentInstructions}</p>}
         </div>
       )}
       <Modal open={sign} onClose={() => setSign(false)} title="Approve this quote" footer={<><Btn onClick={() => setSign(false)}>Cancel</Btn><Btn kind="primary" onClick={async () => { try { await hub(token, { action: "approve", id: q.id, signature: name, selected: [...picked] }); toast("Approved. Thank you!"); setSign(false); reload(); } catch (e: any) { toast(e.message, true); } }}>Approve</Btn></>}>
@@ -146,18 +146,46 @@ function QuoteView({ d, q, token, reload, back }: { d: any; q: any; token: strin
 }
 
 function InvoiceView({ d, i, token, back }: { d: any; i: any; token: string; back: () => void }) {
+  const [amt, setAmt] = useState<number | "">("");
+  const [tipPct, setTipPct] = useState<number | "custom" | 0>(0);
+  const [tipCustom, setTipCustom] = useState<number | "">("");
+  const [busy, setBusy] = useState(false);
   if (!i) return <div className="text-slate-500">That invoice isn&apos;t available.</div>;
   const owing = ["awaiting", "past_due"].includes(i.view.key);
+  const bal = i.totals.balance;
+  const pay = i.allowPartial && amt !== "" && amt > 0 ? Math.min(amt, bal) : bal;
+  const tip = !d.payments?.tips ? 0 : tipPct === "custom" ? Number(tipCustom) || 0 : Math.round(pay * (tipPct as number)) / 100;
+  const go = async () => {
+    setBusy(true);
+    try { const r = await hub(token, { action: "pay", kind: "invoice", id: i.id, amount: pay, tip }); window.location.href = r.url; } catch (e: any) { toast(e.message, true); setBusy(false); }
+  };
   return (
     <div>
       <button onClick={back} className="mb-3 text-[13px] font-semibold text-slate-500">← All invoices</button>
       {i.view.key === "paid" && <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-[14px] text-emerald-800"><CheckCircle2 size={18} />Paid in full. Thank you!</div>}
+      {i.payments.some((p: any) => p.status === "pending") && <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-[14px] text-amber-900">Your bank payment is on its way. Bank payments take a few business days to clear.</div>}
       <DocPreview kind="Invoice" doc={i} client={{ name: d.client.name, email: d.client.email, phone: d.client.phone, address: d.client.address }} company={d.company} totals={i.totals} taxRates={d.taxRates} payments={i.payments} />
       {owing && (
         <div className="sticky bottom-0 mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div className="text-[16px] font-extrabold">Balance due {fmt$(i.totals.balance)} <Pill tone={i.view.tone}>{i.view.label}</Pill></div>
-            {d.online && <Btn kind="primary" onClick={async () => { try { const r = await hub(token, { action: "pay", kind: "invoice", id: i.id }); window.location.href = r.url; } catch (e: any) { toast(e.message, true); } }}>Pay {fmt$(i.totals.balance)} by card</Btn>}
-          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div className="text-[16px] font-extrabold">Balance due {fmt$(bal)} <Pill tone={i.view.tone}>{i.view.label}</Pill></div></div>
+          {d.online && (
+            <div className="mt-3 space-y-3">
+              {i.allowPartial && (
+                <Field label="Amount to pay"><div className="flex max-w-xs items-center gap-2"><NumInput value={amt === "" ? bal : amt} onValue={setAmt} /><span className="text-[12.5px] text-slate-500">of {fmt$(bal)}</span></div></Field>
+              )}
+              {d.payments?.tips && (
+                <div>
+                  <div className="mb-1 text-[12.5px] font-semibold text-slate-600">Add a tip?</div>
+                  <div className="flex flex-wrap gap-2">
+                    {([0, 10, 15, 20, "custom"] as const).map((t) => <button key={String(t)} onClick={() => setTipPct(t)} className={`rounded-lg border px-3 py-1.5 text-[13.5px] font-semibold ${tipPct === t ? "border-[#112E5B] bg-[#112E5B] text-white" : "border-slate-300 text-slate-700"}`}>{t === 0 ? "No tip" : t === "custom" ? "Custom" : `${t}%`}</button>)}
+                    {tipPct === "custom" && <div className="w-28"><NumInput value={tipCustom} onValue={setTipCustom} placeholder="$" /></div>}
+                  </div>
+                </div>
+              )}
+              <div className="flex justify-end"><Btn kind="primary" onClick={go} disabled={busy || pay < 0.5}>{busy ? "Opening secure payment..." : `Pay ${fmt$(pay + tip)}`}</Btn></div>
+              <div className="text-right text-[12px] text-slate-500">Card or bank payment, processed securely by Stripe.</div>
+            </div>
+          )}
           {d.paymentInstructions && <p className="mt-2 whitespace-pre-line text-[13.5px] text-slate-600">{d.paymentInstructions}</p>}
         </div>
       )}

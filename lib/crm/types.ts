@@ -26,6 +26,10 @@ export type Client = {
   custom?: Record<string, string>;
   hubToken: string;               // the client's private client-hub link
   remindersOff?: boolean;
+  bin?: string;                   // where this client's gear is stored (typed by hand; the app's customer data fills it when empty)
+  paymentTerms?: string;          // overrides the default terms on new invoices
+  askReview?: boolean;            // ask for a review after a job closes
+  contacts?: { id: string; name: string; role?: string; phone?: string; email?: string }[];
   archived?: boolean;
   importedFrom?: string;          // e.g. "jobber:<id>"
   createdAt: string;
@@ -45,6 +49,7 @@ export type LineItem = {
   selected?: boolean;             // quotes: optional item the client picked
   accountId?: string;             // income account override
   imageUrl?: string;
+  serviceDate?: string;           // invoices: the day the work was done
 };
 
 export type Discount = { kind: "pct" | "amt"; value: number } | null;
@@ -65,6 +70,10 @@ export type WorkRequest = {
   status: RequestStatus;
   quoteId?: string;
   jobId?: string;
+  items?: LineItem[];             // the work being asked for, priced or not
+  images?: string[];
+  salespersonId?: string;
+  notes?: string;                 // internal only
   fromHub?: boolean;
   createdAt: string;
   updatedAt?: string;
@@ -85,6 +94,13 @@ export type Quote = {
   message?: string;               // shown to the client
   notes?: string;                 // internal only
   salespersonId?: string;
+  intro?: string;                 // introduction / project summary shown at the top
+  introImage?: string;
+  contract?: string;              // contract / disclaimer printed at the bottom
+  images?: string[];
+  templateId?: string;
+  allowCard?: boolean;            // client hub payments for the deposit (default: settings)
+  allowAch?: boolean;
   status: QuoteStatus;
   sentAt?: string;
   viewedAt?: string;
@@ -126,6 +142,7 @@ export type Job = {
   endTime?: string;
   recurrence?: Recurrence | null;
   assignees: string[];            // team member ids
+  salespersonId?: string;
   billing: "on_close" | "per_visit" | "none";
   checklist?: { id: string; text: string; done?: boolean }[];
   notes?: string;
@@ -151,6 +168,7 @@ export type Visit = {
   notes?: string;
   invoiceId?: string;
   kind?: "visit" | "task" | "event";
+  manual?: boolean;               // added by hand on a job: the job's schedule never moves or removes it
   createdAt: string;
 };
 
@@ -172,6 +190,13 @@ export type Invoice = {
   status: InvoiceStatus;
   message?: string;
   notes?: string;
+  contract?: string;
+  salespersonId?: string;
+  askReview?: boolean;
+  allowCard?: boolean;            // client hub payments (default: settings)
+  allowAch?: boolean;
+  allowPartial?: boolean;
+  show?: { qty?: boolean; unitPrice?: boolean; lineTotals?: boolean; balance?: boolean; lateStamp?: boolean };
   sentAt?: string;
   viewedAt?: string;
   badDebtDate?: string;
@@ -180,7 +205,7 @@ export type Invoice = {
   updatedAt?: string;
 };
 
-export type PayMethod = "cash" | "check" | "card" | "bank" | "ach" | "online" | "other";
+export type PayMethod = "cash" | "check" | "card" | "bank" | "ach" | "online" | "zelle" | "venmo" | "cashapp" | "paypal" | "other";
 export type Payment = {
   id: string;
   num: number;
@@ -197,7 +222,40 @@ export type Payment = {
   depositTo?: string;             // account id (default: undeposited funds)
   depositId?: string;             // set when moved to the bank in a deposit
   notes?: string;
+  status?: "succeeded" | "pending" | "refunded" | "failed"; // online payments: bank (ACH) payments are pending for a few days
+  fee?: number;                   // processing fee the card processor kept
+  stripe?: { session?: string; pi?: string; charge?: string; kind?: "card" | "ach"; payout?: string; payoutDate?: string; refundOf?: string };
   importedFrom?: string;
+  createdAt: string;
+};
+
+/** A saved starting point for quotes: line items, wording and deposit. */
+export type QuoteTemplate = {
+  id: string;
+  name: string;
+  description?: string;
+  title?: string;
+  intro?: string;
+  introImage?: string;
+  items: LineItem[];
+  discount?: Discount;
+  deposit?: Discount;
+  message?: string;
+  contract?: string;
+  createdAt: string;
+  updatedAt?: string;
+};
+
+/** Money the card processor sent to the bank, copied from the processor so the books can follow it. */
+export type Payout = {
+  id: string;                     // the processor's payout id
+  amount: number;
+  arrival: string;                // yyyy-mm-dd
+  status: "paid" | "pending" | "in_transit" | "canceled" | "failed";
+  method: "standard" | "instant";
+  created: string;
+  fee?: number;
+  accountId?: string;             // bank account in the books it landed in
   createdAt: string;
 };
 
@@ -377,6 +435,10 @@ export type Settings = {
   clientTags: string[];
   customFields: { id: string; entity: "client" | "job" | "quote" | "invoice"; label: string }[];
   hub: { approveQuotes: boolean; requestChanges: boolean; requestWork: boolean; showVisits: boolean; payOnline: boolean };
+  payments: { quoteCard: boolean; quoteAch: boolean; invoiceCard: boolean; invoiceAch: boolean; tips: boolean; requireMethodOnFile?: boolean };
+  defaultContract?: string;       // terms printed on every new quote
+  payoutAccountId?: string;       // bank account payouts land in (default: checking)
+  defaultDepositPct?: number;     // required deposit on new quotes, percent
   depositAccountId?: string;      // where new payments land
   booksStarted?: string;          // yyyy-mm-dd
   sampleData?: boolean;
@@ -407,12 +469,14 @@ export type CollectionMap = {
   rules: BankRule;
   recs: Reconciliation;
   activity: Activity;
+  templates: QuoteTemplate;
+  payouts: Payout;
 };
 export type Col = keyof CollectionMap;
 export const COLLECTIONS: Col[] = [
   "clients", "requests", "quotes", "jobs", "visits", "invoices", "payments", "items", "members", "time",
   "accounts", "vendors", "bills", "billpays", "expenses", "deposits", "transfers", "journals", "taxpays",
-  "banktxns", "rules", "recs", "activity",
+  "banktxns", "rules", "recs", "activity", "templates", "payouts",
 ];
 /** Collections only an owner may read or change (the books). */
 export const BOOKS_COLS: Col[] = ["accounts", "vendors", "bills", "billpays", "expenses", "deposits", "transfers", "journals", "taxpays", "banktxns", "rules", "recs"];

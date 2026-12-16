@@ -27,6 +27,8 @@ export async function GET(req: NextRequest, { params }: { params: { name: string
       case "jobs": data = await V.jobsView(); break;
       case "invoices": data = await V.invoicesView(); break;
       case "payments": data = await V.paymentsView(); break;
+      case "templates": data = await V.templatesView(); break;
+      case "template": data = await get("templates", id); break;
       case "schedule": data = await V.scheduleView(q.get("from") || "", q.get("to") || ""); break;
       case "client": data = await V.clientDetail(id); break;
       case "job": data = await V.jobDetail(id, ctx.owner); break;

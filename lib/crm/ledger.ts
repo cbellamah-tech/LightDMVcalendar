@@ -3,7 +3,7 @@ import { addDays, fiscalYearStart, today as todayYmd } from "./dates";
 import { clientName, invoiceMoney } from "./status";
 import { SYS } from "./setup";
 import type {
-  Account, Bill, BillPayment, Client, Deposit, Expense, Invoice, Item, JournalEntry, Payment, Settings, TaxPayment, Transfer, Vendor,
+  Account, Bill, BillPayment, Client, Deposit, Expense, Invoice, Item, JournalEntry, Payment, Payout, Settings, TaxPayment, Transfer, Vendor,
 } from "./types";
 
 /* The books are never typed twice. Every invoice, payment, bill, expense, deposit, transfer, journal entry and
@@ -13,9 +13,9 @@ import type {
 export type BooksData = {
   accounts: Account[]; clients: Client[]; vendors: Vendor[]; items: Item[];
   invoices: Invoice[]; payments: Payment[]; bills: Bill[]; billpays: BillPayment[]; expenses: Expense[];
-  deposits: Deposit[]; transfers: Transfer[]; journals: JournalEntry[]; taxpays: TaxPayment[];
+  deposits: Deposit[]; transfers: Transfer[]; journals: JournalEntry[]; taxpays: TaxPayment[]; payouts?: Payout[];
 };
-export const BOOKS_LOAD = ["accounts", "clients", "vendors", "items", "invoices", "payments", "bills", "billpays", "expenses", "deposits", "transfers", "journals", "taxpays"] as const;
+export const BOOKS_LOAD = ["accounts", "clients", "vendors", "items", "invoices", "payments", "bills", "billpays", "expenses", "deposits", "transfers", "journals", "taxpays", "payouts"] as const;
 
 export type Line = {
   key: string;            // stable id for reconciliation ticks: <kind>:<docId>:<n>
@@ -34,7 +34,7 @@ export type Line = {
 
 export const KIND_LABEL: Record<string, string> = {
   invoice: "Invoice", payment: "Payment", bill: "Bill", billpay: "Bill payment", expense: "Expense", deposit: "Deposit",
-  transfer: "Transfer", journal: "Journal entry", taxpay: "Sales tax payment", opening: "Opening balance", baddebt: "Bad debt write-off", applied: "Deposit applied",
+  transfer: "Transfer", payout: "Payout", journal: "Journal entry", taxpay: "Sales tax payment", opening: "Opening balance", baddebt: "Bad debt write-off", applied: "Deposit applied",
 };
 
 /** Debit-positive accounts: assets and expenses. Their balance is debits minus credits; the rest the other way. */
@@ -99,12 +99,15 @@ export function buildLedger(d: BooksData, settings: Settings, basis: "accrual" |
 
   // Payments from clients
   for (const p of d.payments) {
+    if (p.status === "failed") continue;
     const amt = r2(p.amount);
     const tip = r2(p.tip || 0);
     const base = { date: p.date, kind: "payment", docId: p.id, num: p.num, name: cName.get(p.clientId), clientId: p.clientId, jobId: p.jobId, memo: p.reference || `Payment (${p.method})` };
     const inv = p.invoiceId ? invById.get(p.invoiceId) : undefined;
     const parts: [string, number, string?][] = [[depositTo(p), r2(amt + tip)]];
     if (tip) parts.push([SYS.tips, -tip, "Tip"]);
+    // The card processor keeps its fee before paying out: it's an expense, taken out of the clearing account.
+    if (p.fee) parts.push([SYS.fees, r2(p.fee), "Processing fee"], [depositTo(p), -r2(p.fee)]);
     if (basis === "cash" && inv && posted(inv)) {
       const total = totals(inv, settings).total;
       const f = total ? amt / total : 0;
@@ -174,6 +177,12 @@ export function buildLedger(d: BooksData, settings: Settings, basis: "accrual" |
   for (const t of d.transfers) push({ date: t.date, kind: "transfer", docId: t.id, memo: t.memo || "Transfer" }, [[acct(t.toId), r2(t.amount)], [acct(t.fromId), -r2(t.amount)]]);
   for (const j of d.journals) push({ date: j.date, kind: "journal", docId: j.id, num: j.num, memo: j.memo }, j.lines.map((l) => [acct(l.accountId), r2((l.debit || 0) - (l.credit || 0)), l.description]));
   for (const t of d.taxpays) push({ date: t.date, kind: "taxpay", docId: t.id, memo: t.memo || "Sales tax payment" }, [[SYS.salesTax, r2(t.amount)], [acct(t.accountId, SYS.checking), -r2(t.amount)]]);
+
+  // Payouts: the processor moving collected money (less fees) into the bank.
+  for (const po of d.payouts ?? []) {
+    if (po.status !== "paid") continue;
+    push({ date: po.arrival, kind: "payout", docId: po.id, memo: "Payout from online payments" }, [[acct(po.accountId || settings.payoutAccountId, SYS.checking), r2(po.amount)], [SYS.stripe, -r2(po.amount)]]);
+  }
 
   out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.key < b.key ? -1 : 1));
   return out;

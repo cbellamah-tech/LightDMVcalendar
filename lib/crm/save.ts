@@ -25,6 +25,7 @@ export function cleanItems(items: unknown): LineItem[] {
     selected: l.optional ? !!l.selected : undefined,
     accountId: str(l.accountId),
     imageUrl: str(l.imageUrl, 2000),
+    serviceDate: isYmd(l.serviceDate) ? l.serviceDate : undefined,
   }));
 }
 
@@ -58,11 +59,18 @@ export async function saveRecord<K extends Col>(col: K, input: Partial<Collectio
       base.properties = arr<any>(base.properties).filter((p) => p && (p.street1 || p.city)).map((p) => ({ ...p, id: p.id || newId("pr_") }));
       base.tags = arr<string>(base.tags).map((t) => String(t).trim()).filter(Boolean);
       base.hubToken = base.hubToken || newToken();
-      for (const k of ["firstName", "lastName", "companyName", "email", "phone", "email2", "phone2", "notes", "title", "source"]) base[k] = str(base[k]);
+      for (const k of ["firstName", "lastName", "companyName", "email", "phone", "email2", "phone2", "notes", "title", "source", "bin", "paymentTerms"]) base[k] = str(base[k]);
+      base.contacts = arr<any>(base.contacts).filter((x) => x && (x.name || x.phone || x.email)).map((x) => ({ id: x.id || newId("ct_"), name: str(x.name, 120) || "Contact", role: str(x.role, 80), phone: str(x.phone, 40), email: str(x.email, 200) }));
+      break;
+    case "templates":
+      base.items = cleanItems(base.items);
+      base.name = str(base.name, 200) || "Template";
       break;
     case "requests":
       base.title = str(base.title, 300) || "New request";
       base.status = base.status || "new";
+      base.items = cleanItems(base.items);
+      base.images = arr<string>(base.images).filter((x) => typeof x === "string" && /^(https?:|\/)/.test(x)).slice(0, 10);
       if (base.assessment && !base.assessment.start) base.assessment = null;
       if (base.assessment) base.assessment.assignees = arr(base.assessment.assignees);
       break;
@@ -172,7 +180,7 @@ export async function saveRecord<K extends Col>(col: K, input: Partial<Collectio
 /** Keep a job's visits matching its schedule. Completed and past visits are never touched; future open ones are rebuilt. */
 export async function syncVisits(job: Job, before: Job | null) {
   const sched = (j: Job | null) => j && JSON.stringify([j.kind, j.startDate, j.endDate, j.startTime, j.endTime, j.recurrence, j.assignees, j.title, j.instructions]);
-  const visits = (await list("visits")).filter((v) => v.jobId === job.id);
+  const visits = (await list("visits")).filter((v) => v.jobId === job.id && !v.manual);
   if (before && sched(before) === sched(job) && visits.length) return;
   if (!job.startDate) {
     if (before?.startDate) for (const v of visits.filter((v) => !v.completedAt)) await remove("visits", v.id);

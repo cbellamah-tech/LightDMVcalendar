@@ -1,108 +1,175 @@
 "use client";
 
 import Link from "next/link";
-import { Btn, Card, doAct, fmt$, fmtDate, fmtWhen, Loading, PageHead, run, Stat, timeRange, useBoot, useView, Avatar } from "@/components/crm/ui";
-import { CheckCircle2, Circle } from "lucide-react";
+import { useState } from "react";
+import { CheckCircle2, ChevronRight, Circle } from "lucide-react";
+import { Avatar, Btn, doAct, fmt$, Loading, run, timeRange, useBoot, useView } from "@/components/crm/ui";
+import { KIND, KindIcon, Trend } from "@/components/crm/jb";
 
 export default function CrmHome() {
   const { boot, reload: reloadBoot } = useBoot();
   const { data: d, reload } = useView<any>("home");
+  const [by, setBy] = useState<"visit" | "employee">("visit");
+  const [more, setMore] = useState(false);
   if (!d) return <Loading />;
   const w = d.workflow;
   const hour = new Date().getHours();
   const empty = d.counts.clients === 0;
+  const a = d.appointments;
+  const p = d.performance;
+  const groups: [string, string, any[]][] = [
+    ["overdue", "Overdue", a.rows.filter((r: any) => r.group === "overdue")],
+    ["active", "Active", a.rows.filter((r: any) => r.group === "active")],
+    ["remaining", "Remaining", a.rows.filter((r: any) => r.group === "remaining")],
+    ["completed", "Completed", a.rows.filter((r: any) => r.group === "completed")],
+  ];
+  const toggle = async (v: any) => { await run(() => doAct("visit.complete", { id: v.id, undo: !!v.completedAt })); reload(); };
+  const members = boot?.members ?? [];
   return (
     <div>
-      <PageHead title={`Good ${hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}, ${boot?.me.name.split(" ")[0] ?? ""}`} sub={new Date(d.today + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" })} />
+      <div className="mb-6">
+        <div className="text-[14px] font-semibold text-slate-500">{new Date(d.today + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" })}</div>
+        <h1 className="text-[30px] font-extrabold sm:text-[34px]">Good {hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}, {boot?.me.name.split(" ")[0] ?? ""}</h1>
+      </div>
 
       {empty && (
-        <Card className="mb-5" title="Get started">
-          <p className="text-[14px] text-slate-600">Add your first client, or bring everything over from Jobber in one step. You can also try it with made-up sample data first.</p>
+        <div className="mb-6 rounded-lg border border-[var(--crm-line)] bg-[#F7F7F4] p-5">
+          <div className="text-[17px] font-extrabold text-[var(--crm-ink)]">Get started</div>
+          <p className="mt-1 text-[14px] text-slate-600">Add your first client, or bring everything over from Jobber in one step. You can also try it with made-up sample data first.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Btn kind="primary" href="/crm/clients/new">Add a client</Btn>
             {boot?.me.owner && <Btn href="/crm/settings?tab=import">Import from Jobber or a spreadsheet</Btn>}
             {boot?.me.owner && <Btn onClick={async () => { await run(() => doAct("sample.load"), "Sample data loaded"); await reloadBoot(); reload(); }}>Load sample data</Btn>}
           </div>
-        </Card>
+        </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Flow title="Requests" href="/crm/requests" rows={[["New", w.requests.new, "/crm/requests?f=new"], ["Assessments booked", w.requests.assessments, "/crm/requests?f=assessment"], ["Overdue", w.requests.overdue, "/crm/requests?f=overdue", "red"]]} />
-        <Flow title="Quotes" href="/crm/quotes" rows={[["Approved", w.quotes.approved, "/crm/quotes?f=approved", undefined, fmt$(w.quotes.approvedValue, false)], ["Awaiting response", w.quotes.sent, "/crm/quotes?f=sent", undefined, fmt$(w.quotes.sentValue, false)], ["Changes requested", w.quotes.changes, "/crm/quotes?f=changes", "amber"], ["Drafts", w.quotes.draft, "/crm/quotes?f=draft"]]} />
-        <Flow title="Jobs" href="/crm/jobs" rows={[["Today", w.jobs.today, "/crm/jobs?f=today"], ["Requires invoicing", w.jobs.toInvoice, "/crm/jobs?f=requires_invoicing", "amber", fmt$(w.jobs.toInvoiceValue, false)], ["Action required", w.jobs.action, "/crm/jobs?f=action_required", "amber"], ["Late", w.jobs.late, "/crm/jobs?f=late", "red"], ["Unscheduled", w.jobs.unscheduled, "/crm/jobs?f=unscheduled"]]} />
-        <Flow title="Invoices" href="/crm/invoices" rows={[["Awaiting payment", w.invoices.awaiting, "/crm/invoices?f=awaiting"], ["Past due", w.invoices.pastDue, "/crm/invoices?f=past_due", "red", fmt$(w.invoices.pastDueValue, false)], ["Drafts", w.invoices.draft, "/crm/invoices?f=draft"]]} foot={`${fmt$(w.invoices.owed, false)} owed to you`} />
-      </div>
+      <div className="grid gap-7 xl:grid-cols-[1fr_330px]">
+        <div className="min-w-0">
+          <h2 className="mb-3 text-[20px] font-extrabold">Workflow</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Flow kind="request" href="/crm/requests" count={w.requests.new + w.requests.assessments} label="New" rows={[["Assessments booked", w.requests.assessments, "/crm/requests?f=assessment"], ["Overdue", w.requests.overdue, "/crm/requests?f=overdue"]]} big={w.requests.new} bigHref="/crm/requests?f=new" />
+            <Flow kind="quote" href="/crm/quotes" count={w.quotes.approved} label="Approved" value={fmt$(w.quotes.approvedValue, false)} bigHref="/crm/quotes?f=approved" big={w.quotes.approved}
+              rows={[["Draft", w.quotes.draft, "/crm/quotes?f=draft"], ["Awaiting response", w.quotes.sent, "/crm/quotes?f=sent", fmt$(w.quotes.sentValue, false)], ["Changes requested", w.quotes.changes, "/crm/quotes?f=changes"]]} />
+            <Flow kind="job" href="/crm/jobs" count={w.jobs.toInvoice} label="Requires invoicing" value={fmt$(w.jobs.toInvoiceValue, false)} bigHref="/crm/jobs?f=requires_invoicing" big={w.jobs.toInvoice}
+              rows={[["Active", w.jobs.today + w.jobs.late, "/crm/jobs?f=active"], ["Action required", w.jobs.action, "/crm/jobs?f=action_required"], ["Unscheduled", w.jobs.unscheduled, "/crm/jobs?f=unscheduled"]]} />
+            <Flow kind="invoice" href="/crm/invoices" count={w.invoices.awaiting + w.invoices.pastDue} label="Awaiting payment" value={fmt$(w.invoices.owed, false)} bigHref="/crm/invoices?f=awaiting" big={w.invoices.awaiting + w.invoices.pastDue}
+              rows={[["Draft", w.invoices.draft, "/crm/invoices?f=draft"], ["Past due", w.invoices.pastDue, "/crm/invoices?f=past_due", fmt$(w.invoices.pastDueValue, false)]]} />
+          </div>
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        <Stat label="Collected this month" value={fmt$(d.money.collectedMonth, false)} href="/crm/payments" tone="green" />
-        <Stat label="Invoiced this month" value={fmt$(d.money.invoicedMonth, false)} href="/crm/invoices" />
-        <Stat label="Booked, not invoiced" value={fmt$(d.money.upcoming, false)} sub="Active jobs still to bill" href="/crm/reports?r=projected" />
-      </div>
-
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
-        <Card title={`Today's visits (${d.visitsToday.length})`} actions={<Btn small href="/crm/schedule">Schedule</Btn>} className="lg:col-span-2" pad={false}>
-          {!d.visitsToday.length ? <div className="p-6 text-center text-[14px] text-slate-500">Nothing on the schedule today.</div> : (
-            <ul className="divide-y divide-slate-100">
-              {d.visitsToday.map((v: any) => (
-                <li key={v.id} className="flex items-center gap-3 px-4 py-3">
-                  <button title={v.completedAt ? "Mark not done" : "Mark done"} onClick={async () => { await run(() => doAct("visit.complete", { id: v.id, undo: !!v.completedAt })); reload(); }}>
-                    {v.completedAt ? <CheckCircle2 className="text-emerald-600" size={22} /> : <Circle className="text-slate-300" size={22} />}
-                  </button>
-                  <Link href={v.jobId ? `/crm/jobs/${v.jobId}` : "/crm/schedule"} className="min-w-0 flex-1">
-                    <div className={`truncate text-[14px] font-semibold ${v.completedAt ? "text-slate-400 line-through" : "text-slate-800"}`}>{v.clientName} · {v.title}</div>
-                    <div className="text-[12.5px] text-slate-500">{timeRange(v.startTime, v.endTime)}</div>
-                  </Link>
-                  <span className="flex -space-x-1.5">{v.assignees.map((id: string) => <Avatar key={id} m={boot?.members.find((m) => m.id === id)} />)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        <Card title="Needs a nudge" pad={false}>
-          {!d.followQuotes.length && !d.chaseInvoices.length ? <div className="p-6 text-center text-[14px] text-slate-500">All caught up.</div> : (
-            <ul className="divide-y divide-slate-100">
-              {d.chaseInvoices.map((i: any) => (
-                <li key={i.id}><Link href={`/crm/invoices/${i.id}`} className="block px-4 py-2.5 hover:bg-slate-50"><div className="text-[14px] font-semibold text-rose-700">Invoice #{i.num} past due · {fmt$(i.balance)}</div><div className="text-[12.5px] text-slate-500">{i.clientName} · due {fmtDate(i.dueDate)}</div></Link></li>
-              ))}
-              {d.followQuotes.map((q: any) => (
-                <li key={q.id}><Link href={`/crm/quotes/${q.id}`} className="block px-4 py-2.5 hover:bg-slate-50"><div className="text-[14px] font-semibold text-slate-800">Follow up quote #{q.num} · {fmt$(q.total)}</div><div className="text-[12.5px] text-slate-500">{q.clientName} · sent {fmtWhen(q.sentAt)}</div></Link></li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
-
-      <Card title="Recent activity" className="mt-5">
-        {!d.activity.length ? <div className="text-[14px] text-slate-500">Nothing yet.</div> : (
-          <ul className="space-y-2">
-            {d.activity.map((a: any) => (
-              <li key={a.id} className="flex items-baseline justify-between gap-3 text-[13.5px]">
-                <Link href={a.ref && a.ref.col !== "payments" ? `/crm/${a.ref.col}/${a.ref.id}` : a.clientId ? `/crm/clients/${a.clientId}` : "#"} className="text-slate-700 hover:underline">{a.text}</Link>
-                <span className="shrink-0 text-[12px] text-slate-400">{fmtWhen(a.at)}{a.who ? ` · ${a.who}` : ""}</span>
-              </li>
+          <div className="mb-3 mt-9 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[20px] font-extrabold">Today&apos;s appointments</h2>
+            <div className="flex items-center gap-2">
+              <div className="flex rounded-lg border border-[#CFD3DA] p-0.5 text-[13px] font-bold">
+                {(["visit", "employee"] as const).map((k) => <button key={k} onClick={() => setBy(k)} className={`rounded-md px-3 py-1 ${by === k ? "bg-[#E6ECF6] text-[var(--crm-ink)]" : "text-slate-500"}`}>{k === "visit" ? "Visit" : "Employee"}</button>)}
+              </div>
+              <Btn small href="/crm/schedule">View Schedule</Btn>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-[var(--crm-line)] bg-[var(--crm-line)] sm:grid-cols-5">
+            {[["Total", a.total], ["Active", a.active], ["Completed", a.completed], ["Overdue", a.overdue], ["Remaining", fmt$(a.remainingValue, false)]].map(([k, v]) => (
+              <div key={k as string} className="bg-white px-4 py-3"><div className="text-[13px] font-semibold text-slate-600">{k}</div><div className="crm-display text-[22px] font-extrabold text-[var(--crm-ink)]">{v}</div></div>
             ))}
-          </ul>
-        )}
-      </Card>
+          </div>
+          <div className="mt-3 rounded-lg border border-[var(--crm-line)] bg-white">
+            {!a.rows.length ? <div className="p-6 text-center text-[14px] text-slate-500">No visits on the schedule today.</div> : by === "visit" ? (
+              groups.filter(([, , rows]) => rows.length).map(([k, label, rows]) => (
+                <div key={k}>
+                  <div className="border-b border-[var(--crm-line)] bg-[#F7F7F4] px-4 py-1.5 text-[12px] font-bold uppercase tracking-wide text-slate-500">{label}</div>
+                  {(more ? rows : rows.slice(0, 6)).map((v: any) => <ApptRow key={v.id} v={v} members={members} onToggle={() => toggle(v)} />)}
+                </div>
+              ))
+            ) : (
+              members.filter((m) => a.rows.some((r: any) => r.assignees.includes(m.id))).concat(a.rows.some((r: any) => !r.assignees.length) ? [{ id: "", name: "Unassigned", color: "#94A3B8" } as any] : []).map((m) => (
+                <div key={m.id}>
+                  <div className="flex items-center gap-2 border-b border-[var(--crm-line)] bg-[#F7F7F4] px-4 py-1.5 text-[13px] font-bold text-slate-700"><Avatar m={m} size={20} />{m.name}</div>
+                  {a.rows.filter((r: any) => (m.id ? r.assignees.includes(m.id) : !r.assignees.length)).map((v: any) => <ApptRow key={v.id} v={v} members={members} onToggle={() => toggle(v)} />)}
+                </div>
+              ))
+            )}
+            {by === "visit" && !more && a.rows.length > groups.reduce((n, [, , r]) => n + Math.min(6, r.length), 0) && <button onClick={() => setMore(true)} className="crm-link block w-full border-t border-[var(--crm-line)] py-2.5 text-center text-[14px]">See {a.rows.length - groups.reduce((n, [, , r]) => n + Math.min(6, r.length), 0)} more visits</button>}
+          </div>
+
+          {(d.followQuotes.length > 0 || d.chaseInvoices.length > 0) && (
+            <>
+              <h2 className="mb-3 mt-9 text-[20px] font-extrabold">Needs a follow-up</h2>
+              <div className="divide-y divide-[var(--crm-line)] rounded-lg border border-[var(--crm-line)] bg-white">
+                {d.chaseInvoices.map((i: any) => <FollowRow key={i.id} kind="invoice" href={`/crm/invoices/${i.id}`} title={`Invoice #${i.num} is past due`} sub={`${i.clientName} · ${fmt$(i.balance)} · due ${i.dueDate}`} />)}
+                {d.followQuotes.map((q: any) => <FollowRow key={q.id} kind="quote" href={`/crm/quotes/${q.id}`} title={`Follow up on quote #${q.num}`} sub={`${q.clientName} · ${fmt$(q.total)} · sent ${q.sentAt?.slice(0, 10)}`} />)}
+              </div>
+            </>
+          )}
+        </div>
+
+        <aside className="space-y-3">
+          <h2 className="text-[20px] font-extrabold">Business Performance</h2>
+          <Perf title="Receivables" sub={`${p.clientsOwing} client${p.clientsOwing === 1 ? "" : "s"} owe you`} value={fmt$(p.receivables, false)} href="/crm/invoices?f=awaiting">
+            {p.top.length > 0 && (
+              <table className="mt-3 w-full text-[13px]">
+                <thead><tr className="text-left text-slate-500"><th className="pb-1 font-semibold">Client</th><th className="pb-1 text-right font-semibold">Balance</th><th className="pb-1 text-right font-semibold">Late</th></tr></thead>
+                <tbody>{p.top.map((c: any) => <tr key={c.id} className="border-t border-[var(--crm-line)]"><td className="py-1.5"><Link className="crm-link" href={`/crm/clients/${c.id}`}>{c.name}</Link></td><td className="py-1.5 text-right tabular-nums">{fmt$(c.balance, false)}</td><td className={`py-1.5 text-right tabular-nums ${c.late ? "text-rose-600" : "text-slate-400"}`}>{fmt$(c.late, false)}</td></tr>)}</tbody>
+              </table>
+            )}
+          </Perf>
+          <Perf title="Upcoming jobs" sub="This week" value={fmt$(p.weekValue, false)} note={`${p.weekJobs} job${p.weekJobs === 1 ? "" : "s"}`} href="/crm/schedule?mode=week" />
+          <Perf title="Revenue" sub="This month so far" value={<>{fmt$(p.revenueMonth, false)}<Trend pct={p.revenueLastMonth ? ((p.revenueMonth - p.revenueLastMonth) / p.revenueLastMonth) * 100 : null} /></>} note={`Last month by this day: ${fmt$(p.revenueLastMonth, false)}`} href="/crm/payments" />
+          <Perf title="Upcoming payouts" sub="Online payments not paid out yet" value={fmt$(p.payouts, false)} href="/crm/payments?tab=payouts" />
+        </aside>
+      </div>
     </div>
   );
 }
 
-function Flow({ title, href, rows, foot }: { title: string; href: string; rows: [string, number, string, string?, string?][]; foot?: string }) {
+function Flow({ kind, href, count, label, value, rows, big, bigHref }: { kind: "request" | "quote" | "job" | "invoice"; href: string; count: number; label: string; value?: string; rows: [string, number, string, string?][]; big: number; bigHref: string }) {
+  const K = KIND[kind];
   return (
-    <div className="rounded-xl border border-slate-200 bg-white">
-      <Link href={href} className="block border-b border-slate-100 px-4 py-2.5 text-[15px] font-bold text-slate-800 hover:underline">{title}</Link>
-      <ul className="py-1">
-        {rows.map(([label, n, h, tone, extra]) => (
-          <li key={label}>
-            <Link href={h} className="flex items-center justify-between px-4 py-1.5 text-[14px] hover:bg-slate-50">
-              <span className="text-slate-600">{label}{extra && n ? <span className="ml-1.5 text-[12px] text-slate-400">{extra}</span> : null}</span>
-              <span className={`font-bold tabular-nums ${n && tone === "red" ? "text-rose-600" : n && tone === "amber" ? "text-amber-600" : "text-slate-900"}`}>{n}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {foot && <div className="border-t border-slate-100 px-4 py-2 text-[12.5px] font-semibold text-slate-500">{foot}</div>}
+    <div className="overflow-hidden rounded-lg border border-[var(--crm-line)] bg-white">
+      <div className="h-1.5" style={{ background: K.color }} />
+      <div className="p-4">
+        <Link href={href} className="flex items-center gap-2"><KindIcon kind={kind} size={26} /><span className="text-[15px] font-extrabold text-[var(--crm-ink)]">{K.label}s</span><ChevronRight size={16} className="ml-auto text-slate-400" /></Link>
+        <Link href={bigHref} className="mt-3 block">
+          <div className="crm-display text-[30px] font-extrabold leading-none text-[var(--crm-ink)]">{big}</div>
+          <div className="mt-1 text-[13.5px] font-semibold text-slate-600">{label}{value && big ? <span className="text-slate-400"> · {value}</span> : null}</div>
+        </Link>
+        <ul className="mt-3 space-y-1 border-t border-[var(--crm-line)] pt-2">
+          {rows.map(([l, n, h, extra]) => (
+            <li key={l}><Link href={h} className="flex items-center justify-between text-[13.5px] text-slate-600 hover:text-slate-950"><span>{l} ({n})</span>{extra && n ? <span className="text-slate-400">{extra}</span> : null}</Link></li>
+          ))}
+        </ul>
+      </div>
+      <span className="sr-only">{count}</span>
+    </div>
+  );
+}
+
+function ApptRow({ v, members, onToggle }: { v: any; members: any[]; onToggle: () => void }) {
+  return (
+    <div className="flex items-center gap-3 border-b border-[var(--crm-line)] px-4 py-2.5 last:border-0">
+      <button onClick={onToggle} title={v.completedAt ? "Mark not done" : "Mark done"}>{v.completedAt ? <CheckCircle2 className="text-emerald-600" size={22} /> : <Circle className="text-slate-300" size={22} />}</button>
+      <Link href={v.jobId ? `/crm/jobs/${v.jobId}` : "/crm/schedule"} className="min-w-0 flex-1">
+        <div className={`truncate text-[14px] font-semibold ${v.completedAt ? "text-slate-400 line-through" : "text-slate-900"}`}>{v.clientName}{v.jobNum ? ` · Job #${v.jobNum}` : ""}</div>
+        <div className="truncate text-[12.5px] text-slate-500">{timeRange(v.startTime, v.endTime)} · {v.title}{v.address ? ` · ${v.address}` : ""}</div>
+      </Link>
+      {v.value > 0 && <span className="hidden text-[13px] tabular-nums text-slate-500 sm:block">{fmt$(v.value, false)}</span>}
+      <span className="flex -space-x-1.5">{v.assignees.map((id: string) => <Avatar key={id} m={members.find((m) => m.id === id)} />)}</span>
+    </div>
+  );
+}
+
+function FollowRow({ kind, href, title, sub }: { kind: "quote" | "invoice"; href: string; title: string; sub: string }) {
+  return <Link href={href} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50"><KindIcon kind={kind} size={28} /><div className="min-w-0"><div className="text-[14px] font-semibold text-slate-900">{title}</div><div className="truncate text-[12.5px] text-slate-500">{sub}</div></div><ChevronRight size={16} className="ml-auto text-slate-400" /></Link>;
+}
+
+function Perf({ title, sub, value, note, href, children }: { title: string; sub: string; value: React.ReactNode; note?: string; href: string; children?: React.ReactNode }) {
+  return (
+    <div className="rounded-lg border border-[var(--crm-line)] bg-white p-4">
+      <Link href={href} className="block">
+        <div className="flex items-center justify-between"><span className="text-[15px] font-extrabold text-[var(--crm-ink)]">{title}</span><ChevronRight size={16} className="text-slate-400" /></div>
+        <div className="text-[13px] text-slate-500">{sub}</div>
+        <div className="crm-display mt-2 text-[24px] font-extrabold text-[var(--crm-ink)]">{value}</div>
+        {note && <div className="text-[12.5px] text-slate-500">{note}</div>}
+      </Link>
+      {children}
     </div>
   );
 }

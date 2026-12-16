@@ -26,9 +26,12 @@ export async function clientsView() {
     const at = r.updatedAt || r.createdAt;
     if (at > (last.get(r.clientId) ?? "")) last.set(r.clientId, at);
   }
+  const { binsForClients } = await import("./bins");
+  const bins = await binsForClients(d.clients);
   return d.clients.map((c) => ({
     ...c, name: clientName(c), address: addressLine(c.properties[0] || c.billing), balance: bal.get(c.id) ?? 0,
-    lead: !hasWork.has(c.id), lastActivity: last.get(c.id) || c.updatedAt || c.createdAt,
+    lead: !hasWork.has(c.id), lastActivity: last.get(c.id) || c.updatedAt || c.createdAt, binNo: bins.get(c.id),
+    propertyCount: c.properties.length,
   })).sort((a, b) => (b.lastActivity || "").localeCompare(a.lastActivity || ""));
 }
 
@@ -39,7 +42,7 @@ export async function requestsView() {
   return d.requests.map((r) => {
     const c = cs.get(r.clientId);
     const prop = c?.properties.find((p) => p.id === r.propertyId) || c?.properties[0];
-    return { ...r, clientName: clientName(c), address: addressLine(prop), view: requestStatus(r, t) };
+    return { ...r, clientName: clientName(c), clientPhone: c?.phone, clientEmail: c?.email, address: addressLine(prop), view: requestStatus(r, t) };
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
@@ -85,12 +88,47 @@ export async function invoicesView() {
 }
 
 export async function paymentsView() {
-  const d = await loadMany(["payments", "clients", "invoices", "accounts"]);
+  const s = await getSettings();
+  const d = await loadMany(["payments", "clients", "invoices", "accounts", "quotes", "payouts"]);
   const cs = new Map(d.clients.map((c) => [c.id, c]));
   const inv = new Map(d.invoices.map((i) => [i.id, i]));
+  const qs = new Map(d.quotes.map((q) => [q.id, q]));
   const acc = new Map(d.accounts.map((a) => [a.id, a.name]));
-  return d.payments.map((p) => ({ ...p, clientName: clientName(cs.get(p.clientId)), invoiceNum: p.invoiceId ? inv.get(p.invoiceId)?.num : undefined, depositName: p.depositTo ? acc.get(p.depositTo) : undefined }))
+  const rows = d.payments.map((p) => ({ ...p, clientName: clientName(cs.get(p.clientId)), invoiceNum: p.invoiceId ? inv.get(p.invoiceId)?.num : undefined, quoteNum: p.quoteId ? qs.get(p.quoteId)?.num : undefined, depositName: p.depositTo ? acc.get(p.depositTo) : undefined }))
     .sort((a, b) => b.date.localeCompare(a.date) || b.num - a.num);
+  // How fast invoices get paid, and how many on time (last 12 months).
+  const t = todayYmd();
+  const yearAgo = addDays(t, -365);
+  const paidInvs = d.invoices.filter((i) => i.issueDate && i.issueDate >= yearAgo && i.status === "sent").map((i) => {
+    const m = invoiceMoney(i, d.payments, s);
+    if (m.balance > 0.004 || !m.total) return null;
+    const last = d.payments.filter((p) => p.invoiceId === i.id && p.status !== "failed").map((p) => p.date).sort().pop() || i.issueDate!;
+    const days = Math.max(0, Math.round((Date.parse(last) - Date.parse(i.issueDate!)) / 86400000));
+    return { days, onTime: !i.dueDate || last <= i.dueDate };
+  }).filter(Boolean) as { days: number; onTime: boolean }[];
+  const online = d.payments.filter((p) => p.stripe && p.status !== "failed" && p.amount > 0);
+  const notPaidOut = online.filter((p) => !p.stripe?.payout);
+  const payouts = d.payouts.sort((a, b) => b.arrival.localeCompare(a.arrival));
+  const weekStart = addDays(t, -((new Date(t + "T12:00:00Z").getUTCDay() + 6) % 7));
+  return {
+    rows,
+    payouts,
+    overview: {
+      avgDays: paidInvs.length ? Math.round((paidInvs.reduce((a, x) => a + x.days, 0) / paidInvs.length) * 10) / 10 : null,
+      onTimePct: paidInvs.length ? Math.round((paidInvs.filter((x) => x.onTime).length / paidInvs.length) * 100) : null,
+      paidCount: paidInvs.length,
+      upcoming: r2(sum(notPaidOut.map((p) => p.amount + (p.tip || 0) - (p.fee || 0)))),
+      upcomingCount: notPaidOut.length,
+      depositedWeek: sum(payouts.filter((x) => x.status === "paid" && x.arrival >= weekStart && x.arrival <= t).map((x) => x.amount)),
+      depositedMonth: sum(payouts.filter((x) => x.status === "paid" && x.arrival >= t.slice(0, 8) + "01" && x.arrival <= t).map((x) => x.amount)),
+      feesMonth: sum(online.filter((p) => p.date >= t.slice(0, 8) + "01").map((p) => p.fee || 0)),
+    },
+  };
+}
+
+export async function templatesView() {
+  const s = await getSettings();
+  return (await list("templates")).map((tp) => ({ ...tp, total: totals({ items: tp.items, discount: tp.discount }, s).total })).sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt));
 }
 
 /** Everything on the calendar between two dates: visits, tasks, and request assessments. */
@@ -135,14 +173,18 @@ export async function clientDetail(id: string) {
   const invoices = mine(d.invoices).map((i) => { const m = invoiceMoney(i, d.payments, s); return { ...i, total: m.total, balance: m.balance, view: invoiceStatus(i, m.balance, t) }; });
   const payments = mine(d.payments);
   const balance = r2(sum(invoices.filter((i) => i.status === "sent").map((i) => i.balance)) - sum(payments.filter((p) => !p.invoiceId).map((p) => p.amount)));
+  const { binsForClient } = await import("./bins");
   return {
     client: { ...c, name: clientName(c) },
+    bins: await binsForClient(c),
     requests: mine(d.requests).map((r) => ({ ...r, view: requestStatus(r, t) })),
     quotes: mine(d.quotes).map((q) => ({ ...q, total: totals(q, s).total, view: quoteStatus(q, t) })),
     jobs: mine(d.jobs).map((j) => { const b = jobBilling(j, d.invoices, d.visits, s); return { ...j, total: b.total, view: jobStatus(j, d.visits, b.toInvoice > 0, t) }; }),
     visits: d.visits.filter((v) => v.clientId === id).sort((a, b) => b.date.localeCompare(a.date)),
     invoices, payments, balance,
-    lifetime: sum(payments.map((p) => p.amount)),
+    lifetime: r2(sum(invoices.filter((i) => i.status === "sent").map((i) => i.total))),
+    paid: r2(sum(payments.filter((p) => p.status !== "failed").map((p) => p.amount))),
+    lead: !mine(d.jobs).length && !invoices.length,
     activity: d.activity.filter((a) => a.clientId === id).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50),
   };
 }
@@ -241,6 +283,38 @@ export async function homeView() {
       upcoming: sum(jobs.filter((x) => x.j.status === "active").map((x) => Math.max(0, x.b.total - x.b.invoiced))),
     },
     followQuotes, chaseInvoices,
+    appointments: (() => {
+      const js = new Map(d.jobs.map((j) => [j.id, j]));
+      const rows = todays.map((v) => {
+        const j = v.jobId ? js.get(v.jobId) : undefined;
+        const c = cs.get(v.clientId || j?.clientId || "");
+        const per = j ? (j.billing === "per_visit" ? totals(j, s).total : r2(totals(j, s).total / Math.max(1, d.visits.filter((x) => x.jobId === j.id).length))) : 0;
+        const now = new Date().toTimeString().slice(0, 5);
+        const group = v.completedAt ? "completed" : v.endTime && v.endTime < now ? "overdue" : v.startTime && v.startTime <= now ? "active" : "remaining";
+        return { id: v.id, jobId: v.jobId, jobNum: j?.num, title: v.title, clientName: clientName(c), address: addressLine(c?.properties.find((p) => p.id === j?.propertyId) || c?.properties[0]), startTime: v.startTime, endTime: v.endTime, assignees: v.assignees, completedAt: v.completedAt, value: per, group };
+      });
+      const overdueOld = d.visits.filter((v) => !v.completedAt && v.date < t && v.date >= addDays(t, -14)).length;
+      return { rows, total: rows.length, active: rows.filter((r) => r.group === "active").length, completed: rows.filter((r) => r.group === "completed").length, overdue: rows.filter((r) => r.group === "overdue").length + overdueOld, remainingValue: sum(rows.filter((r) => r.group !== "completed").map((r) => r.value)), totalValue: sum(rows.map((r) => r.value)) };
+    })(),
+    performance: (() => {
+      const open = inv.filter((x) => ["awaiting", "past_due"].includes(x.v.key));
+      const byClient = new Map<string, { balance: number; late: number }>();
+      for (const x of open) { const b = byClient.get(x.i.clientId) ?? { balance: 0, late: 0 }; b.balance = r2(b.balance + x.m.balance); if (x.v.key === "past_due") b.late = r2(b.late + x.m.balance); byClient.set(x.i.clientId, b); }
+      const top = [...byClient.entries()].sort((a, b) => b[1].balance - a[1].balance).slice(0, 3).map(([id, b]) => ({ id, name: clientName(cs.get(id)), ...b }));
+      const weekEnd = addDays(t, 6 - new Date(t + "T12:00:00Z").getUTCDay());
+      const wk = d.visits.filter((v) => !v.completedAt && v.date >= t && v.date <= weekEnd && v.jobId);
+      const wkJobs = [...new Set(wk.map((v) => v.jobId!))];
+      const lastMonthStart = addDays(monthStart, -1).slice(0, 8) + "01";
+      const sameDayLastMonth = addDays(monthStart, -1).slice(0, 8) + t.slice(8);
+      const paidIn = (a: string, b: string) => sum(d.payments.filter((p) => p.status !== "failed" && p.date >= a && p.date <= b).map((p) => p.amount));
+      const online = d.payments.filter((p) => p.stripe && p.status !== "failed" && p.amount > 0 && !p.stripe.payout);
+      return {
+        receivables: sum(open.map((x) => x.m.balance)), clientsOwing: byClient.size, top,
+        weekJobs: wkJobs.length, weekValue: sum(wkJobs.map((id) => { const j = jobs.find((x) => x.j.id === id); return j ? Math.max(0, j.b.total - j.b.invoiced) : 0; })),
+        revenueMonth: paidIn(monthStart, t), revenueLastMonth: paidIn(lastMonthStart, sameDayLastMonth < lastMonthStart ? lastMonthStart : sameDayLastMonth),
+        payouts: r2(sum(online.map((p) => p.amount + (p.tip || 0) - (p.fee || 0)))),
+      };
+    })(),
     activity: d.activity.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 15),
     counts: { clients: d.clients.length, members: d.members.length },
     onboarded: !!s.onboarded,

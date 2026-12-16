@@ -30,6 +30,7 @@ export function originOf(req: NextRequest) {
 
 export function colAllowed(col: string, ctx: Ctx): col is Col {
   if (!COLLECTIONS.includes(col as Col)) return false;
+  if (col === "payouts") return false; // copied from the card processor, never typed
   if (BOOKS_COLS.includes(col as Col)) return ctx.owner;
   return ctx.office;
 }

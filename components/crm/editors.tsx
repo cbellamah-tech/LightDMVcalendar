@@ -1,9 +1,9 @@
 "use client";
 
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Copy, Mail, MessageSquare, Plus, Trash2 } from "lucide-react";
+import { Copy, Mail, MessageSquare, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import {
-  accountOptions, Avatar, Btn, call, doAct, Field, fmt$, fmtDate, fmtWhen, Input, inputCls, Modal, NumInput, run, saveRec, Select, Textarea, toast, Toggle, useBoot, view,
+  accountOptions, Avatar, Btn, call, doAct, Field, fmt$, fmtDate, fmtWhen, Input, inputCls, Modal, NumInput, Pill, run, saveRec, Select, Textarea, toast, Toggle, useBoot, view,
 } from "./ui";
 import { totals as calcTotals, lineTotal } from "@/lib/crm/money";
 import type { Client, Discount, LineItem, Member, Property, SplitLine } from "@/lib/crm/types";
@@ -139,9 +139,10 @@ export const Assignees = ({ ids, members }: { ids: string[]; members: Member[] }
 
 /* ---------- Line items ---------- */
 
-export function LineItemsEditor({ items, onChange, quote, showCost }: { items: LineItem[]; onChange: (v: LineItem[]) => void; quote?: boolean; showCost?: boolean }) {
+export function LineItemsEditor({ items, onChange, quote, showCost, serviceDates }: { items: LineItem[]; onChange: (v: LineItem[]) => void; quote?: boolean; showCost?: boolean; serviceDates?: boolean }) {
   const { boot } = useBoot();
   const catalog = (boot?.items ?? []).filter((i) => i.active);
+  const [costOpen, setCostOpen] = useState(false);
   const set = (i: number, patch: Partial<LineItem>) => onChange(items.map((l, k) => (k === i ? { ...l, ...patch } : l)));
   const pick = (i: number, name: string) => {
     const it = catalog.find((x) => x.name.toLowerCase() === name.toLowerCase());
@@ -149,38 +150,62 @@ export function LineItemsEditor({ items, onChange, quote, showCost }: { items: L
     else set(i, { name, itemId: undefined });
   };
   const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= items.length) return; const n = [...items]; [n[i], n[j]] = [n[j], n[i]]; onChange(n); };
+  const add = (optional = false) => onChange([...items, { id: `li_${uid()}`, name: "", qty: 1, unitPrice: 0, taxable: true, ...(optional ? { optional: true, selected: false } : {}) }]);
   return (
     <div>
       <datalist id="crm-catalog">{catalog.map((i) => <option key={i.id} value={i.name}>{fmt$(i.unitPrice)}</option>)}</datalist>
-      <div className="space-y-3">
+      <div className="divide-y divide-[var(--crm-line)]">
         {items.map((l, i) => (
-          <div key={l.id} className={`rounded-xl border p-3 ${l.optional ? "border-dashed border-violet-300 bg-violet-50/30" : "border-slate-200 bg-white"}`}>
-            <div className="grid gap-2 sm:grid-cols-12">
-              <div className="sm:col-span-6"><Input list="crm-catalog" placeholder="Product or service" value={l.name} onValue={(v) => pick(i, v)} /></div>
-              <div className="sm:col-span-2"><NumInput value={l.qty} step="any" onValue={(v) => set(i, { qty: v === "" ? 0 : v })} placeholder="Qty" /></div>
-              <div className="sm:col-span-2"><NumInput value={l.unitPrice} onValue={(v) => set(i, { unitPrice: v === "" ? 0 : v })} placeholder="Unit price" /></div>
-              <div className="flex items-center justify-end text-[14px] font-bold tabular-nums text-slate-800 sm:col-span-2">{fmt$(lineTotal(l))}</div>
-              <div className="sm:col-span-12"><Textarea rows={2} placeholder="Description" value={l.description ?? ""} onValue={(v) => set(i, { description: v })} /></div>
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
-              {showCost && <label className="flex items-center gap-1.5 text-slate-500">Unit cost <NumInput className="!w-24 !py-1" value={l.unitCost ?? ""} onValue={(v) => set(i, { unitCost: v === "" ? undefined : v })} /></label>}
-              <Toggle checked={l.taxable !== false} onChange={(v) => set(i, { taxable: v })} label="Taxable" />
-              {quote && <Toggle checked={!!l.optional} onChange={(v) => set(i, { optional: v, selected: v ? false : undefined })} label="Optional (the client picks)" />}
-              {quote && l.optional && <Toggle checked={!!l.selected} onChange={(v) => set(i, { selected: v })} label="Selected" />}
-              <Input className="!w-56 !py-1" placeholder="Image link (optional)" value={l.imageUrl ?? ""} onValue={(v) => set(i, { imageUrl: v || undefined })} />
-              <span className="ml-auto flex items-center gap-1">
-                <button type="button" title="Move up" className="rounded p-1 text-slate-400 hover:bg-slate-100" onClick={() => move(i, -1)}><ArrowUp size={15} /></button>
-                <button type="button" title="Move down" className="rounded p-1 text-slate-400 hover:bg-slate-100" onClick={() => move(i, 1)}><ArrowDown size={15} /></button>
-                <button type="button" title="Remove" className="rounded p-1 text-rose-500 hover:bg-rose-50" onClick={() => onChange(items.filter((_, k) => k !== i))}><Trash2 size={15} /></button>
-              </span>
+          <div key={l.id} className={`py-3 ${l.optional ? "-mx-2 rounded-lg bg-[#F7F3FA] px-2" : ""}`}>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-12">
+              <label className="crm-float col-span-2 block sm:col-span-6"><span>Name</span><input list="crm-catalog" className={inputCls} value={l.name} onChange={(e) => pick(i, e.target.value)} aria-label="Product or service name" /></label>
+              <label className="crm-float block sm:col-span-2"><span>Quantity</span><input type="number" inputMode="decimal" step="any" className={`${inputCls} tabular-nums`} value={l.qty} onChange={(e) => set(i, { qty: e.target.value === "" ? 0 : Number(e.target.value) })} /></label>
+              <label className="crm-float block sm:col-span-2"><span>Unit price</span><input type="number" inputMode="decimal" step="0.01" className={`${inputCls} tabular-nums`} value={l.unitPrice} onChange={(e) => set(i, { unitPrice: e.target.value === "" ? 0 : Number(e.target.value) })} /></label>
+              <div className="col-span-2 flex items-stretch gap-1 sm:col-span-2">
+                <div className="crm-float relative block flex-1"><span>Total</span><div className={`${inputCls} bg-slate-50 pt-5 text-right font-semibold tabular-nums`}>{fmt$(lineTotal(l))}</div></div>
+                <LineMenu items={[
+                  quote && { label: l.optional ? "Make it required" : "Mark as optional", onClick: () => set(i, { optional: !l.optional, selected: !l.optional ? false : undefined }) },
+                  quote && l.optional && { label: l.selected ? "Unselect for the client" : "Select for the client", onClick: () => set(i, { selected: !l.selected }) },
+                  { label: l.taxable !== false ? "Not taxable" : "Taxable", onClick: () => set(i, { taxable: l.taxable === false }) },
+                  { label: l.imageUrl ? "Change image" : "Add image", onClick: () => { const u = prompt("Image link (https://…)", l.imageUrl || ""); if (u !== null) set(i, { imageUrl: u.trim() || undefined }); } },
+                  showCost && { label: costOpen ? "Hide unit costs" : "Show unit costs", onClick: () => setCostOpen((o) => !o) },
+                  { label: "Move up", onClick: () => move(i, -1) },
+                  { label: "Move down", onClick: () => move(i, 1) },
+                  { label: "Delete", danger: true, onClick: () => onChange(items.filter((_, k) => k !== i)) },
+                ]} />
+              </div>
+              <div className="col-span-2 sm:col-span-12"><textarea rows={2} placeholder="Description" className={inputCls} value={l.description ?? ""} onChange={(e) => set(i, { description: e.target.value })} /></div>
+              {(showCost && (costOpen || l.unitCost != null)) || serviceDates || l.imageUrl || l.optional || l.taxable === false ? (
+                <div className="col-span-2 flex flex-wrap items-center gap-3 text-[13px] text-slate-600 sm:col-span-12">
+                  {l.imageUrl && <span className="flex items-center gap-2"><img src={l.imageUrl} alt="" className="h-12 w-12 rounded-md border object-cover" /><button type="button" className="crm-link" onClick={() => set(i, { imageUrl: undefined })}>Remove image</button></span>}
+                  {l.optional && <Pill tone={l.selected ? "green" : "purple"}>{l.selected ? "Optional, selected" : "Optional"}</Pill>}
+                  {l.taxable === false && <Pill>Not taxable</Pill>}
+                  {showCost && (costOpen || l.unitCost != null) && <label className="flex items-center gap-1.5">Unit cost <NumInput className="!w-24 !py-1" value={l.unitCost ?? ""} onValue={(v) => set(i, { unitCost: v === "" ? undefined : v })} /></label>}
+                  {serviceDates && <label className="flex items-center gap-1.5">Service date <input type="date" className={`${inputCls} !w-40 !py-1`} value={l.serviceDate ?? ""} onChange={(e) => set(i, { serviceDate: e.target.value || undefined })} /></label>}
+                </div>
+              ) : null}
             </div>
           </div>
         ))}
       </div>
-      <div className="mt-3 flex gap-2">
-        <Btn small onClick={() => onChange([...items, { id: `li_${uid()}`, name: "", qty: 1, unitPrice: 0, taxable: true }])}><Plus size={14} /> Add line item</Btn>
-        {quote && <Btn small kind="ghost" onClick={() => onChange([...items, { id: `li_${uid()}`, name: "", qty: 1, unitPrice: 0, taxable: true, optional: true, selected: false }])}><Plus size={14} /> Add optional item</Btn>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Btn small kind="primary" onClick={() => add()}>Add Line Item</Btn>
+        {quote && <Btn small onClick={() => add(true)}>Add Optional Line Item</Btn>}
       </div>
+    </div>
+  );
+}
+
+function LineMenu({ items }: { items: ({ label: string; onClick: () => void; danger?: boolean } | false | undefined | null)[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <button type="button" aria-label="Line item options" onClick={() => setOpen((o) => !o)} onBlur={() => setTimeout(() => setOpen(false), 150)} className="h-full rounded-lg px-1.5 text-slate-500 hover:bg-slate-100"><MoreHorizontal size={18} /></button>
+      {open && (
+        <div className="absolute right-0 z-30 mt-1 w-52 rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
+          {(items.filter(Boolean) as any[]).map((it) => <button key={it.label} type="button" onMouseDown={(e) => { e.preventDefault(); it.onClick(); setOpen(false); }} className={`block w-full px-3.5 py-2 text-left text-[14px] hover:bg-slate-50 ${it.danger ? "text-rose-600" : "text-slate-700"}`}>{it.label}</button>)}
+        </div>
+      )}
     </div>
   );
 }
@@ -191,38 +216,48 @@ export function TotalsEditor({ doc, onChange, deposit, showCost }: { doc: { item
   const t = calcTotals(doc as any, s);
   const d = doc.discount ?? null;
   const dep = doc.deposit ?? null;
+  const [showD, setShowD] = useState(!!d);
+  const [showT, setShowT] = useState(!!doc.taxRateId);
+  const [showDep, setShowDep] = useState(!!dep);
+  const line = "flex items-center justify-between gap-2 border-b border-[var(--crm-line)] py-2.5";
   return (
-    <div className="ml-auto w-full max-w-sm space-y-2 text-[14px]">
-      <Row label="Subtotal" value={fmt$(t.subtotal)} />
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-slate-600">Discount</span>
-        <span className="flex items-center gap-1">
-          <NumInput className="!w-24 !py-1" value={d?.value ?? ""} onValue={(v) => onChange({ discount: v === "" || !v ? null : { kind: d?.kind ?? "pct", value: v } })} />
-          <select className="rounded-lg border border-slate-300 px-1.5 py-1 text-[13px]" value={d?.kind ?? "pct"} onChange={(e) => onChange({ discount: d ? { ...d, kind: e.target.value } : null })}><option value="pct">%</option><option value="amt">$</option></select>
-          <span className="w-20 text-right tabular-nums">{t.discount ? `-${fmt$(t.discount)}` : ""}</span>
-        </span>
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-slate-600">Tax</span>
-        <span className="flex items-center gap-1">
-          <select className="rounded-lg border border-slate-300 px-2 py-1 text-[13px]" value={doc.taxRateId ?? ""} onChange={(e) => onChange({ taxRateId: e.target.value || null })}>
-            <option value="">No tax</option>{s.taxRates.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.rate}%)</option>)}
-          </select>
-          <span className="w-20 text-right tabular-nums">{fmt$(t.tax)}</span>
-        </span>
-      </div>
-      <div className="flex justify-between border-t border-slate-200 pt-2 text-[16px] font-extrabold"><span>Total</span><span className="tabular-nums">{fmt$(t.total)}</span></div>
-      {deposit && (
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-slate-600">Required deposit</span>
+    <div className="ml-auto w-full max-w-md text-[14px]">
+      <div className={line}><span className="text-slate-700">Subtotal</span><span className="tabular-nums">{fmt$(t.subtotal)}</span></div>
+      <div className={line}>
+        <span className="text-slate-700">Discount</span>
+        {!showD ? <button type="button" className="crm-link" onClick={() => setShowD(true)}>Add Discount</button> : (
           <span className="flex items-center gap-1">
-            <NumInput className="!w-24 !py-1" value={dep?.value ?? ""} onValue={(v) => onChange({ deposit: v === "" || !v ? null : { kind: dep?.kind ?? "pct", value: v } })} />
-            <select className="rounded-lg border border-slate-300 px-1.5 py-1 text-[13px]" value={dep?.kind ?? "pct"} onChange={(e) => onChange({ deposit: dep ? { ...dep, kind: e.target.value } : null })}><option value="pct">%</option><option value="amt">$</option></select>
-            <span className="w-20 text-right tabular-nums">{t.deposit ? fmt$(t.deposit) : ""}</span>
+            <NumInput className="!w-24 !py-1" value={d?.value ?? ""} onValue={(v) => onChange({ discount: v === "" || !v ? null : { kind: d?.kind ?? "pct", value: v } })} />
+            <select className="rounded-lg border border-[#CFD3DA] px-1.5 py-1 text-[13px]" value={d?.kind ?? "pct"} onChange={(e) => onChange({ discount: d ? { ...d, kind: e.target.value } : null })}><option value="pct">%</option><option value="amt">$</option></select>
+            <span className="w-20 text-right tabular-nums">{t.discount ? `-${fmt$(t.discount)}` : ""}</span>
           </span>
+        )}
+      </div>
+      <div className={line}>
+        <span className="text-slate-700">Tax</span>
+        {!showT && !s.taxRates.length ? <span className="text-[13px] text-slate-400">Add tax rates in Settings</span> : !showT ? <button type="button" className="crm-link" onClick={() => { setShowT(true); if (!doc.taxRateId) onChange({ taxRateId: s.taxRates.find((x) => x.isDefault)?.id ?? s.taxRates[0]?.id ?? null }); }}>Add Tax</button> : (
+          <span className="flex items-center gap-1">
+            <select className="rounded-lg border border-[#CFD3DA] px-2 py-1 text-[13px]" value={doc.taxRateId ?? ""} onChange={(e) => onChange({ taxRateId: e.target.value || null })}>
+              <option value="">No tax</option>{s.taxRates.map((r) => <option key={r.id} value={r.id}>{r.name.includes("%") ? r.name : `${r.name} (${r.rate}%)`}</option>)}
+            </select>
+            <span className="w-20 text-right tabular-nums">{fmt$(t.tax)}</span>
+          </span>
+        )}
+      </div>
+      <div className="flex justify-between border-b border-[var(--crm-line)] py-2.5 text-[17px] font-extrabold text-[var(--crm-ink)]"><span>Total</span><span className="tabular-nums">{fmt$(t.total)}</span></div>
+      {deposit && (
+        <div className={line}>
+          <span className="text-slate-700">Required deposit</span>
+          {!showDep ? <button type="button" className="crm-link" onClick={() => { setShowDep(true); if (!dep && s.defaultDepositPct) onChange({ deposit: { kind: "pct", value: s.defaultDepositPct } }); }}>Add Required Deposit</button> : (
+            <span className="flex items-center gap-1">
+              <NumInput className="!w-24 !py-1" value={dep?.value ?? ""} onValue={(v) => onChange({ deposit: v === "" || !v ? null : { kind: dep?.kind ?? "pct", value: v } })} />
+              <select className="rounded-lg border border-[#CFD3DA] px-1.5 py-1 text-[13px]" value={dep?.kind ?? "pct"} onChange={(e) => onChange({ deposit: dep ? { ...dep, kind: e.target.value } : null })}><option value="pct">%</option><option value="amt">$</option></select>
+              <span className="w-20 text-right tabular-nums">{t.deposit ? fmt$(t.deposit) : ""}</span>
+            </span>
+          )}
         </div>
       )}
-      {showCost && t.cost > 0 && <div className="flex justify-between text-[13px] text-slate-500"><span>Item cost · margin</span><span>{fmt$(t.cost)} · {t.subtotal ? Math.round(((t.subtotal - t.discount - t.cost) / (t.subtotal - t.discount || 1)) * 100) : 0}%</span></div>}
+      {showCost && t.cost > 0 && <div className="flex justify-between py-2 text-[13px] text-slate-500"><span>Item cost · margin</span><span>{fmt$(t.cost)} · {t.subtotal ? Math.round(((t.subtotal - t.discount - t.cost) / (t.subtotal - t.discount || 1)) * 100) : 0}%</span></div>}
     </div>
   );
 }
@@ -366,9 +401,16 @@ export function DocPreview({ kind, doc, client, company, totals, taxRates, extra
         </div>
       )}
       <div className="mt-5 text-[16px] font-bold text-slate-800">{doc.title || doc.subject}</div>
+      {(doc.intro || doc.introImage) && (
+        <div className="mt-3 grid gap-4 sm:grid-cols-[1fr_auto]">
+          {doc.intro && <p className="whitespace-pre-line text-[14px] text-slate-700">{doc.intro}</p>}
+          {doc.introImage && <img src={doc.introImage} alt="" className="max-h-56 rounded-lg border border-slate-200 object-cover" />}
+        </div>
+      )}
       {doc.message && <p className="mt-2 whitespace-pre-line text-[14px] text-slate-600">{doc.message}</p>}
+      {kind === "Invoice" && doc.show?.lateStamp && totals.balance > 0 && doc.dueDate && doc.dueDate < new Date().toISOString().slice(0, 10) && <div className="mt-3 inline-block -rotate-3 rounded border-2 border-rose-600 px-3 py-1 text-[18px] font-extrabold uppercase tracking-wider text-rose-600">Past due</div>}
       <table className="mt-5 w-full text-[14px]">
-        <thead><tr className="border-b-2 border-slate-200 text-left text-[12px] uppercase tracking-wide text-slate-500"><th className="py-2">Item</th><th className="py-2 text-right">Qty</th><th className="py-2 text-right">Unit price</th><th className="py-2 text-right">Total</th></tr></thead>
+        <thead><tr className="border-b-2 border-slate-200 text-left text-[12px] uppercase tracking-wide text-slate-500"><th className="py-2">Item</th>{kind === "Invoice" && doc.items.some((l: LineItem) => l.serviceDate) && <th className="py-2">Date</th>}{show(doc, "qty") && <th className="py-2 text-right">Qty</th>}{show(doc, "unitPrice") && <th className="py-2 text-right">Unit price</th>}{show(doc, "lineTotals") && <th className="py-2 text-right">Total</th>}</tr></thead>
         <tbody>
           {doc.items.map((l: LineItem) => (
             <tr key={l.id} className={`border-b border-slate-100 ${l.optional && !l.selected ? "text-slate-400" : ""}`}>
@@ -377,9 +419,10 @@ export function DocPreview({ kind, doc, client, company, totals, taxRates, extra
                 {l.description && <div className="whitespace-pre-line text-[13px] text-slate-500">{l.description}</div>}
                 {l.imageUrl && <img src={l.imageUrl} alt="" className="mt-2 max-h-48 rounded-lg border border-slate-200" />}
               </td>
-              <td className="py-2.5 text-right align-top tabular-nums">{l.qty}</td>
-              <td className="py-2.5 text-right align-top tabular-nums">{fmt$(l.unitPrice)}</td>
-              <td className="py-2.5 text-right align-top font-semibold tabular-nums">{fmt$(lineTotal(l))}</td>
+              {kind === "Invoice" && doc.items.some((x: LineItem) => x.serviceDate) && <td className="py-2.5 pr-3 align-top text-slate-600">{l.serviceDate ? fmtDate(l.serviceDate, true) : ""}</td>}
+              {show(doc, "qty") && <td className="py-2.5 text-right align-top tabular-nums">{l.qty}</td>}
+              {show(doc, "unitPrice") && <td className="py-2.5 text-right align-top tabular-nums">{fmt$(l.unitPrice)}</td>}
+              {show(doc, "lineTotals") && <td className="py-2.5 text-right align-top font-semibold tabular-nums">{fmt$(lineTotal(l))}</td>}
             </tr>
           ))}
         </tbody>
@@ -398,9 +441,11 @@ export function DocPreview({ kind, doc, client, company, totals, taxRates, extra
           {payments.map((p, i) => <div key={i}>{fmtDate(p.date, true)} · {fmt$(p.amount)} · {p.method}</div>)}
         </div>
       )}
+      {doc.contract && <div className="mt-6 border-t border-slate-200 pt-4"><div className="text-[13px] font-bold text-slate-700">Contract / Disclaimer</div><p className="mt-1 whitespace-pre-line text-[12.5px] text-slate-600">{doc.contract}</p></div>}
       {extra}
     </div>
   );
 }
+const show = (doc: any, k: "qty" | "unitPrice" | "lineTotals") => doc.show?.[k] !== false;
 
 export { addr };

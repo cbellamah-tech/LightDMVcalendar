@@ -37,14 +37,14 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
     /* ---------- Requests ---------- */
     case "request.toQuote": {
       const r = await need<WorkRequest>("requests", p.id);
-      const q = await saveRecord("quotes", { clientId: r.clientId, propertyId: r.propertyId, requestId: r.id, title: r.title, items: [], notes: r.details, status: "draft" } as Partial<Quote>, ctx.who);
+      const q = await saveRecord("quotes", { clientId: r.clientId, propertyId: r.propertyId, requestId: r.id, title: r.title, items: copyItems(r.items ?? []), notes: [r.details, r.notes].filter(Boolean).join("\n\n") || undefined, salespersonId: r.salespersonId, status: "draft", deposit: s.defaultDepositPct ? { kind: "pct", value: s.defaultDepositPct } : undefined, message: s.quoteMessage, contract: s.defaultContract } as Partial<Quote>, ctx.who);
       await put("requests", { ...r, quoteId: q.id, status: "converted", updatedAt: nowIso() });
       await logActivity("converted", `Request #${r.num} turned into quote #${q.num}`, { col: "quotes", id: q.id }, r.clientId, ctx.who);
       return { id: q.id, col: "quotes" };
     }
     case "request.toJob": {
       const r = await need<WorkRequest>("requests", p.id);
-      const j = await saveRecord("jobs", { clientId: r.clientId, propertyId: r.propertyId, requestId: r.id, title: r.title, instructions: r.details, items: [], kind: "one_off", billing: "on_close", assignees: [] } as Partial<Job>, ctx.who);
+      const j = await saveRecord("jobs", { clientId: r.clientId, propertyId: r.propertyId, requestId: r.id, title: r.title, instructions: r.details, items: copyItems(r.items ?? []), kind: "one_off", billing: "on_close", assignees: [], salespersonId: r.salespersonId } as Partial<Job>, ctx.who);
       await put("requests", { ...r, jobId: j.id, status: "converted", updatedAt: nowIso() });
       await logActivity("converted", `Request #${r.num} turned into job #${j.num}`, { col: "jobs", id: j.id }, r.clientId, ctx.who);
       return { id: j.id, col: "jobs" };
@@ -86,7 +86,7 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
       if (q.jobId && (await get("jobs", q.jobId))) return { id: q.jobId, col: "jobs" };
       const j = await saveRecord("jobs", {
         clientId: q.clientId, propertyId: q.propertyId, quoteId: q.id, requestId: q.requestId, title: q.title, items: copyItems(q.items),
-        discount: q.discount, taxRateId: q.taxRateId, kind: "one_off", billing: "on_close", assignees: [], instructions: q.message ? undefined : undefined, notes: q.notes,
+        discount: q.discount, taxRateId: q.taxRateId, kind: "one_off", billing: "on_close", assignees: [], notes: q.notes, salespersonId: q.salespersonId,
       } as Partial<Job>, ctx.who);
       await put("quotes", { ...q, status: "converted", jobId: j.id, approvedAt: q.approvedAt || nowIso(), updatedAt: nowIso() });
       for (const pay of (await list("payments")).filter((x) => x.quoteId === q.id && !x.jobId)) await put("payments", { ...pay, jobId: j.id });
@@ -95,8 +95,23 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
     }
     case "quote.duplicate": {
       const q = await need<Quote>("quotes", p.id);
-      const n = await saveRecord("quotes", { clientId: p.clientId || q.clientId, propertyId: p.clientId ? undefined : q.propertyId, title: q.title, items: copyItems(q.items, true).map((l, i) => ({ ...l, optional: q.items[i]?.optional, selected: undefined })), discount: q.discount, taxRateId: q.taxRateId, deposit: q.deposit, message: q.message, notes: q.notes, status: "draft" } as Partial<Quote>, ctx.who);
+      const n = await saveRecord("quotes", { clientId: p.clientId || q.clientId, propertyId: p.clientId ? undefined : q.propertyId, title: q.title, items: copyItems(q.items, true).map((l, i) => ({ ...l, optional: q.items[i]?.optional, selected: undefined })), discount: q.discount, taxRateId: q.taxRateId, deposit: q.deposit, message: q.message, notes: q.notes, intro: q.intro, introImage: q.introImage, contract: q.contract, salespersonId: q.salespersonId, status: "draft" } as Partial<Quote>, ctx.who);
       return { id: n.id, col: "quotes" };
+    }
+    case "quote.toTemplate": {
+      const q = await need<Quote>("quotes", p.id);
+      const tp = await saveRecord("templates", { name: String(p.name || q.title || "Template").slice(0, 200), title: q.title, intro: q.intro, introImage: q.introImage, items: copyItems(q.items, true).map((l, i) => ({ ...l, optional: q.items[i]?.optional, selected: undefined })), discount: q.discount, deposit: q.deposit, message: q.message, contract: q.contract } as any, ctx.who);
+      return { id: tp.id, col: "templates" };
+    }
+    case "job.duplicate": {
+      const j = await need<Job>("jobs", p.id);
+      const n = await saveRecord("jobs", { clientId: j.clientId, propertyId: j.propertyId, title: j.title, instructions: j.instructions, items: copyItems(j.items), discount: j.discount, taxRateId: j.taxRateId, kind: j.kind, recurrence: j.recurrence, billing: j.billing, assignees: j.assignees, checklist: (j.checklist ?? []).map((c) => ({ ...c, id: newId("ck_"), done: false })), salespersonId: j.salespersonId, notes: j.notes } as Partial<Job>, ctx.who);
+      return { id: n.id, col: "jobs" };
+    }
+    case "invoice.duplicate": {
+      const inv = await need<Invoice>("invoices", p.id);
+      const n = await saveRecord("invoices", { clientId: inv.clientId, propertyId: inv.propertyId, jobIds: [], subject: inv.subject, items: copyItems(inv.items), discount: inv.discount, taxRateId: inv.taxRateId, terms: inv.terms, message: inv.message, contract: inv.contract, status: "draft" } as Partial<Invoice>, ctx.who);
+      return { id: n.id, col: "invoices" };
     }
 
     /* ---------- Jobs and visits ---------- */
@@ -254,6 +269,36 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
       return { ok: true };
     }
 
+    /* One payment, typed by hand, spread across a client's open invoices (the Collect Payment page). */
+    case "payment.collect": {
+      const lines: { invoiceId: string; amount: number }[] = (Array.isArray(p.lines) ? p.lines : []).map((l: any) => ({ invoiceId: String(l.invoiceId), amount: r2(Number(l.amount)) })).filter((l: any) => l.amount > 0);
+      const extra = r2(Number(p.unapplied || 0));
+      if (!lines.length && extra <= 0) throw new Error("Enter an amount.");
+      const made: string[] = [];
+      for (const l of lines) made.push((await act("payment.record", { invoiceId: l.invoiceId, amount: l.amount, method: p.method, date: p.date, reference: p.reference, notes: p.notes, depositTo: p.depositTo, tip: made.length ? undefined : p.tip }, ctx)).id);
+      if (extra > 0) made.push((await act("payment.record", { clientId: p.clientId, amount: extra, method: p.method, date: p.date, reference: p.reference, notes: p.notes || "Payment on account", depositTo: p.depositTo, tip: made.length ? undefined : p.tip }, ctx)).id);
+      return { ids: made };
+    }
+
+    /* ---------- Online payments (Stripe) ---------- */
+    case "stripe.status": { const S = await import("./stripe"); return S.stripeStatus(); }
+    case "stripe.sync": { const S = await import("./stripe"); return S.syncStripe(!!p.force); }
+    case "stripe.confirm": { const S = await import("./stripe"); return S.confirmSession(String(p.session || ""), ctx.who); }
+    case "stripe.refund": { const S = await import("./stripe"); return S.refundOnline(String(p.id), p.amount == null ? undefined : Number(p.amount), ctx.who); }
+    case "stripe.checkout": {
+      // The office charges a card or bank account on Stripe's own page (the client reads the card out, or it's sent as a link).
+      const S = await import("./stripe");
+      const c = await need<Client>("clients", p.clientId);
+      const ids: string[] = Array.isArray(p.invoiceIds) ? p.invoiceIds : [];
+      const label = ids.length ? `Invoice${ids.length > 1 ? "s" : ""} ${(await loadMany(["invoices"])).invoices.filter((i) => ids.includes(i.id)).map((i) => `#${i.num}`).join(", ")}` : p.quoteId ? `Deposit for quote #${(await need<Quote>("quotes", p.quoteId)).num}` : "Payment on account";
+      const back = String(p.back || "/crm/payments").startsWith("/crm/") ? String(p.back) : "/crm/payments";
+      const ses = await S.createCheckout({
+        clientId: c.id, invoiceIds: ids, quoteId: p.quoteId, amount: Number(p.amount), tip: Number(p.tip) || 0, label, email: c.email, methods: p.method === "ach" ? ["ach"] : ["card"],
+        successUrl: `${ctx.origin}/crm/payments/done?session={CHECKOUT_SESSION_ID}&back=${encodeURIComponent(back)}`, cancelUrl: `${ctx.origin}${back}`, by: ctx.who,
+      });
+      return { url: ses.url, session: ses.id };
+    }
+
     /* ---------- Time ---------- */
     case "time.clockIn": {
       const memberId = p.memberId || ctx.memberId;
@@ -288,6 +333,10 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
     case "client.hubLink": {
       const c = await need<Client>("clients", p.id);
       return { link: hubLink(ctx.origin, c) };
+    }
+    case "client.bins": {
+      const { binsForClient } = await import("./bins");
+      return binsForClient(await need<Client>("clients", p.id));
     }
     case "client.note": {
       await logActivity("note", String(p.text || "").slice(0, 2000), p.ref, p.clientId, ctx.who);
