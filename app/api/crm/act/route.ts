@@ -9,6 +9,9 @@ import { COLLECTIONS, Settings } from "@/lib/crm/types";
 import { saveRecord } from "@/lib/crm/save";
 import { r2 } from "@/lib/crm/money";
 
+const SETTING_LABELS: Record<string, string> = { company: "company details", taxRates: "tax rates", hours: "business hours", regional: "regional settings", work: "work settings", daySheet: "day sheet", hub: "client hub", payments: "payments", messages: "emails and texts", automations: "automations", customFields: "custom fields", crews: "crews", leadSources: "lead sources", clientTags: "client tags", defaultTerms: "payment terms" };
+const settingLabel = (k: string) => SETTING_LABELS[k] || k.replace(/([A-Z])/g, " $1").toLowerCase();
+
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -60,13 +63,26 @@ export async function POST(req: NextRequest) {
       }
       case "settings.save": {
         const cur = await getSettings();
-        const next: Settings = { ...cur, ...body.settings, company: { ...cur.company, ...(body.settings?.company ?? {}) }, hub: { ...cur.hub, ...(body.settings?.hub ?? {}) }, payments: { ...cur.payments, ...(body.settings?.payments ?? {}) } };
+        const { mergeSettings } = await import("@/lib/crm/setup");
+        const next: Settings = mergeSettings(cur, body.settings ?? {});
         next.taxRates = (next.taxRates || []).filter((t) => t && t.name).map((t, i) => ({ id: t.id || `tx_${Date.now().toString(36)}${i}`, name: String(t.name).slice(0, 80), rate: Number(t.rate) || 0, isDefault: !!t.isDefault }));
         next.fiscalYearStart = Math.min(12, Math.max(1, Number(next.fiscalYearStart) || 1));
-        return NextResponse.json(await saveSettings(next));
+        const saved = await saveSettings(next);
+        const changed = Object.keys(body.settings ?? {}).filter((k) => JSON.stringify((cur as any)[k]) !== JSON.stringify((saved as any)[k]));
+        if (changed.length) { const { logAccount } = await import("@/lib/crm/accountLog"); await logAccount(ctx.who, "settings", `Changed settings: ${changed.map(settingLabel).join(", ")}`); }
+        return NextResponse.json(saved);
       }
-      case "stripe.connect": { const S = await import("@/lib/crm/stripe"); return NextResponse.json(await S.connectStripe(String(body.key || ""))); }
-      case "stripe.disconnect": { const S = await import("@/lib/crm/stripe"); return NextResponse.json(await S.disconnectStripe()); }
+      case "settings.calLink": {
+        const { newToken } = await import("@/lib/crm/db");
+        const tokens = (await meta.get<Record<string, string>>("cal:tokens")) ?? {};
+        const id = String(body.memberId || "");
+        if (!id) return bad("Pick a person.");
+        if (!tokens[id] || body.renew) { tokens[id] = newToken(); await meta.set("cal:tokens", tokens); }
+        return NextResponse.json({ url: `${ctx.origin}/api/crm-cal/${tokens[id]}` });
+      }
+      case "settings.activity": { const { accountLog } = await import("@/lib/crm/accountLog"); return NextResponse.json(await accountLog()); }
+      case "stripe.connect": { const S = await import("@/lib/crm/stripe"); const r = await S.connectStripe(String(body.key || "")); const { logAccount } = await import("@/lib/crm/accountLog"); await logAccount(ctx.who, "payments", "Connected Stripe for online payments"); return NextResponse.json(r); }
+      case "stripe.disconnect": { const S = await import("@/lib/crm/stripe"); const r = await S.disconnectStripe(); const { logAccount } = await import("@/lib/crm/accountLog"); await logAccount(ctx.who, "payments", "Disconnected Stripe"); return NextResponse.json(r); }
       case "sample.load": return NextResponse.json(await loadSample({ who: ctx.who, origin: ctx.origin }));
       case "wipe.all": {
         if (body.confirm !== "ERASE") return bad("Type ERASE to confirm.");

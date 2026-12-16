@@ -200,8 +200,16 @@ export async function syncVisits(job: Job, before: Job | null) {
   }
   for (const v of visits) if (!keep.includes(v)) await remove("visits", v.id);
   const have = new Set(keep.map((v) => v.date));
+  // Settings > Work settings > Visit title, e.g. "{client_name} - {job_title}".
+  const tpl = (await getSettings()).work?.visitTitle?.trim();
+  let title = job.title;
+  if (tpl) {
+    const c = await get("clients", job.clientId);
+    const name = c ? (c.useCompany && c.companyName ? c.companyName : [c.firstName, c.lastName].filter(Boolean).join(" ") || c.companyName || "") : "";
+    title = tpl.replace(/\{client_name\}/g, name).replace(/\{job_title\}/g, job.title).replace(/\{job_number\}/g, String(job.num ?? "")).trim() || job.title;
+  }
   const fresh: Visit[] = dates.filter((d) => !have.has(d)).map((d) => ({
-    id: newId("vi_"), jobId: job.id, clientId: job.clientId, title: job.title, date: d, startTime: job.startTime, endTime: job.endTime,
+    id: newId("vi_"), jobId: job.id, clientId: job.clientId, title, date: d, startTime: job.startTime, endTime: job.endTime,
     assignees: job.assignees, instructions: job.instructions, kind: "visit", createdAt: nowIso(),
   }));
   // A one-off job that spans several days is one visit with an end date shown on the job.

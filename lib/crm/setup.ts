@@ -19,7 +19,21 @@ export const DEFAULT_SETTINGS: Settings = {
   leadSources: ["Google", "Facebook", "Instagram", "Referral", "Repeat client", "Website", "Yard sign", "Radio", "Other"],
   clientTags: ["VIP", "Commercial", "Residential", "Do not service"],
   customFields: [],
-  hub: { approveQuotes: true, requestChanges: true, requestWork: true, showVisits: true, payOnline: true },
+  hub: { approveQuotes: true, requestChanges: true, requestWork: true, showVisits: true, payOnline: true, showLists: true, requireSignature: true, showTimes: true },
+  hours: { "0": null, "1": { open: "09:00", close: "17:00" }, "2": { open: "09:00", close: "17:00" }, "3": { open: "09:00", close: "17:00" }, "4": { open: "09:00", close: "17:00" }, "5": { open: "09:00", close: "17:00" }, "6": null },
+  regional: { timezone: "America/New_York", dateFormat: "short", timeFormat: "12", weekStart: 0 },
+  work: { quoteReminder: true, arrivalWindow: 0, arrivalStyle: "after", visitTitle: "", invoiceSubjectFromTitle: true, invoiceSubject: "For Services Rendered", statementSort: "new" },
+  daySheet: { map: true, notes: true },
+  messages: {},
+  automations: [
+    { id: "au_qf1", kind: "quote_followup", days: 2, active: true },
+    { id: "au_qf2", kind: "quote_followup", days: 6, active: true },
+    { id: "au_aq", kind: "archive_quotes", days: 30, active: false },
+    { id: "au_if1", kind: "invoice_followup", days: 3, active: true },
+    { id: "au_if2", kind: "invoice_followup", days: 7, active: true },
+    { id: "au_ar", kind: "archive_requests", days: 30, active: false },
+  ],
+  crews: [],
   payments: { quoteCard: true, quoteAch: true, invoiceCard: true, invoiceAch: true, tips: true },
   depositAccountId: "acc_undeposited",
 };
@@ -89,10 +103,19 @@ let ensured: Promise<Settings> | null = null;
 let chartChecked = false;
 
 /** Settings, creating the starting setup on first use. Safe to call on every request. */
+/** Defaults under what's saved, one level deep for the grouped settings. */
+export function mergeSettings(base: Settings, s: Partial<Settings>): Settings {
+  const out: any = { ...base, ...s };
+  for (const k of ["hub", "payments", "company", "regional", "work", "daySheet", "messages"] as const) out[k] = { ...((base as any)[k] ?? {}), ...((s as any)[k] ?? {}) };
+  if (!s.hours) out.hours = base.hours;
+  if (!s.automations) out.automations = base.automations;
+  return out as Settings;
+}
+
 export async function getSettings(): Promise<Settings> {
   const s = await getSettingsRaw();
   if (s && !chartChecked) { chartChecked = true; ensureChart().catch(() => { chartChecked = false; }); }
-  if (s) return { ...DEFAULT_SETTINGS, ...s, hub: { ...DEFAULT_SETTINGS.hub, ...(s.hub ?? {}) }, payments: { ...DEFAULT_SETTINGS.payments, ...(s.payments ?? {}) }, company: { ...DEFAULT_SETTINGS.company, ...s.company } };
+  if (s) return mergeSettings(DEFAULT_SETTINGS, s);
   return (ensured ??= firstRun().finally(() => { ensured = null; }));
 }
 

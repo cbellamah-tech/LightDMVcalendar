@@ -83,6 +83,9 @@ export async function createCheckout(o: CheckoutFor) {
   const tip = r2(o.tip || 0);
   if (amount <= 0) throw new Error("Nothing to pay.");
   if (amount < 0.5) throw new Error("Online payments start at $0.50.");
+  // Settings > Payments > Payment method threshold: above it, bank payment only.
+  if (s.payments.cardLimit != null && amount + tip > s.payments.cardLimit && o.methods.includes("ach")) o = { ...o, methods: o.methods.filter((m) => m !== "card") };
+  if (s.payments.cardLimit != null && amount + tip > s.payments.cardLimit && !o.methods.includes("ach")) throw new Error(`Card payments are limited to $${s.payments.cardLimit}. Please pay by bank transfer or check.`);
   const body: Record<string, string> = {
     mode: "payment",
     success_url: o.successUrl,

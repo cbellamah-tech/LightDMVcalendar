@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { DocPreview } from "./editors";
-import { Btn, Field, fmt$, fmtDate, Input, Modal, NumInput, Pill, StatusPill, Textarea, Toggle, timeRange, Toaster, toast } from "./ui";
+import { Btn, Field, fmt$, fmtDate, fmtTime, Input, Modal, NumInput, Pill, StatusPill, Textarea, Toggle, Toaster, toast } from "./ui";
 import { totals as calc } from "@/lib/crm/money";
 
 /* The client's own page: quotes to approve, invoices to pay, visits coming up, and a way to ask for more work. */
@@ -43,8 +43,8 @@ export default function HubClient({ token, focus }: { token: string; focus: stri
           <div className="text-right text-[13px] text-slate-600">Hi {d.client.firstName || d.client.name}</div>
         </div>
         <nav className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-4">
-          {[["home", "Overview"], ["quote", `Quotes (${d.quotes.length})`], ["invoice", `Invoices (${d.invoices.length})`], ...(d.hub.requestWork ? [["request", "Request work"]] : [])].map(([k, l]) => (
-            <button key={k} onClick={() => { setTab(k as any); setSel(""); }} className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-[14px] font-semibold ${tab === k ? "crm-accent-border crm-accent-text" : "border-transparent text-slate-500"}`}>{l}</button>
+          {[["home", "Overview"], ...(d.hub.showLists !== false || tab === "quote" ? [["quote", d.hub.showLists !== false ? `Quotes (${d.quotes.length})` : "Quote"]] : []), ...(d.hub.showLists !== false || tab === "invoice" ? [["invoice", d.hub.showLists !== false ? `Invoices (${d.invoices.length})` : "Invoice"]] : []), ...(d.hub.requestWork ? [["request", "Request work"]] : [])].map(([k, l]) => (
+            <button key={k} onClick={() => { if (k === tab && d.hub.showLists === false) return; setTab(k as any); setSel(""); }} className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-[14px] font-semibold ${tab === k ? "crm-accent-border crm-accent-text" : "border-transparent text-slate-500"}`}>{l}</button>
           ))}
         </nav>
       </header>
@@ -63,19 +63,25 @@ export default function HubClient({ token, focus }: { token: string; focus: stri
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="rounded-xl border border-slate-200 bg-white p-4">
                 <div className="mb-2 text-[15px] font-bold text-slate-800">Coming up</div>
-                {!d.visits.length ? <div className="text-[14px] text-slate-500">Nothing scheduled right now.</div> : <ul className="space-y-1.5 text-[14px]">{d.visits.map((v: any) => <li key={v.id}><b>{fmtDate(v.date, true)}</b> · {timeRange(v.startTime, v.endTime)} · {v.title}</li>)}</ul>}
+                {!d.visits.length ? <div className="text-[14px] text-slate-500">Nothing scheduled right now.</div> : <ul className="space-y-1.5 text-[14px]">{d.visits.map((v: any) => <li key={v.id}><b>{fmtDate(v.date, true)}</b>{v.when ? ` · ${v.when}` : ""} · {v.title}</li>)}</ul>}
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-4">
                 <div className="mb-2 text-[15px] font-bold text-slate-800">Your account</div>
                 <div className="text-[14px] text-slate-600">{d.client.name}<br />{d.client.address}<br />{d.client.email}<br />{d.client.phone}</div>
                 <div className="mt-2 text-[14px]">Balance: <b>{fmt$(d.balance)}</b></div>
               </div>
+              {d.hours && (
+                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                  <div className="mb-2 text-[15px] font-bold text-slate-800">Business hours</div>
+                  <ul className="space-y-0.5 text-[14px] text-slate-600">{["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((day, k) => { const h = d.hours[String(k)]; return <li key={day} className="flex justify-between gap-4"><span>{day}</span><span>{h ? `${fmtTime(h.open)} – ${fmtTime(h.close)}` : "Closed"}</span></li>; })}</ul>
+                </div>
+              )}
             </div>
             {d.done.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-4"><div className="mb-2 text-[15px] font-bold text-slate-800">Work completed</div><ul className="space-y-1 text-[14px] text-slate-600">{d.done.map((v: any) => <li key={v.id}>{fmtDate(v.date, true)} · {v.title}</li>)}</ul></div>}
           </div>
         )}
-        {tab === "quote" && (sel ? <QuoteView d={d} q={d.quotes.find((x: any) => x.id === sel)} token={token} reload={load} back={() => setSel("")} /> : <DocList rows={d.quotes} kind="quote" onOpen={(id) => open("quote", id)} />)}
-        {tab === "invoice" && (sel ? <InvoiceView d={d} i={d.invoices.find((x: any) => x.id === sel)} token={token} back={() => setSel("")} /> : <DocList rows={d.invoices} kind="invoice" onOpen={(id) => open("invoice", id)} />)}
+        {tab === "quote" && (sel || d.hub.showLists === false ? <QuoteView d={d} q={d.quotes.find((x: any) => x.id === sel)} token={token} reload={load} back={() => setSel("")} /> : <DocList rows={d.quotes} kind="quote" onOpen={(id) => open("quote", id)} />)}
+        {tab === "invoice" && (sel || d.hub.showLists === false ? <InvoiceView d={d} i={d.invoices.find((x: any) => x.id === sel)} token={token} back={() => setSel("")} /> : <DocList rows={d.invoices} kind="invoice" onOpen={(id) => open("invoice", id)} />)}
         {tab === "request" && <RequestForm d={d} token={token} done={() => { setTab("home"); load(); }} />}
       </main>
       <footer className="pb-8 text-center text-[12px] text-slate-400">{d.company.name}{d.company.website ? ` · ${d.company.website}` : ""}</footer>
@@ -111,7 +117,7 @@ function QuoteView({ d, q, token, reload, back }: { d: any; q: any; token: strin
   const optional = q.items.filter((l: any) => l.optional);
   return (
     <div>
-      <button onClick={back} className="mb-3 text-[13px] font-semibold text-slate-500">← All quotes</button>
+      {d.hub.showLists !== false && <button onClick={back} className="mb-3 text-[13px] font-semibold text-slate-500">← All quotes</button>}
       {q.status === "approved" || q.status === "converted" ? (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-[14px] text-emerald-800"><CheckCircle2 size={18} />Approved {fmtDate(q.approvedAt?.slice(0, 10), true)}{q.approvedBy ? ` by ${q.approvedBy}` : ""}. Thank you!</div>
       ) : q.status === "changes" ? <div className="mb-4 rounded-xl border border-violet-200 bg-violet-50 p-4 text-[14px] text-violet-900">You asked for changes. We&apos;ll send an updated quote.</div> : null}
@@ -135,8 +141,8 @@ function QuoteView({ d, q, token, reload, back }: { d: any; q: any; token: strin
         </div>
       )}
       <Modal open={sign} onClose={() => setSign(false)} title="Approve this quote" footer={<><Btn onClick={() => setSign(false)}>Cancel</Btn><Btn kind="primary" onClick={async () => { try { await hub(token, { action: "approve", id: q.id, signature: name, selected: [...picked] }); toast("Approved. Thank you!"); setSign(false); reload(); } catch (e: any) { toast(e.message, true); } }}>Approve</Btn></>}>
-        <p className="mb-3 text-[14px] text-slate-600">Total {fmt$(t.total)}{t.deposit ? `, with a ${fmt$(t.deposit)} deposit to book` : ""}. Type your full name to sign.</p>
-        <Field label="Your name"><Input value={name} onValue={setName} placeholder={d.client.name} /></Field>
+        <p className="mb-3 text-[14px] text-slate-600">Total {fmt$(t.total)}{t.deposit ? `, with a ${fmt$(t.deposit)} deposit to book` : ""}.{d.hub.requireSignature !== false ? " Type your full name to sign." : ""}</p>
+        {d.hub.requireSignature !== false && <Field label="Your name"><Input value={name} onValue={setName} placeholder={d.client.name} /></Field>}
       </Modal>
       <Modal open={changes} onClose={() => setChanges(false)} title="Ask for changes" footer={<><Btn onClick={() => setChanges(false)}>Cancel</Btn><Btn kind="primary" onClick={async () => { try { await hub(token, { action: "changes", id: q.id, note }); toast("Sent. We'll update your quote."); setChanges(false); reload(); } catch (e: any) { toast(e.message, true); } }}>Send</Btn></>}>
         <Field label="What would you like changed?"><Textarea rows={5} value={note} onValue={setNote} /></Field>
@@ -161,7 +167,7 @@ function InvoiceView({ d, i, token, back }: { d: any; i: any; token: string; bac
   };
   return (
     <div>
-      <button onClick={back} className="mb-3 text-[13px] font-semibold text-slate-500">← All invoices</button>
+      {d.hub.showLists !== false && <button onClick={back} className="mb-3 text-[13px] font-semibold text-slate-500">← All invoices</button>}
       {i.view.key === "paid" && <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-[14px] text-emerald-800"><CheckCircle2 size={18} />Paid in full. Thank you!</div>}
       {i.payments.some((p: any) => p.status === "pending") && <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-[14px] text-amber-900">Your bank payment is on its way. Bank payments take a few business days to clear.</div>}
       <DocPreview kind="Invoice" doc={i} client={{ name: d.client.name, email: d.client.email, phone: d.client.phone, address: d.client.address }} company={d.company} totals={i.totals} taxRates={d.taxRates} payments={i.payments} />
@@ -183,7 +189,7 @@ function InvoiceView({ d, i, token, back }: { d: any; i: any; token: string; bac
                 </div>
               )}
               <div className="flex justify-end"><Btn kind="primary" onClick={go} disabled={busy || pay < 0.5}>{busy ? "Opening secure payment..." : `Pay ${fmt$(pay + tip)}`}</Btn></div>
-              <div className="text-right text-[12px] text-slate-500">Card or bank payment, processed securely by Stripe.</div>
+              <div className="text-right text-[12px] text-slate-500">{d.cardLimit != null && pay + tip > d.cardLimit ? `Bank payment (ACH) only for amounts over ${fmt$(d.cardLimit, false)}` : "Card or bank payment"}, processed securely by Stripe.</div>
             </div>
           )}
           {d.paymentInstructions && <p className="mt-2 whitespace-pre-line text-[13.5px] text-slate-600">{d.paymentInstructions}</p>}

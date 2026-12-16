@@ -5,7 +5,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ClipboardCheck, ImagePlus, Truck } from "lucide-react";
 import { Avatar, Btn, call, delRec, doAct, fmtDate, Input, inputCls, Loading, Modal, run, saveRec, Select, StatusPill, Textarea, Toggle, useBoot, useView } from "@/components/crm/ui";
 import { addr, ClientPicker, LineItemsEditor, MembersPicker, PropertyPicker, TotalsEditor } from "@/components/crm/editors";
-import { ClientBlock, Dashed, Float, FormPage, HistoryPanel, LinesView, MoreBtn, NotesPanel, RecordTop, Section, SubHead, TotalsView } from "@/components/crm/jb";
+import { ClientBlock, Dashed, Float, FormPage, HistoryPanel, LinesView, MoreBtn, NotesPanel, RecordTop, Section, SubHead, TotalsView , CustomFieldInput, customText, liveFields } from "@/components/crm/jb";
 import { totals as calc } from "@/lib/crm/money";
 
 export default function RequestPage() {
@@ -52,6 +52,7 @@ export default function RequestPage() {
             <Row k="Requested on">{fmtDate((r.createdAt || new Date().toISOString()).slice(0, 10), true)}</Row>
             <Row k="Salesperson"><Select value={r.salespersonId} onValue={(v) => set({ salespersonId: v || undefined })} options={boot.members.filter((m) => m.active).map((m) => ({ id: m.id, label: m.name }))} placeholder="Nobody" /></Row>
             <Row k="Lead source"><Select value={r.source} onValue={(v) => set({ source: v || undefined })} options={boot.settings.leadSources.map((x) => ({ id: x, label: x }))} placeholder="Choose" /></Row>
+            {liveFields(boot.settings.customFields, "request").map((f) => <Row key={f.id} k={f.label}><CustomFieldInput f={f} value={r.custom?.[f.id]} onChange={(v) => set({ custom: { ...(r.custom ?? {}), [f.id]: v } })} /></Row>)}
           </div>
         </div>
         <SubHead>Overview</SubHead>
@@ -110,6 +111,7 @@ export default function RequestPage() {
             left={<ClientBlock client={client} address={addr(prop)} />}
             facts={[
               ["Request #", `#${r.num}`],
+              ...liveFields(boot.settings.customFields, "request").map((f): [string, any] => [f.label, customText(f, r.custom?.[f.id]) || undefined]),
               ["Requested on", fmtDate(r.createdAt.slice(0, 10), true)],
               ["Salesperson", sales?.name],
               ["Lead source", r.source],

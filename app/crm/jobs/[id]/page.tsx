@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { arrivalText, renderMessage } from "@/lib/crm/messages";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Circle, Pencil, Plus, Trash2 } from "lucide-react";
 import { Avatar, Btn, call, delRec, doAct, fmt$, fmtDate, hours, Input, inputCls, Loading, Modal, NumInput, Pill, run, saveRec, Select, StatusPill, Table, Tabs, Textarea, timeRange, Toggle, useBoot, useView } from "@/components/crm/ui";
 import { TimeDialog } from "@/components/crm/TimeDialog";
 import { addr, Assignees, ClientPicker, Draft, LineItemsEditor, MembersPicker, PropertyPicker, SendDialog, TotalsEditor } from "@/components/crm/editors";
-import { ClientBlock, Dashed, Float, FormPage, HistoryPanel, LinesView, MoreBtn, NotesPanel, RecordTop, Section, SubHead, TotalsView, downloadCsv } from "@/components/crm/jb";
+import { ClientBlock, Dashed, Float, FormPage, HistoryPanel, LinesView, MoreBtn, NotesPanel, RecordTop, Section, SubHead, TotalsView, downloadCsv , CustomFieldInput, customText, liveFields } from "@/components/crm/jb";
 import { totals as calc } from "@/lib/crm/money";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -69,7 +70,7 @@ export default function JobPage() {
           <div className="divide-y divide-[var(--crm-line)] border-y border-[var(--crm-line)] text-[14px]">
             <Row k="Job #">{j.num ? `#${j.num}` : <span className="text-slate-500">Set when saved</span>}</Row>
             <Row k="Salesperson"><Select value={j.salespersonId} onValue={(v) => set({ salespersonId: v || undefined })} options={boot.members.filter((m) => m.active).map((m) => ({ id: m.id, label: m.name }))} placeholder="Nobody" /></Row>
-            {(s.customFields ?? []).filter((f) => f.entity === "job").map((f) => <Row key={f.id} k={f.label}><Input value={j.custom?.[f.id] ?? ""} onValue={(v) => set({ custom: { ...(j.custom ?? {}), [f.id]: v } })} /></Row>)}
+            {liveFields(boot.settings.customFields, "job").map((f) => <Row key={f.id} k={f.label}><CustomFieldInput f={f} value={j.custom?.[f.id]} onChange={(v) => set({ custom: { ...(j.custom ?? {}), [f.id]: v } })} /></Row>)}
           </div>
         </div>
 
@@ -147,12 +148,12 @@ export default function JobPage() {
   const hubLink = async () => { const r: any = await run(() => doAct("client.hubLink", { id: j.clientId })); return r?.link || ""; };
   const compose = async (kind: "followup" | "booking") => {
     const link = await hubLink();
-    const first = client?.firstName || client?.name || "";
     const next = data.visits.find((v: any) => !v.completedAt);
-    const body = kind === "followup"
-      ? `Hi ${first},\n\nThank you for choosing ${s.company.name}. We hope you're happy with the work${j.title ? ` (${j.title})` : ""}. If anything needs attention, just reply here.\n\nYour account: ${link}\n\nThank you,\n${s.company.name}${s.company.phone ? `\n${s.company.phone}` : ""}`
-      : `Hi ${first},\n\nThis confirms your booking with ${s.company.name}${next ? ` on ${fmtDate(next.date, true)}${next.startTime ? `, ${timeRange(next.startTime, next.endTime)}` : ""}` : ""}${prop ? ` at ${addr(prop)}` : ""}.\n\nSee the details any time: ${link}\n\nThank you,\n${s.company.name}${s.company.phone ? `\n${s.company.phone}` : ""}`;
-    setDraft({ to: client?.email, phone: client?.phone, subject: kind === "followup" ? `Thank you from ${s.company.name}` : `Your booking with ${s.company.name}`, body, link });
+    const r = renderMessage(s, kind === "followup" ? "job_followup" : "job_booked", {
+      client_first_name: client?.firstName || client?.name || "", client_name: client?.name, link,
+      visit_date: next ? fmtDate(next.date, true) : "", visit_time: next ? arrivalText(s, next.startTime, next.endTime) : "", property_address: prop ? addr(prop) : "",
+    });
+    setDraft({ to: client?.email, phone: client?.phone, subject: r.subject, body: r.body, sms: r.sms, link });
   };
   const close = async (invoice: boolean) => { const r = await run(() => doAct("job.close", { id: j.id, invoice }), invoice ? "Job closed, invoice drafted" : "Job closed"); if (r?.id) router.push(`/crm/invoices/${r.id}?edit=1`); else reload(); };
   return (
@@ -190,6 +191,7 @@ export default function JobPage() {
             left={<ClientBlock client={client} address={addr(prop)} />}
             facts={[
               ["Job #", `#${j.num}`],
+              ...liveFields(boot.settings.customFields, "job").map((f): [string, any] => [f.label, customText(f, j.custom?.[f.id]) || undefined]),
               ["Job type", j.kind === "recurring" ? "Recurring job" : "One-off job"],
               ["Started on", j.startDate ? fmtDate(j.startDate, true) : "Not scheduled"],
               ["Ends on", j.endDate ? fmtDate(j.endDate, true) : undefined],

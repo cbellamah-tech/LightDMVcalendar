@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Btn, Input, inputCls, run, saveRec, Textarea, Toggle, useBoot } from "./ui";
-import { Float, FormPage, SubHead } from "./jb";
+import { CustomFieldInput, Float, FormPage, liveFields, SubHead } from "./jb";
 import { TERMS } from "@/lib/crm/money";
 import type { Client, Property } from "@/lib/crm/types";
 
@@ -73,7 +73,7 @@ export function ClientEditor({ initial, onCancel, onSaved }: { initial?: Partial
               <Float label="Payment terms"><select className={inputCls} value={c.paymentTerms ?? ""} onChange={(e) => set({ paymentTerms: e.target.value || undefined })}><option value="">Company default</option>{TERMS.filter((t) => t.id !== "custom").map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></Float>
               <Float label="Second phone"><Input type="tel" value={c.phone2 ?? ""} onValue={(v) => set({ phone2: v })} /></Float>
               <Float label="Second email"><Input type="email" value={c.email2 ?? ""} onValue={(v) => set({ email2: v })} /></Float>
-              {(s.customFields ?? []).filter((f) => f.entity === "client").map((f) => <Float key={f.id} label={f.label}><Input value={c.custom?.[f.id] ?? ""} onValue={(v) => set({ custom: { ...(c.custom ?? {}), [f.id]: v } })} /></Float>)}
+              {liveFields(s.customFields, "client").map((f) => <Float key={f.id} label={f.type === "bool" ? "" : f.label}><CustomFieldInput f={f} value={c.custom?.[f.id]} onChange={(v) => set({ custom: { ...(c.custom ?? {}), [f.id]: v } })} /></Float>)}
               <div className="sm:col-span-2"><Toggle checked={!!c.askReview} onChange={(v) => set({ askReview: v })} label="Ask this client for a review after a job" /></div>
             </div>
           )}
@@ -108,6 +108,7 @@ export function ClientEditor({ initial, onCancel, onSaved }: { initial?: Partial
                   <Float label="Country"><Input value={p.country ?? "United States"} onValue={(v) => setProp(i, { country: v })} /></Float>
                 </div>
                 <Float label="Property details (gate code, dog, parking)"><Input value={p.notes ?? ""} onValue={(v) => setProp(i, { notes: v })} /></Float>
+                {liveFields(s.customFields, "property").map((f) => <Float key={f.id} label={f.type === "bool" ? "" : f.label}><CustomFieldInput f={f} value={p.custom?.[f.id]} onChange={(v) => setProp(i, { custom: { ...(p.custom ?? {}), [f.id]: v } })} /></Float>)}
               </div>
             </div>
           ))}

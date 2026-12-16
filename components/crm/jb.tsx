@@ -381,3 +381,20 @@ export function Switch({ label, checked, onChange, sub }: { label: ReactNode; ch
 export const METHOD_LABEL: Record<string, string> = {
   card: "Credit/debit card", ach: "Bank payment (ACH)", bank: "Bank transfer", cash: "Cash", check: "Check", online: "Online", zelle: "Zelle", venmo: "Venmo", cashapp: "Cash App", paypal: "PayPal", other: "Other",
 };
+
+/* ---------- Custom fields (Settings > Custom fields) ---------- */
+
+type CF = { id: string; entity: string; label: string; type?: string; options?: string[]; archived?: boolean };
+/** One input for a custom field, by its value type: text, long text, number, yes/no, or a list. */
+export function CustomFieldInput({ f, value, onChange }: { f: CF; value: string | undefined; onChange: (v: string) => void }) {
+  const cls = "w-full rounded-lg border border-[#CFD3DA] bg-white px-3 py-2 text-[14px]";
+  if (f.type === "area") return <textarea aria-label={f.label} className={cls} rows={3} value={value ?? ""} onChange={(e) => onChange(e.target.value)} />;
+  if (f.type === "number") return <input aria-label={f.label} type="number" className={cls} value={value ?? ""} onChange={(e) => onChange(e.target.value)} />;
+  if (f.type === "bool") return <label className="flex items-center gap-2 py-1.5 text-[14px]"><input type="checkbox" className="h-4 w-4 accent-[#112E5B]" checked={value === "yes"} onChange={(e) => onChange(e.target.checked ? "yes" : "")} />{f.label}</label>;
+  if (f.type === "select") return <select aria-label={f.label} className={cls} value={value ?? ""} onChange={(e) => onChange(e.target.value)}><option value="">Choose</option>{(f.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}</select>;
+  return <input aria-label={f.label} className={cls} value={value ?? ""} onChange={(e) => onChange(e.target.value)} />;
+}
+/** The live custom fields for a kind of record. */
+export const liveFields = (fields: CF[] | undefined, entity: string) => (fields ?? []).filter((f) => f.entity === entity && !f.archived && f.label);
+/** How a custom field value reads on a record page. */
+export const customText = (f: CF, v?: string) => (f.type === "bool" ? (v === "yes" ? "Yes" : "No") : v || "");

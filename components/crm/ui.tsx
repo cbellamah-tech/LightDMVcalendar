@@ -36,7 +36,7 @@ export type Boot = {
 const BootCtx = createContext<{ boot: Boot | null; reload: () => Promise<void> }>({ boot: null, reload: async () => {} });
 export function BootProvider({ children }: { children: ReactNode }) {
   const [boot, setBoot] = useState<Boot | null>(null);
-  const reload = useCallback(async () => { setBoot(await call<Boot>("/api/crm/boot")); }, []);
+  const reload = useCallback(async () => { const b = await call<Boot>("/api/crm/boot"); setFormats(b.settings.regional); setBoot(b); }, []);
   useEffect(() => { reload().catch(() => {}); }, [reload]);
   return <BootCtx.Provider value={{ boot, reload }}>{children}</BootCtx.Provider>;
 }
@@ -62,14 +62,23 @@ export const fmt$ = (n: number | undefined | null, cents = true) => {
   const v = Number(n) || 0;
   return `${v < 0 ? "-" : ""}$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 })}`;
 };
+/* Settings > Company > Regional settings: how dates and times read everywhere in the office screens. */
+let FMT: { dateFormat?: string; timeFormat?: string; weekStart?: number } = {};
+export function setFormats(r?: { dateFormat?: string; timeFormat?: string; weekStart?: number }) { FMT = r ?? {}; }
+export const weekStartDay = () => (FMT.weekStart === 1 ? 1 : 0);
 export const fmtDate = (ymd?: string | null, year = false) => {
   if (!ymd) return "";
+  const [y, mo, da] = ymd.slice(0, 10).split("-");
+  if (FMT.dateFormat === "mdy") return `${mo}/${da}/${y}`;
+  if (FMT.dateFormat === "dmy") return `${da}/${mo}/${y}`;
+  if (FMT.dateFormat === "ymd") return ymd.slice(0, 10);
   const d = new Date(ymd.slice(0, 10) + "T12:00:00Z");
   return d.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", ...(year || ymd.slice(0, 4) !== String(new Date().getFullYear()) ? { year: "numeric" } : {}) });
 };
-export const fmtWhen = (iso?: string) => (iso ? new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
+export const fmtWhen = (iso?: string) => (iso ? new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: FMT.timeFormat !== "24" }) : "");
 export const fmtTime = (hm?: string) => {
   if (!hm) return "";
+  if (FMT.timeFormat === "24") return hm.slice(0, 5);
   const [h, m] = hm.split(":").map(Number);
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${h >= 12 ? "pm" : "am"}`;
 };

@@ -6,6 +6,7 @@ import { logActivity, saveRecord } from "./save";
 import { clientName, invoiceMoney, invoiceStatus, quoteStatus, addressLine } from "./status";
 import type { Client, Quote, WorkRequest } from "./types";
 import { confirmSession, createCheckout, stripeKey } from "./stripe";
+import { arrivalText } from "./messages";
 
 /* The client hub: a private page per client (no password, a long random link) where they approve quotes,
    pick optional extras, ask for changes, see visits, pay invoices and ask for new work. */
@@ -30,11 +31,11 @@ export async function hubView(token: string) {
     const m = invoiceMoney(i, d.payments, s);
     return { id: i.id, num: i.num, subject: i.subject, items: i.items, discount: i.discount, taxRateId: i.taxRateId, issueDate: i.issueDate, dueDate: i.dueDate, message: i.message, contract: i.contract, show: i.show, allowPartial: !!i.allowPartial, totals: m, view: invoiceStatus(i, m.balance, t), payments: d.payments.filter((p) => p.invoiceId === i.id).filter((p) => p.status !== "failed").map((p) => ({ date: p.date, amount: p.amount, method: p.method, status: p.status })) };
   }).sort((a, b) => b.num - a.num);
-  const visits = s.hub.showVisits ? d.visits.filter((v) => v.clientId === c.id && v.date >= t && !v.completedAt).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 20).map((v) => ({ id: v.id, title: v.title, date: v.date, startTime: v.startTime, endTime: v.endTime })) : [];
+  const visits = s.hub.showVisits ? d.visits.filter((v) => v.clientId === c.id && v.date >= t && !v.completedAt).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 20).map((v) => ({ id: v.id, title: v.title, date: v.date, when: s.hub.showTimes === false ? "" : v.startTime ? arrivalText(s, v.startTime, (s.work?.arrivalWindow ?? 0) > 0 ? undefined : v.endTime) : "" })) : [];
   const done = d.visits.filter((v) => v.clientId === c.id && v.completedAt).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map((v) => ({ id: v.id, title: v.title, date: v.date }));
   const requests = d.requests.filter((r) => r.clientId === c.id && r.status !== "archived").map((r) => ({ id: r.id, num: r.num, title: r.title, createdAt: r.createdAt, status: r.status })).slice(0, 10);
   return {
-    company: s.company, hub: s.hub, paymentInstructions: s.paymentInstructions, taxRates: s.taxRates, online: !!(await stripeKey()) && s.hub.payOnline, payments: s.payments,
+    company: s.hideAddress ? { ...s.company, address: undefined } : s.company, hub: s.hub, hours: s.showHours ? s.hours : undefined, cardLimit: s.payments.cardLimit, paymentInstructions: s.paymentInstructions, taxRates: s.taxRates, online: !!(await stripeKey()) && s.hub.payOnline, payments: s.payments,
     client: { name: clientName(c), firstName: c.firstName, email: c.email, phone: c.phone, address: addressLine(c.properties[0] || c.billing), properties: c.properties.map((p) => ({ id: p.id, label: addressLine(p) })) },
     quotes, invoices, visits, done, requests,
     balance: r2(invoices.reduce((a, i) => a + (i.view.key === "paid" ? 0 : i.totals.balance), 0)),
@@ -57,7 +58,7 @@ export async function hubAct(token: string, action: string, p: any, origin: stri
       if (!s.hub.approveQuotes) throw new Error("Please call us to approve this quote.");
       const q = (await list("quotes")).find((x) => x.id === p.id && x.clientId === c.id) as Quote | undefined;
       if (!q || !["sent", "changes"].includes(q.status)) throw new Error("This quote can't be approved online any more.");
-      const sig = String(p.signature || "").trim().slice(0, 120);
+      const sig = String(p.signature || "").trim().slice(0, 120) || (s.hub.requireSignature === false ? clientName(c) : "");
       if (sig.length < 2) throw new Error("Type your name to approve.");
       const picked = new Set<string>(Array.isArray(p.selected) ? p.selected : []);
       const items = q.items.map((l) => (l.optional ? { ...l, selected: picked.has(l.id) } : l));

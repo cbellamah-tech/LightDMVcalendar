@@ -5,6 +5,7 @@ import { Copy, Mail, MessageSquare, MoreHorizontal, Plus, Trash2 } from "lucide-
 import {
   accountOptions, Avatar, Btn, call, doAct, Field, fmt$, fmtDate, fmtWhen, Input, inputCls, Modal, NumInput, Pill, run, saveRec, Select, Textarea, toast, Toggle, useBoot, view,
 } from "./ui";
+import { CustomFieldInput, liveFields } from "./jb";
 import { totals as calcTotals, lineTotal } from "@/lib/crm/money";
 import type { Client, Discount, LineItem, Member, Property, SplitLine } from "@/lib/crm/types";
 
@@ -103,8 +104,8 @@ export function ClientForm({ open, initial, onClose, onSaved }: { open: boolean;
         <Field label="Lead source"><Select value={c.source} onValue={(v) => set({ source: v })} options={(s?.leadSources ?? []).map((x) => ({ id: x, label: x }))} placeholder="Choose" /></Field>
         <Field label="Tags" hint="Separate with commas"><Input value={(c.tags ?? []).join(", ")} onValue={(v) => set({ tags: v.split(",").map((x) => x.trim()).filter(Boolean) })} list="crm-tags" /></Field>
         <datalist id="crm-tags">{(s?.clientTags ?? []).map((t) => <option key={t} value={t} />)}</datalist>
-        {(s?.customFields ?? []).filter((f) => f.entity === "client").map((f) => (
-          <Field key={f.id} label={f.label}><Input value={c.custom?.[f.id] ?? ""} onValue={(v) => set({ custom: { ...(c.custom ?? {}), [f.id]: v } })} /></Field>
+        {liveFields(s?.customFields, "client").map((f) => (
+          <Field key={f.id} label={f.label}><CustomFieldInput f={f} value={c.custom?.[f.id]} onChange={(v) => set({ custom: { ...(c.custom ?? {}), [f.id]: v } })} /></Field>
         ))}
         <Field label="Internal notes" className="sm:col-span-2"><Textarea value={c.notes ?? ""} onValue={(v) => set({ notes: v })} /></Field>
         <Toggle checked={!!c.remindersOff} onChange={(v) => set({ remindersOff: v })} label="Don't send this client reminders" />
@@ -265,14 +266,14 @@ const Row = ({ label, value }: { label: string; value: ReactNode }) => <div clas
 
 /* ---------- Send ---------- */
 
-export type Draft = { to?: string; phone?: string; subject: string; body: string; link: string };
+export type Draft = { to?: string; phone?: string; subject: string; body: string; sms?: string; link: string };
 export function SendDialog({ draft, onClose, title = "Send to the client" }: { draft: Draft | null; onClose: () => void; title?: string }) {
   const [d, setD] = useState<Draft | null>(draft);
   useEffect(() => setD(draft), [draft]);
   if (!d) return null;
   const copy = async (text: string, what: string) => { await navigator.clipboard.writeText(text).catch(() => {}); toast(`${what} copied`); };
   const mailto = `mailto:${encodeURIComponent(d.to || "")}?subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}`;
-  const sms = `sms:${(d.phone || "").replace(/[^\d+]/g, "")}?&body=${encodeURIComponent(`${d.subject}: ${d.link}`)}`;
+  const sms = `sms:${(d.phone || "").replace(/[^\d+]/g, "")}?&body=${encodeURIComponent(d.sms || `${d.subject}: ${d.link}`)}`;
   return (
     <Modal open onClose={onClose} title={title} wide footer={<Btn kind="primary" onClick={onClose}>Done</Btn>}>
       <div className="space-y-3">

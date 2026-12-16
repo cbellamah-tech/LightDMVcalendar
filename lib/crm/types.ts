@@ -4,7 +4,7 @@
 
 export type Address = { street1?: string; street2?: string; city?: string; state?: string; zip?: string; country?: string };
 
-export type Property = Address & { id: string; label?: string; notes?: string; lat?: number; lng?: number };
+export type Property = Address & { id: string; label?: string; notes?: string; lat?: number; lng?: number; custom?: Record<string, string> };
 
 export type Client = {
   id: string;
@@ -57,6 +57,7 @@ export type Discount = { kind: "pct" | "amt"; value: number } | null;
 export type RequestStatus = "new" | "assessment" | "done" | "converted" | "archived";
 export type WorkRequest = {
   id: string;
+  custom?: Record<string, string>; // custom field values by field id (Settings > Custom fields)
   num: number;
   clientId: string;
   propertyId?: string;
@@ -82,6 +83,7 @@ export type WorkRequest = {
 export type QuoteStatus = "draft" | "sent" | "changes" | "approved" | "converted" | "archived";
 export type Quote = {
   id: string;
+  custom?: Record<string, string>; // custom field values by field id (Settings > Custom fields)
   num: number;
   clientId: string;
   propertyId?: string;
@@ -125,6 +127,7 @@ export type Recurrence = {
 export type JobStatus = "active" | "closed" | "archived";
 export type Job = {
   id: string;
+  custom?: Record<string, string>; // custom field values by field id (Settings > Custom fields)
   num: number;
   clientId: string;
   propertyId?: string;
@@ -175,6 +178,7 @@ export type Visit = {
 export type InvoiceStatus = "draft" | "sent" | "bad_debt" | "void";
 export type Invoice = {
   id: string;
+  custom?: Record<string, string>; // custom field values by field id (Settings > Custom fields)
   num: number;
   clientId: string;
   propertyId?: string;
@@ -417,6 +421,10 @@ export type Reconciliation = {
 
 export type Activity = { id: string; at: string; who?: string; kind: string; text: string; ref?: { col: string; id: string }; clientId?: string };
 
+export type CustomField = { id: string; entity: "client" | "property" | "request" | "quote" | "job" | "invoice"; label: string; type?: "text" | "area" | "number" | "bool" | "select"; options?: string[]; transferable?: boolean; archived?: boolean };
+export type MessageSetting = { subject?: string; body?: string; sms?: string; on?: boolean; when?: string; channel?: "email" | "text" | "both" };
+export type Automation = { id: string; kind: "quote_followup" | "invoice_followup" | "archive_quotes" | "archive_requests"; days: number; active: boolean };
+
 export type TaxRate = { id: string; name: string; rate: number; isDefault?: boolean };
 
 export type Settings = {
@@ -433,9 +441,19 @@ export type Settings = {
   basis: "accrual" | "cash";
   leadSources: string[];
   clientTags: string[];
-  customFields: { id: string; entity: "client" | "job" | "quote" | "invoice"; label: string }[];
-  hub: { approveQuotes: boolean; requestChanges: boolean; requestWork: boolean; showVisits: boolean; payOnline: boolean };
-  payments: { quoteCard: boolean; quoteAch: boolean; invoiceCard: boolean; invoiceAch: boolean; tips: boolean; requireMethodOnFile?: boolean };
+  customFields: CustomField[];
+  hub: { approveQuotes: boolean; requestChanges: boolean; requestWork: boolean; showVisits: boolean; payOnline: boolean; showLists?: boolean; requireSignature?: boolean; showTimes?: boolean };
+  payments: { quoteCard: boolean; quoteAch: boolean; invoiceCard: boolean; invoiceAch: boolean; tips: boolean; requireMethodOnFile?: boolean; cardLimit?: number };
+  hours?: Record<string, { open: string; close: string } | null>;   // "0".."6", Sunday first; null = closed
+  showHours?: boolean;
+  hideAddress?: boolean;
+  taxIdName?: string;
+  regional?: { timezone?: string; dateFormat?: "mdy" | "dmy" | "ymd" | "short"; timeFormat?: "12" | "24"; weekStart?: 0 | 1 };
+  work?: { quoteReminder?: boolean; arrivalWindow?: number; arrivalStyle?: "after" | "center"; visitTitle?: string; invoiceSubjectFromTitle?: boolean; invoiceSubject?: string; statementSort?: "new" | "old"; statementNote?: string };
+  daySheet?: { map?: boolean; notes?: boolean; custom?: string };
+  messages?: Record<string, MessageSetting>;
+  automations?: Automation[];
+  crews?: { id: string; name: string; memberIds: string[] }[];
   defaultContract?: string;       // terms printed on every new quote
   payoutAccountId?: string;       // bank account payouts land in (default: checking)
   defaultDepositPct?: number;     // required deposit on new quotes, percent

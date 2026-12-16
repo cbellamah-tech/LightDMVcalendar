@@ -1,11 +1,13 @@
-import { get, list, loadMany } from "./db";
-import { today as todayYmd, addDays } from "./dates";
+import { get, list, loadMany, meta, nowIso, put } from "./db";
+import { logActivity } from "./save";
+import { arrivalText, messageFor, renderMessage } from "./messages";
+import { today as todayYmd, addDays, daysBetween, niceDate } from "./dates";
 import { r2, sum, totals } from "./money";
 import { getSettings } from "./setup";
 import {
   addressLine, billMoney, billStatus, clientName, invoiceMoney, invoiceStatus, jobBilling, jobStatus, quoteStatus, requestStatus,
 } from "./status";
-import type { Client, Settings } from "./types";
+import type { Client, Quote, Settings, WorkRequest } from "./types";
 
 /* What each list and detail page shows: the records plus the figures a person would otherwise add up by hand. */
 
@@ -252,7 +254,7 @@ export async function docWithClient(col: "quotes" | "invoices" | "requests", id:
 export const pickPublicSettings = (s: Settings) => ({ company: s.company, taxRates: s.taxRates, paymentInstructions: s.paymentInstructions, hub: s.hub });
 
 /** The home page: today's work and everything waiting on someone. */
-export async function homeView() {
+export async function homeView(origin = "") {
   const s = await getSettings();
   const t = todayYmd();
   const d = await loadMany(["requests", "quotes", "jobs", "visits", "invoices", "payments", "clients", "members", "activity"]);
@@ -263,9 +265,17 @@ export async function homeView() {
   const qs = d.quotes.map((q) => ({ q, v: quoteStatus(q, t), total: totals(q, s).total }));
   const rs = d.requests.map((r) => ({ r, v: requestStatus(r, t) }));
   const monthStart = t.slice(0, 8) + "01";
-  const followQuotes = qs.filter((x) => x.v.key === "sent" && x.q.sentAt && x.q.sentAt.slice(0, 10) <= addDays(t, -s.quoteFollowUpDays))
-    .map((x) => ({ id: x.q.id, num: x.q.num, title: x.q.title, clientName: clientName(cs.get(x.q.clientId)), sentAt: x.q.sentAt, total: x.total }));
-  const chaseInvoices = inv.filter((x) => x.v.key === "past_due").map((x) => ({ id: x.i.id, num: x.i.num, clientName: clientName(cs.get(x.i.clientId)), dueDate: x.i.dueDate, balance: x.m.balance }));
+  // Settings > Automations: follow-up steps by days; the auto-archive rules run here, the first time the home page opens each day.
+  const autos = (s.automations ?? []).filter((a) => a.active);
+  const qSteps = s.work?.quoteReminder === false ? [] : autos.filter((a) => a.kind === "quote_followup").map((a) => a.days).sort((a, b) => a - b);
+  const iSteps = autos.filter((a) => a.kind === "invoice_followup").map((a) => a.days).sort((a, b) => a - b);
+  const stepOf = (steps: number[], age: number) => steps.filter((d) => age >= d).length;
+  const followQuotes = qSteps.length ? qs.filter((x) => x.v.key === "sent" && x.q.sentAt && stepOf(qSteps, daysBetween(x.q.sentAt.slice(0, 10), t)) > 0)
+    .map((x) => ({ id: x.q.id, num: x.q.num, title: x.q.title, clientName: clientName(cs.get(x.q.clientId)), sentAt: x.q.sentAt, total: x.total, step: stepOf(qSteps, daysBetween(x.q.sentAt!.slice(0, 10), t)), steps: qSteps.length })) : [];
+  const chaseInvoices = inv.filter((x) => x.v.key === "past_due" && (!iSteps.length || (x.i.dueDate && daysBetween(x.i.dueDate, t) >= iSteps[0])))
+    .map((x) => ({ id: x.i.id, num: x.i.num, clientName: clientName(cs.get(x.i.clientId)), dueDate: x.i.dueDate, balance: x.m.balance, step: x.i.dueDate ? stepOf(iSteps, daysBetween(x.i.dueDate, t)) : 0, steps: iSteps.length }));
+  await runArchiveRules(s, d.quotes, d.requests, t);
+  const reminders = reminderList(s, d, cs, t, origin);
   return {
     today: t,
     company: s.company.name,
@@ -282,7 +292,7 @@ export async function homeView() {
       // Booked: approved quotes plus active jobs not yet invoiced.
       upcoming: sum(jobs.filter((x) => x.j.status === "active").map((x) => Math.max(0, x.b.total - x.b.invoiced))),
     },
-    followQuotes, chaseInvoices,
+    followQuotes, chaseInvoices, reminders,
     appointments: (() => {
       const js = new Map(d.jobs.map((j) => [j.id, j]));
       const rows = todays.map((v) => {
@@ -328,3 +338,52 @@ export async function billsView() {
   return d.bills.map((b) => { const m = billMoney(b, d.billpays); return { ...b, vendorName: vs.get(b.vendorId) || "Vendor", ...m, view: billStatus(b, m.balance, t) }; })
     .sort((a, b) => b.date.localeCompare(a.date));
 }
+
+/** The auto-archive automations: quotes sent and never answered, and requests nobody acted on, after N days. */
+async function runArchiveRules(s: Settings, quotes: Quote[], requests: WorkRequest[], t: string) {
+  const autos = (s.automations ?? []).filter((a) => a.active);
+  const aq = autos.find((a) => a.kind === "archive_quotes");
+  const ar = autos.find((a) => a.kind === "archive_requests");
+  if (!aq && !ar) return;
+  if ((await meta.get<string>("auto:archived")) === t) return;
+  await meta.set("auto:archived", t);
+  if (aq) for (const q of quotes.filter((q) => q.status === "sent" && q.sentAt && daysBetween(q.sentAt.slice(0, 10), t) >= aq.days)) {
+    await put("quotes", { ...q, status: "archived", updatedAt: nowIso() });
+    await logActivity("archived", `Quote #${q.num} archived automatically after ${aq.days} days without an answer`, { col: "quotes", id: q.id }, q.clientId, "Automations");
+  }
+  if (ar) for (const r of requests.filter((r) => r.status === "new" && !r.quoteId && !r.jobId && daysBetween(r.createdAt.slice(0, 10), t) >= ar.days)) {
+    await put("requests", { ...r, status: "archived", updatedAt: nowIso() });
+    await logActivity("archived", `Request #${r.num} archived automatically after ${ar.days} days`, { col: "requests", id: r.id }, r.clientId, "Automations");
+  }
+}
+
+/** Settings > Emails & text messages > assessment and visit reminders: the ones due now, written and ready to send. */
+function reminderList(s: Settings, d: { visits: any[]; jobs: any[]; requests: WorkRequest[] }, cs: Map<string, Client>, t: string, origin: string) {
+  const ahead = (when?: string) => (when === "2 hours before" ? 0 : when === "2 days before" ? 2 : when === "1 week before" ? 7 : 1);
+  const out: { key: string; kind: string; id: string; href: string; clientName: string; date: string; phone?: string; email?: string; subject: string; body: string; sms?: string; channel: string }[] = [];
+  const add = (key: "visit_reminder" | "assessment_reminder", id: string, href: string, c: Client | undefined, date: string, start?: string, end?: string, propertyId?: string) => {
+    if (!c) return;
+    const m = messageFor(s, key);
+    const r = renderMessage(s, key, { client_first_name: c.firstName || clientName(c), client_name: clientName(c), visit_date: niceDate(date), visit_time: arrivalText(s, start, end), property_address: addressLine(c.properties.find((p) => p.id === propertyId) || c.properties[0]), link: origin ? `${origin}/hub/${c.hubToken}` : "" });
+    out.push({ key, kind: key === "visit_reminder" ? "Visit" : "Assessment", id, href, clientName: clientName(c), date, phone: c.phone, email: c.email, ...r, channel: m.channel || "email" });
+  };
+  const vr = messageFor(s, "visit_reminder");
+  if (vr.on !== false) {
+    const day = addDays(t, ahead(vr.when));
+    for (const v of d.visits.filter((v) => v.date === day && !v.completedAt && v.kind !== "task" && v.kind !== "event")) {
+      const j = d.jobs.find((x) => x.id === v.jobId);
+      if (c(cs, v.clientId || j?.clientId)?.remindersOff) continue;
+      add("visit_reminder", v.id, j ? `/crm/jobs/${j.id}` : "/crm/schedule", c(cs, v.clientId || j?.clientId), v.date, v.startTime, v.endTime, j?.propertyId);
+    }
+  }
+  const ar = messageFor(s, "assessment_reminder");
+  if (ar.on !== false) {
+    const day = addDays(t, ahead(ar.when));
+    for (const r of d.requests.filter((r) => r.assessment?.start?.slice(0, 10) === day && !r.assessment.completedAt && r.status !== "archived")) {
+      if (c(cs, r.clientId)?.remindersOff) continue;
+      add("assessment_reminder", r.id, `/crm/requests/${r.id}`, c(cs, r.clientId), day, r.assessment!.start.slice(11, 16) || undefined, undefined, r.propertyId);
+    }
+  }
+  return out;
+}
+const c = (cs: Map<string, Client>, id?: string) => (id ? cs.get(id) : undefined);

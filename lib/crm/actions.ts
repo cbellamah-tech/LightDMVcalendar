@@ -2,6 +2,7 @@ import { get, list, loadMany, newId, nowIso, put } from "./db";
 import { addDays, today } from "./dates";
 import { money, r2, sum, totals, termsDays } from "./money";
 import { getSettings } from "./setup";
+import { renderMessage } from "./messages";
 import { logActivity, saveRecord } from "./save";
 import { clientName, invoiceMoney, jobBilling } from "./status";
 import type { Invoice, Job, LineItem, Payment, Quote, WorkRequest, Client, TimeEntry, Settings } from "./types";
@@ -9,10 +10,23 @@ import type { Invoice, Job, LineItem, Payment, Quote, WorkRequest, Client, TimeE
 /* The buttons: send, approve, convert, close, invoice, take a payment, clock in. Each one does every step a
    person would otherwise do by hand, and leaves a line in the activity feed. */
 
-export type Draft = { to?: string; phone?: string; subject: string; body: string; link: string };
+export type Draft = { to?: string; phone?: string; subject: string; body: string; sms?: string; link: string };
 
 const copyItems = (items: LineItem[], keepUnselected = false): LineItem[] =>
   items.filter((l) => keepUnselected || !l.optional || l.selected).map((l) => ({ ...l, id: newId("li_"), optional: undefined, selected: undefined }));
+
+/** Custom field values that carry over when a request becomes a quote, a quote a job, or a job an invoice:
+    fields marked Transferable go to the field with the same name on the next record. */
+export function carryCustom(s: Settings, from: string, to: string, vals?: Record<string, string>) {
+  if (!vals) return undefined;
+  const out: Record<string, string> = {};
+  for (const f of s.customFields ?? []) {
+    if (f.entity !== from || !f.transferable || !vals[f.id]) continue;
+    const g = (s.customFields ?? []).find((x) => x.entity === to && !x.archived && x.label.trim().toLowerCase() === f.label.trim().toLowerCase());
+    if (g) out[g.id] = vals[f.id];
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 
 export const hubLink = (origin: string, c: Pick<Client, "hubToken">, path = "") => `${origin}/hub/${c.hubToken}${path}`;
 
@@ -20,14 +34,15 @@ function fill(tpl: string, vars: Record<string, string>) {
   return tpl.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 }
 
-function draftFor(kind: "quote" | "invoice", doc: Quote | Invoice, c: Client, s: Settings, origin: string, amount: number, extra = ""): Draft {
+function draftFor(kind: "quote" | "invoice", doc: Quote | Invoice, c: Client, s: Settings, origin: string, amount: number, extra: Record<string, string> = {}, key?: string): Draft {
   const link = hubLink(origin, c, `/${kind}/${doc.id}`);
-  const first = c.firstName || clientName(c);
   const msg = (kind === "quote" ? (doc as Quote).message || s.quoteMessage : (doc as Invoice).message || s.invoiceMessage) || "";
-  const subject = kind === "quote" ? `Quote #${doc.num} from ${s.company.name}` : `Invoice #${doc.num} from ${s.company.name}`;
-  const body = fill(`Hi {first},\n\n${msg}\n\n${kind === "quote" ? "Quote" : "Invoice"} #{num}: {amount}${extra}\nView it here: {link}\n\nThank you,\n{company}${s.company.phone ? `\n${s.company.phone}` : ""}`,
-    { first, num: String(doc.num), amount: money(amount), link, company: s.company.name });
-  return { to: c.email, phone: c.phone, subject, body, link };
+  const r = renderMessage(s, key || (kind === "quote" ? "quote_new" : "invoice_new"), {
+    client_first_name: c.firstName || clientName(c), client_name: clientName(c), message: msg, link,
+    ...(kind === "quote" ? { quote_number: String(doc.num), quote_total: money(amount) } : { invoice_number: String(doc.num), invoice_total: money(amount), due_date: (doc as Invoice).dueDate ?? "" }),
+    ...extra,
+  });
+  return { to: c.email, phone: c.phone, subject: r.subject, body: r.body, sms: r.sms, link };
 }
 
 export async function act(action: string, p: any, ctx: { who: string; origin: string; owner: boolean; memberId?: string }): Promise<any> {
@@ -37,14 +52,14 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
     /* ---------- Requests ---------- */
     case "request.toQuote": {
       const r = await need<WorkRequest>("requests", p.id);
-      const q = await saveRecord("quotes", { clientId: r.clientId, propertyId: r.propertyId, requestId: r.id, title: r.title, items: copyItems(r.items ?? []), notes: [r.details, r.notes].filter(Boolean).join("\n\n") || undefined, salespersonId: r.salespersonId, status: "draft", deposit: s.defaultDepositPct ? { kind: "pct", value: s.defaultDepositPct } : undefined, message: s.quoteMessage, contract: s.defaultContract } as Partial<Quote>, ctx.who);
+      const q = await saveRecord("quotes", { clientId: r.clientId, propertyId: r.propertyId, requestId: r.id, title: r.title, items: copyItems(r.items ?? []), notes: [r.details, r.notes].filter(Boolean).join("\n\n") || undefined, salespersonId: r.salespersonId, status: "draft", deposit: s.defaultDepositPct ? { kind: "pct", value: s.defaultDepositPct } : undefined, message: s.quoteMessage, contract: s.defaultContract, custom: carryCustom(s, "request", "quote", r.custom) } as Partial<Quote>, ctx.who);
       await put("requests", { ...r, quoteId: q.id, status: "converted", updatedAt: nowIso() });
       await logActivity("converted", `Request #${r.num} turned into quote #${q.num}`, { col: "quotes", id: q.id }, r.clientId, ctx.who);
       return { id: q.id, col: "quotes" };
     }
     case "request.toJob": {
       const r = await need<WorkRequest>("requests", p.id);
-      const j = await saveRecord("jobs", { clientId: r.clientId, propertyId: r.propertyId, requestId: r.id, title: r.title, instructions: r.details, items: copyItems(r.items ?? []), kind: "one_off", billing: "on_close", assignees: [], salespersonId: r.salespersonId } as Partial<Job>, ctx.who);
+      const j = await saveRecord("jobs", { clientId: r.clientId, propertyId: r.propertyId, requestId: r.id, title: r.title, instructions: r.details, items: copyItems(r.items ?? []), kind: "one_off", billing: "on_close", assignees: [], salespersonId: r.salespersonId, custom: carryCustom(s, "request", "job", r.custom) } as Partial<Job>, ctx.who);
       await put("requests", { ...r, jobId: j.id, status: "converted", updatedAt: nowIso() });
       await logActivity("converted", `Request #${r.num} turned into job #${j.num}`, { col: "jobs", id: j.id }, r.clientId, ctx.who);
       return { id: j.id, col: "jobs" };
@@ -60,12 +75,13 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
       const q = await need<Quote>("quotes", p.id);
       const c = await need<Client>("clients", q.clientId);
       const tt = totals(q, s);
-      const extra = tt.deposit ? `\nDeposit to book: ${money(tt.deposit)}` : "";
       if (p.markSent !== false) {
         await put("quotes", { ...q, status: q.status === "draft" || q.status === "changes" ? "sent" : q.status, sentAt: nowIso(), expiresAt: q.expiresAt || addDays(t, s.quoteExpiryDays || 30), updatedAt: nowIso() });
         await logActivity("sent", `Quote #${q.num} sent (${money(tt.total)})`, { col: "quotes", id: q.id }, q.clientId, ctx.who);
       }
-      return { draft: draftFor("quote", q, c, s, ctx.origin, tt.total, extra) };
+      const qd = draftFor("quote", q, c, s, ctx.origin, tt.total, {}, p.followup ? "quote_followup" : undefined);
+      if (tt.deposit && !p.followup) qd.body = qd.body.replace(/(Quote #\d+: [^\n]+)/, `$1\nDeposit to book: ${money(tt.deposit)}`);
+      return { draft: qd };
     }
     case "quote.approve": {
       const q = await need<Quote>("quotes", p.id);
@@ -86,7 +102,7 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
       if (q.jobId && (await get("jobs", q.jobId))) return { id: q.jobId, col: "jobs" };
       const j = await saveRecord("jobs", {
         clientId: q.clientId, propertyId: q.propertyId, quoteId: q.id, requestId: q.requestId, title: q.title, items: copyItems(q.items),
-        discount: q.discount, taxRateId: q.taxRateId, kind: "one_off", billing: "on_close", assignees: [], notes: q.notes, salespersonId: q.salespersonId,
+        discount: q.discount, taxRateId: q.taxRateId, kind: "one_off", billing: "on_close", assignees: [], notes: q.notes, salespersonId: q.salespersonId, custom: carryCustom(s, "quote", "job", q.custom),
       } as Partial<Job>, ctx.who);
       await put("quotes", { ...q, status: "converted", jobId: j.id, approvedAt: q.approvedAt || nowIso(), updatedAt: nowIso() });
       for (const pay of (await list("payments")).filter((x) => x.quoteId === q.id && !x.jobId)) await put("payments", { ...pay, jobId: j.id });
@@ -183,7 +199,8 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
       }
       if (!items.length) items = [{ id: newId("li_"), name: j.title, qty: 1, unitPrice: b.toInvoice || b.total, taxable: true }];
       const inv = await saveRecord("invoices", {
-        clientId: j.clientId, propertyId: j.propertyId, jobIds: [j.id], visitIds, subject: j.title, items, discount: j.discount, taxRateId: j.taxRateId, status: "draft", terms: s.defaultTerms,
+        clientId: j.clientId, propertyId: j.propertyId, jobIds: [j.id], visitIds, subject: s.work?.invoiceSubjectFromTitle === false ? s.work?.invoiceSubject || "For Services Rendered" : j.title, items, discount: j.discount, taxRateId: j.taxRateId, status: "draft", terms: s.defaultTerms,
+        custom: carryCustom(s, "job", "invoice", j.custom), salespersonId: j.salespersonId,
       } as Partial<Invoice>, ctx.who);
       for (const id of visitIds ?? []) { const v = d.visits.find((x) => x.id === id)!; await put("visits", { ...v, invoiceId: inv.id }); }
       // Deposits taken on the quote or job come off this invoice.
@@ -206,18 +223,15 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
       await put("invoices", next);
       const m = invoiceMoney(next, await list("payments"), s);
       if (p.markSent !== false) await logActivity("sent", `Invoice #${inv.num} sent (${money(m.total)})`, { col: "invoices", id: inv.id }, inv.clientId, ctx.who);
-      const extra = m.paid ? `\nPaid so far: ${money(m.paid)}. Balance: ${money(m.balance)}` : "";
-      const draft = draftFor("invoice", next, c, s, ctx.origin, m.total, `${extra}\nDue: ${next.dueDate}`);
-      if (s.paymentInstructions) draft.body = draft.body.replace("\n\nThank you,", `\n\n${s.paymentInstructions}\n\nThank you,`);
+      const draft = draftFor("invoice", next, c, s, ctx.origin, m.total, { invoice_balance: money(m.balance) });
+      if (m.paid) draft.body = draft.body.replace(/(Invoice #\d+: [^\n]+)/, `$1\nPaid so far: ${money(m.paid)}. Balance: ${money(m.balance)}`);
       return { draft };
     }
     case "invoice.remind": {
       const inv = await need<Invoice>("invoices", p.id);
       const c = await need<Client>("clients", inv.clientId);
       const m = invoiceMoney(inv, await list("payments"), s);
-      const d = draftFor("invoice", inv, c, s, ctx.origin, m.balance, `\nDue: ${inv.dueDate}`);
-      d.subject = `Reminder: invoice #${inv.num} from ${s.company.name}`;
-      d.body = d.body.replace(/^Hi (.*?),\n\n[\s\S]*?\n\nInvoice/, `Hi $1,\n\nA friendly reminder that this invoice has a balance of ${money(m.balance)}.\n\nInvoice`);
+      const d = draftFor("invoice", inv, c, s, ctx.origin, m.total, { invoice_balance: money(m.balance) }, "invoice_followup");
       await logActivity("reminder", `Reminder for invoice #${inv.num}`, { col: "invoices", id: inv.id }, inv.clientId, ctx.who);
       return { draft: d };
     }

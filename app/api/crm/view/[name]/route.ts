@@ -20,7 +20,7 @@ export async function GET(req: NextRequest, { params }: { params: { name: string
   try {
     let data: unknown;
     switch (params.name) {
-      case "home": data = await V.homeView(); break;
+      case "home": data = await V.homeView(ctx.origin); break;
       case "clients": data = await V.clientsView(); break;
       case "requests": data = await V.requestsView(); break;
       case "quotes": data = await V.quotesView(); break;

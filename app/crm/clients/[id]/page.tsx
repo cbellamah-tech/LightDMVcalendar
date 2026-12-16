@@ -7,7 +7,7 @@ import { Archive, Mail, MapPin, MessageSquare, Plus } from "lucide-react";
 import { Btn, delRec, doAct, fmt$, fmtDate, fmtWhen, Loading, Menu, Pill, run, StatusPill, Table, Tabs, timeRange, toast, useBoot, useView } from "@/components/crm/ui";
 import { addr } from "@/components/crm/editors";
 import { ClientEditor } from "@/components/crm/ClientEditor";
-import { Dashed, FilterPill, KIND, KindIcon, METHOD_LABEL, MoreBtn, NotesPanel, RecordTop, Section } from "@/components/crm/jb";
+import { customText, Dashed, FilterPill, KIND, KindIcon, liveFields, METHOD_LABEL, MoreBtn, NotesPanel, RecordTop, Section } from "@/components/crm/jb";
 import { TERMS } from "@/lib/crm/money";
 
 export default function ClientPage() {
@@ -62,6 +62,7 @@ export default function ClientPage() {
           ]} />
           <Btn onClick={() => setEdit(true)}>Edit</Btn>
           <MoreBtn items={[
+            { label: "Client statement", href: `/crm/clients/${c.id}/statement` },
             { label: "Copy client hub link", onClick: copyHub },
             { label: "Log in as client (open client hub)", onClick: async () => { const r = await doAct("client.hubLink", { id: c.id }); window.open(r.link, "_blank"); } },
             { label: "Make a new hub link (old one stops working)", onClick: async () => { if (confirm("The old link will stop working. Make a new one?")) await run(() => doAct("client.newHubLink", { id: c.id }), "New link made"); } },
@@ -86,7 +87,7 @@ export default function ClientPage() {
               ["Lead source", c.source],
               ["Ask for a review", c.askReview ? "Yes" : "No"],
               ["Client since", fmtDate(c.createdAt.slice(0, 10), true)],
-              ...(boot.settings.customFields ?? []).filter((f) => f.entity === "client").map((f): [string, string] => [f.label, c.custom?.[f.id]]),
+              ...liveFields(boot.settings.customFields, "client").map((f): [string, string] => [f.label, customText(f, c.custom?.[f.id])]),
             ]}
             left={<div className="text-[14px]">
               <div className="mb-1 font-bold text-slate-800">Properties</div>

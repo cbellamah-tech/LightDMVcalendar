@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Btn, call, delRec, doAct, fmt$, fmtDate, fmtWhen, Input, inputCls, Loading, run, saveRec, Select, StatusPill, Textarea, Toggle, useBoot, useView } from "@/components/crm/ui";
 import { addr, ClientPicker, DocPreview, Draft, LineItemsEditor, PropertyPicker, SendDialog, TotalsEditor } from "@/components/crm/editors";
-import { ClientBlock, Float, FormPage, HistoryPanel, LinesView, MoreBtn, NotesPanel, RecordTop, Section, SubHead, Switch, TotalsView } from "@/components/crm/jb";
+import { ClientBlock, Float, FormPage, HistoryPanel, LinesView, MoreBtn, NotesPanel, RecordTop, Section, SubHead, Switch, TotalsView , CustomFieldInput, customText, liveFields } from "@/components/crm/jb";
 import { TemplatesDrawer } from "@/components/crm/Templates";
 import { totals as calc } from "@/lib/crm/money";
 
@@ -90,7 +90,7 @@ export default function QuotePage() {
               <Row k="Quote #">{q.num ? `#${q.num}` : <span className="text-slate-500">Set when saved</span>}</Row>
               <Row k="Salesperson"><Select value={q.salespersonId} onValue={(v) => set({ salespersonId: v || undefined })} options={boot.members.filter((m) => m.active).map((m) => ({ id: m.id, label: m.name }))} placeholder="Nobody" /></Row>
               <Row k="Good until"><input type="date" className={inputCls} value={q.expiresAt ?? ""} onChange={(e) => set({ expiresAt: e.target.value || undefined })} /></Row>
-              {(s.customFields ?? []).filter((f) => f.entity === "quote").map((f) => <Row key={f.id} k={f.label}><Input value={q.custom?.[f.id] ?? ""} onValue={(v) => set({ custom: { ...(q.custom ?? {}), [f.id]: v } })} /></Row>)}
+            {liveFields(boot.settings.customFields, "quote").map((f) => <Row key={f.id} k={f.label}><CustomFieldInput f={f} value={q.custom?.[f.id]} onChange={(v) => set({ custom: { ...(q.custom ?? {}), [f.id]: v } })} /></Row>)}
             </div>
           </div>
 
@@ -164,6 +164,7 @@ export default function QuotePage() {
             left={<ClientBlock client={client} address={addr(prop)} />}
             facts={[
               ["Quote #", `#${q.num}`],
+              ...liveFields(boot.settings.customFields, "quote").map((f): [string, any] => [f.label, customText(f, q.custom?.[f.id]) || undefined]),
               ["Salesperson", sales?.name],
               ["Created", fmtDate(q.createdAt.slice(0, 10), true)],
               ["Sent", q.sentAt ? fmtWhen(q.sentAt) : undefined],

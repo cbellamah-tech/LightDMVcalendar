@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
-import { Avatar, Btn, Card, delRec, doAct, Field, fmtDate, Input, Loading, Modal, Pill, run, saveRec, Select, Textarea, timeRange, useBoot, useView } from "@/components/crm/ui";
+import { Avatar, Btn, Card, delRec, doAct, Field, fmtDate, Input, Loading, Modal, Pill, run, saveRec, Select, Textarea, timeRange, useBoot, useView, weekStartDay } from "@/components/crm/ui";
 import { FilterPill, ListHead } from "@/components/crm/jb";
 import { MembersPicker } from "@/components/crm/editors";
 
 const add = (ymd: string, n: number) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const dow = (ymd: string) => new Date(ymd + "T12:00:00Z").getUTCDay();
+/** Days since the first day of the week (Settings > Regional: Sunday or Monday). */
+const dow = (ymd: string) => (new Date(ymd + "T12:00:00Z").getUTCDay() - weekStartDay() + 7) % 7;
 const monthStart = (ymd: string) => ymd.slice(0, 8) + "01";
 const monthEnd = (ymd: string) => { const d = new Date(monthStart(ymd) + "T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return d.toISOString().slice(0, 10); };
 
@@ -71,6 +72,7 @@ export default function SchedulePage() {
   return (
     <div>
       <ListHead title="Schedule" actions={<>
+        <Btn href={`/crm/schedule/day-sheet?date=${date}`}>Day Sheet</Btn>
         <Btn href="/crm/jobs/new">New Job</Btn>
         <Btn kind="primary" onClick={() => setCreating({ title: "", date, assignees: [], kind: "task" })}>New Task</Btn>
       </>} />
@@ -111,7 +113,7 @@ export default function SchedulePage() {
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <div className="grid min-w-[760px] grid-cols-7 border-l border-t border-slate-200">
-                  {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d} className="border-b border-r border-slate-200 bg-slate-50 px-2 py-1.5 text-[12px] font-bold uppercase text-slate-500">{d}</div>)}
+                  {(weekStartDay() === 1 ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]).map((d) => <div key={d} className="border-b border-r border-slate-200 bg-slate-50 px-2 py-1.5 text-[12px] font-bold uppercase text-slate-500">{d}</div>)}
                   {days.map((d) => (
                     <DayCell key={d} d={d} tall={mode === "week"}>
                       <div className="mb-1 flex items-center justify-between"><span className={`text-[12.5px] font-bold ${d === boot!.today ? "flex h-6 w-6 items-center justify-center rounded-full bg-[#112E5B] text-white" : "text-slate-600"}`}>{Number(d.slice(8))}</span>{items.filter((i) => i.date === d).length > 0 && <span className="text-[11.5px] text-slate-500">{items.filter((i) => i.date === d).length} {items.filter((i) => i.date === d).length === 1 ? "visit" : "visits"}</span>}</div>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CheckCircle2, ChevronRight, Circle } from "lucide-react";
-import { Avatar, Btn, doAct, fmt$, Loading, run, timeRange, useBoot, useView } from "@/components/crm/ui";
+import { Avatar, Btn, doAct, fmt$, fmtDate, Loading, run, timeRange, useBoot, useView } from "@/components/crm/ui";
 import { KIND, KindIcon, Trend } from "@/components/crm/jb";
 
 export default function CrmHome() {
@@ -90,12 +90,26 @@ export default function CrmHome() {
             {by === "visit" && !more && a.rows.length > groups.reduce((n, [, , r]) => n + Math.min(6, r.length), 0) && <button onClick={() => setMore(true)} className="crm-link block w-full border-t border-[var(--crm-line)] py-2.5 text-center text-[14px]">See {a.rows.length - groups.reduce((n, [, , r]) => n + Math.min(6, r.length), 0)} more visits</button>}
           </div>
 
+          {d.reminders?.length > 0 && (
+            <>
+              <h2 className="mb-3 mt-9 text-[20px] font-extrabold">Reminders to send</h2>
+              <div className="divide-y divide-[var(--crm-line)] rounded-lg border border-[var(--crm-line)] bg-white">
+                {d.reminders.map((r: any) => (
+                  <div key={r.key + r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <Link href={r.href} className="min-w-0 flex-1"><div className="text-[14px] font-semibold text-slate-900">{r.kind} reminder · {r.clientName}</div><div className="truncate text-[12.5px] text-slate-500">{fmtDate(r.date, true)} · {r.subject}</div></Link>
+                    {r.phone && r.channel !== "email" && <Btn small href={`sms:${r.phone}?&body=${encodeURIComponent(r.sms || r.body)}`}>Text</Btn>}
+                    {r.email && r.channel !== "text" && <Btn small href={`mailto:${r.email}?subject=${encodeURIComponent(r.subject)}&body=${encodeURIComponent(r.body)}`}>Email</Btn>}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
           {(d.followQuotes.length > 0 || d.chaseInvoices.length > 0) && (
             <>
               <h2 className="mb-3 mt-9 text-[20px] font-extrabold">Needs a follow-up</h2>
               <div className="divide-y divide-[var(--crm-line)] rounded-lg border border-[var(--crm-line)] bg-white">
-                {d.chaseInvoices.map((i: any) => <FollowRow key={i.id} kind="invoice" href={`/crm/invoices/${i.id}`} title={`Invoice #${i.num} is past due`} sub={`${i.clientName} · ${fmt$(i.balance)} · due ${i.dueDate}`} />)}
-                {d.followQuotes.map((q: any) => <FollowRow key={q.id} kind="quote" href={`/crm/quotes/${q.id}`} title={`Follow up on quote #${q.num}`} sub={`${q.clientName} · ${fmt$(q.total)} · sent ${q.sentAt?.slice(0, 10)}`} />)}
+                {d.chaseInvoices.map((i: any) => <FollowRow key={i.id} kind="invoice" href={`/crm/invoices/${i.id}`} title={`Invoice #${i.num} is past due${i.steps > 1 && i.step ? ` · follow-up ${i.step} of ${i.steps}` : ""}`} sub={`${i.clientName} · ${fmt$(i.balance)} · due ${fmtDate(i.dueDate, true)}`} />)}
+                {d.followQuotes.map((q: any) => <FollowRow key={q.id} kind="quote" href={`/crm/quotes/${q.id}`} title={`Follow up on quote #${q.num}${q.steps > 1 ? ` · follow-up ${q.step} of ${q.steps}` : ""}`} sub={`${q.clientName} · ${fmt$(q.total)} · sent ${fmtDate(q.sentAt?.slice(0, 10), true)}`} />)}
               </div>
             </>
           )}

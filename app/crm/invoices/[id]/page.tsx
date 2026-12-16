@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Btn, call, delRec, doAct, fmt$, fmtDate, fmtWhen, Input, inputCls, Loading, Menu, Pill, run, saveRec, Select, StatusPill, Table, Textarea, useBoot, useView } from "@/components/crm/ui";
 import { addr, ClientPicker, DocPreview, Draft, LineItemsEditor, PropertyPicker, SendDialog, TotalsEditor } from "@/components/crm/editors";
-import { ClientBlock, Float, FormPage, HistoryPanel, LinesView, METHOD_LABEL, MoreBtn, NotesPanel, RecordTop, Section, SubHead, Switch, TotalsView } from "@/components/crm/jb";
+import { ClientBlock, Float, FormPage, HistoryPanel, LinesView, METHOD_LABEL, MoreBtn, NotesPanel, RecordTop, Section, SubHead, Switch, TotalsView , CustomFieldInput, customText, liveFields } from "@/components/crm/jb";
 import { TERMS } from "@/lib/crm/money";
 
 export default function InvoicePage() {
@@ -69,6 +69,7 @@ export default function InvoicePage() {
             <Row k="Payment terms"><Select value={inv.terms} onValue={(v) => set({ terms: v })} options={TERMS.map((t) => ({ id: t.id, label: t.label }))} /></Row>
             {inv.terms === "custom" && <Row k="Due date"><input type="date" className={inputCls} value={inv.dueDate ?? ""} onChange={(e) => set({ dueDate: e.target.value })} /></Row>}
             <Row k="Salesperson"><Select value={inv.salespersonId} onValue={(v) => set({ salespersonId: v || undefined })} options={boot.members.filter((m) => m.active).map((m) => ({ id: m.id, label: m.name }))} placeholder="Nobody" /></Row>
+            {liveFields(boot.settings.customFields, "invoice").map((f) => <Row key={f.id} k={f.label}><CustomFieldInput f={f} value={inv.custom?.[f.id]} onChange={(v) => set({ custom: { ...(inv.custom ?? {}), [f.id]: v } })} /></Row>)}
           </div>
         </div>
         {!inv.issueDate && <div className="mt-1 text-right text-[12.5px] text-slate-500">Left empty, the issue date is the day you send it.</div>}
@@ -123,6 +124,7 @@ export default function InvoicePage() {
             left={<ClientBlock client={client} address={addr(prop)} />}
             facts={[
               ["Invoice #", `#${inv.num}`],
+              ...liveFields(boot.settings.customFields, "invoice").map((f): [string, any] => [f.label, customText(f, inv.custom?.[f.id]) || undefined]),
               ["Invoice for", data.jobs.length ? <span>{data.jobs.map((j: any) => <a key={j.id} className="crm-link mr-2" href={`/crm/jobs/${j.id}`}>Job #{j.num}</a>)}</span> : undefined],
               ["Issued", inv.issueDate ? fmtDate(inv.issueDate, true) : "Not sent yet"],
               ["Payment terms", TERMS.find((x) => x.id === inv.terms)?.label],
