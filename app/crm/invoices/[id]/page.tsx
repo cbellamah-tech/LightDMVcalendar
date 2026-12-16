@@ -97,13 +97,11 @@ export default function InvoicePage() {
   const send = async () => { const r = await run(() => doAct("invoice.send", { id: inv.id })); if (r) { setDraft(r.draft); reload(); } };
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <a href="/crm/invoices" className="text-[13.5px] font-semibold text-slate-500 hover:text-slate-800">← Back to Invoices</a>
-        <div className="flex flex-wrap items-center gap-2">
-          {st === "draft" && <Btn kind="primary" onClick={send}>Send Invoice</Btn>}
+      <div className="crm-rec grid gap-5 print:hidden">
+        <div className="min-w-0 space-y-5">
+          <RecordTop extra={<>{st === "draft" && <Btn kind="primary" onClick={send}>Send Invoice</Btn>}
           {(open || st === "draft") && t.balance > 0 && <Btn kind={st === "draft" ? "secondary" : "primary"} href={`/crm/payments/collect?client=${inv.clientId}&invoice=${inv.id}`}>Collect Payment</Btn>}
           {st === "past_due" && <Btn onClick={async () => { const r = await run(() => doAct("invoice.remind", { id: inv.id })); if (r) { setDraft(r.draft); reload(); } }}>Send Reminder</Btn>}
-          {st !== "void" && <Btn onClick={() => setEditing(true)}>Edit</Btn>}
           <MoreBtn items={[
             st !== "void" && { label: st === "draft" ? "Send as Email or Text" : "Resend as Email or Text", onClick: send },
             { label: "Create Similar Invoice", onClick: async () => { const r = await run(() => doAct("invoice.duplicate", { id: inv.id }), "Copied"); if (r) router.push(`/crm/invoices/${r.id}?edit=1`); } },
@@ -115,12 +113,7 @@ export default function InvoicePage() {
             st === "bad_debt" && { label: "Reopen Invoice", onClick: async () => { await run(() => doAct("invoice.status", { id: inv.id, status: "sent" })); reload(); } },
             st !== "void" ? { label: "Void Invoice", onClick: async () => { if (confirm("Void this invoice?")) { await run(() => doAct("invoice.status", { id: inv.id, status: "void" })); reload(); } } } : { label: "Restore as Draft", onClick: async () => { await run(() => doAct("invoice.status", { id: inv.id, status: "draft" })); reload(); } },
             { label: "Delete", danger: true, onClick: async () => { if (confirm("Delete this invoice?") && (await run(() => delRec("invoices", inv.id)))) router.push("/crm/invoices"); } },
-          ]} />
-        </div>
-      </div>
-      <div className="grid gap-5 xl:grid-cols-[1fr_320px] print:hidden">
-        <div className="min-w-0 space-y-5">
-          <RecordTop kind="invoice" status={<StatusPill v={data.view} />} title={inv.subject}
+          ]} /></>} onEdit={st !== "void" ? () => setEditing(true) : undefined} kind="invoice" status={<StatusPill v={data.view} />} title={inv.subject}
             left={<ClientBlock client={client} address={addr(prop)} />}
             facts={[
               ["Invoice #", `#${inv.num}`],

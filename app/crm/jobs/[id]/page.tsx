@@ -158,12 +158,10 @@ export default function JobPage() {
   const close = async (invoice: boolean) => { const r = await run(() => doAct("job.close", { id: j.id, invoice }), invoice ? "Job closed, invoice drafted" : "Job closed"); if (r?.id) router.push(`/crm/invoices/${r.id}?edit=1`); else reload(); };
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <a href="/crm/jobs" className="text-[13.5px] font-semibold text-slate-500 hover:text-slate-800">← Back to Jobs</a>
-        <div className="flex flex-wrap items-center gap-2">
-          {j.status === "active" && <Btn kind="primary" onClick={() => close(j.billing !== "none" && b.toInvoice > 0)}>{j.billing !== "none" && b.toInvoice > 0 ? "Close Job and Invoice" : "Close Job"}</Btn>}
+      <div className="crm-rec grid gap-5">
+        <div className="min-w-0 space-y-5">
+          <RecordTop extra={<>{j.status === "active" && <Btn kind="primary" onClick={() => close(j.billing !== "none" && b.toInvoice > 0)}>{j.billing !== "none" && b.toInvoice > 0 ? "Close Job and Invoice" : "Close Job"}</Btn>}
           {b.toInvoice > 0 && j.status !== "active" && <Btn kind="primary" onClick={async () => { const r = await run(() => doAct("invoice.fromJob", { jobId: j.id })); if (r) router.push(`/crm/invoices/${r.id}?edit=1`); }}>Create Invoice</Btn>}
-          <Btn onClick={() => setEditing(true)}>Edit</Btn>
           <MoreBtn items={[
             j.status === "active" && { label: "Close Job", onClick: () => close(false) },
             j.status !== "active" && { label: "Reopen Job", onClick: async () => { await run(() => doAct("job.reopen", { id: j.id })); reload(); } },
@@ -182,12 +180,7 @@ export default function JobPage() {
             j.status === "closed" && { label: "Archive", onClick: async () => { await run(() => doAct("job.archive", { id: j.id })); reload(); } },
             j.status === "archived" && { label: "Unarchive", onClick: async () => { await run(() => doAct("job.archive", { id: j.id, undo: true })); reload(); } },
             { label: "Delete", danger: true, onClick: async () => { if (confirm("Delete this job and its visits?") && (await run(() => delRec("jobs", j.id)))) router.push("/crm/jobs"); } },
-          ]} />
-        </div>
-      </div>
-      <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
-        <div className="min-w-0 space-y-5">
-          <RecordTop kind="job" status={<StatusPill v={data.view} />} title={j.title || `Job #${j.num}`}
+          ]} /></>} onEdit={() => setEditing(true)} kind="job" status={<StatusPill v={data.view} />} title={j.title || `Job #${j.num}`}
             left={<ClientBlock client={client} address={addr(prop)} />}
             facts={[
               ["Job #", `#${j.num}`],

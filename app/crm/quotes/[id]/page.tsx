@@ -129,14 +129,13 @@ export default function QuotePage() {
   const collect = () => router.push(`/crm/payments/collect?client=${q.clientId}&quote=${q.id}`);
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <a href="/crm/quotes" className="text-[13.5px] font-semibold text-slate-500 hover:text-slate-800">← Back to Quotes</a>
-        <div className="flex flex-wrap items-center gap-2">
-          {canSend && <Btn kind={st === "approved" ? "secondary" : "primary"} onClick={async () => { const r = await run(() => doAct("quote.send", { id: q.id })); if (r) { setDraft(r.draft); reload(); } }}>{st === "draft" ? "Send Quote" : "Resend"}</Btn>}
+      <div className="crm-rec grid gap-5 print:hidden">
+        <div className="min-w-0 space-y-5">
+          {st === "changes" && q.changesNote && <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-[14px] text-rose-900"><b>The client asked for changes:</b> {q.changesNote}</div>}
+          <RecordTop extra={<>{canSend && <Btn kind={st === "approved" ? "secondary" : "primary"} onClick={async () => { const r = await run(() => doAct("quote.send", { id: q.id })); if (r) { setDraft(r.draft); reload(); } }}>{st === "draft" ? "Send Quote" : "Resend"}</Btn>}
           {st === "approved" && <Btn kind="primary" onClick={async () => { const r = await run(() => doAct("quote.convert", { id: q.id }), "Job created"); if (r) router.push(`/crm/jobs/${r.id}`); }}>Convert to Job</Btn>}
           {t.deposit > 0 && depositPaid < t.deposit && <Btn onClick={collect}>Collect Deposit</Btn>}
           {q.jobId && <Btn href={`/crm/jobs/${q.jobId}`}>View Job</Btn>}
-          {st !== "converted" && <Btn onClick={() => setEditing(true)}>Edit</Btn>}
           <MoreBtn items={[
             st !== "converted" && { label: "Convert to Job", onClick: async () => { const r = await run(() => doAct("quote.convert", { id: q.id }), "Job created"); if (r) router.push(`/crm/jobs/${r.id}`); } },
             { label: "Create Similar Quote", onClick: async () => { const r = await run(() => doAct("quote.duplicate", { id: q.id }), "Copied"); if (r) router.push(`/crm/quotes/${r.id}?edit=1`); } },
@@ -153,14 +152,7 @@ export default function QuotePage() {
             { divider: true, label: "" },
             st !== "archived" ? { label: "Archive", onClick: async () => { await run(() => doAct("quote.status", { id: q.id, status: "archived" })); reload(); } } : { label: "Unarchive", onClick: async () => { await run(() => doAct("quote.status", { id: q.id, status: "draft" })); reload(); } },
             { label: "Delete", danger: true, onClick: async () => { if (confirm("Delete this quote?") && (await run(() => delRec("quotes", q.id)))) router.push("/crm/quotes"); } },
-          ]} />
-        </div>
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-[1fr_320px] print:hidden">
-        <div className="min-w-0 space-y-5">
-          {st === "changes" && q.changesNote && <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-[14px] text-rose-900"><b>The client asked for changes:</b> {q.changesNote}</div>}
-          <RecordTop kind="quote" status={<StatusPill v={data.view} />} title={q.title || `Quote for ${client?.name ?? ""}`}
+          ]} /></>} onEdit={st !== "converted" ? () => setEditing(true) : undefined} kind="quote" status={<StatusPill v={data.view} />} title={q.title || `Quote for ${client?.name ?? ""}`}
             left={<ClientBlock client={client} address={addr(prop)} />}
             facts={[
               ["Quote #", `#${q.num}`],

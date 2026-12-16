@@ -70,7 +70,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .leaflet-container { isolation: isolate; z-index: 0; }
 
 /* CRM: the business's own accent color, set on the CRM frame from Settings > Company. */
-.crm-root { --crm-accent: #112E5B; --crm-ink: #0B1F3D; --crm-shell: #F2F2EE; --crm-line: #DADFE2; --crm-text: #233D48; --crm-muted: #49646F; color: var(--crm-text); }
+.crm-root { --crm-accent: #112E5B; --crm-ink: #0B1F3D; --crm-shell: #EEECE7; --crm-line: #DADFE2; --crm-text: #233D48; --crm-muted: #49646F; color: var(--crm-text); }
 .crm-root main { font-size: 14px; line-height: 1.5; }
 .crm-root h2, .crm-root h3, .crm-root .font-extrabold { font-family: var(--font-body), system-ui, sans-serif; }
 .crm-root h1, .crm-root .crm-display, .crm-root h1.font-extrabold { font-family: var(--font-display), var(--font-body), system-ui, sans-serif; color: var(--crm-ink); letter-spacing: -0.01em; }
@@ -90,4 +90,11 @@ a, button { -webkit-tap-highlight-color: transparent; }
   .crm-root aside, .crm-root header, .no-print { display: none !important; }
   .crm-root main { padding: 0 !important; margin: 0 !important; }
   body { background: white !important; }
+}
+
+/* Record pages: main column plus a right-hand panel that runs edge to edge, like Jobber. */
+@media (min-width: 1280px) {
+  .crm-root .crm-rec { grid-template-columns: minmax(0, 1fr) 335px; gap: 0; margin: -24px -24px -24px 0; min-height: calc(100vh - 60px); }
+  .crm-root .crm-rec > :first-child { padding: 24px 24px 24px 0; }
+  .crm-root .crm-rec > :nth-child(2) { padding: 24px 32px; border-left: 1px solid var(--crm-line); }
 }

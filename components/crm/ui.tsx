@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Loader2, Search, X } from "lucide-react";
 import type { Account, Item, Member, Settings, Vendor } from "@/lib/crm/types";
@@ -140,7 +141,7 @@ export function Btn({ children, onClick, href, kind = "secondary", small, disabl
     kind === "primary" ? "crm-accent-bg text-white hover:brightness-125" :
     kind === "danger" ? "bg-rose-600 text-white hover:bg-rose-700" :
     kind === "ghost" ? "text-[#1D4380] hover:bg-slate-100" :
-    "border border-[#CFD3DA] bg-white text-[#1D4380] hover:bg-slate-50"} ${className}`;
+    "border border-[var(--crm-line)] bg-white text-[var(--crm-accent)] hover:bg-[#F7F6F3]"} ${className}`;
   if (href) return <Link href={href} className={cls} title={title}>{children}</Link>;
   return (
     <button type={type} title={title} className={cls} disabled={disabled || busy} onClick={onClick ? async () => { setBusy(true); try { await onClick(); } finally { setBusy(false); } } : undefined}>
@@ -182,6 +183,7 @@ export function Table<T extends { id?: string }>({ rows, columns, href, onRow, e
 }) {
   const [sort, setSort] = useState(initialSort);
   const [limit, setLimit] = useState(100);
+  const router = useRouter();
   const sorted = useMemo(() => {
     if (!sort) return rows;
     const col = columns.find((c) => c.key === sort.key);
@@ -209,11 +211,11 @@ export function Table<T extends { id?: string }>({ rows, columns, href, onRow, e
           {sorted.slice(0, limit).map((r, i) => {
             const link = href?.(r);
             return (
-              <tr key={r.id ?? i} className={`border-b border-[var(--crm-line)] last:border-0 ${link || onRow ? "cursor-pointer hover:bg-slate-50" : ""}`}
-                onClick={(e) => { if ((e.target as HTMLElement).closest("a,button,input,select,label")) return; if (onRow) onRow(r); else if (link) window.location.assign(link); }}>
-                {sel && <td className="px-3 py-2.5"><input type="checkbox" checked={sel.selected.has(r.id!)} onChange={(e) => { const s = new Set(sel.selected); e.target.checked ? s.add(r.id!) : s.delete(r.id!); sel.onChange(s); }} /></td>}
+              <tr key={r.id ?? i} className={`border-b border-[var(--crm-line)] last:border-0 ${link || onRow ? "cursor-pointer hover:bg-[#EEECE7]" : ""}`}
+                onClick={(e) => { if ((e.target as HTMLElement).closest("a,button,input,select,label")) return; if (onRow) onRow(r); else if (link) { if (e.metaKey || e.ctrlKey) window.open(link, "_blank"); else router.push(link); } }}>
+                {sel && <td className="px-3 py-4"><input type="checkbox" checked={sel.selected.has(r.id!)} onChange={(e) => { const s = new Set(sel.selected); e.target.checked ? s.add(r.id!) : s.delete(r.id!); sel.onChange(s); }} /></td>}
                 {columns.map((c) => (
-                  <td key={c.key} className={`px-4 py-3 align-middle ${c.align === "right" ? "text-right tabular-nums" : ""} ${c.hideSm ? "hidden md:table-cell" : ""} ${c.className ?? ""}`}>
+                  <td key={c.key} className={`px-4 py-4 align-middle ${c.align === "right" ? "text-right tabular-nums" : ""} ${c.hideSm ? "hidden md:table-cell" : ""} ${c.className ?? ""}`}>
                     {c.render ? c.render(r) : String((r as any)[c.key] ?? "")}
                   </td>
                 ))}
@@ -335,7 +337,7 @@ export async function run<T>(fn: () => Promise<T>, ok?: string): Promise<T | und
   try { const r = await fn(); if (ok) toast(ok); return r; } catch (e: any) { toast(e.message || "Something went wrong", true); return undefined; }
 }
 
-export function Menu({ label, items, align = "right" }: { label: ReactNode; items: ({ label: string; onClick?: () => any; href?: string; danger?: boolean; icon?: ReactNode; divider?: boolean } | null | false)[]; align?: "left" | "right" }) {
+export function Menu({ label, items, align = "right", primary }: { primary?: boolean; label: ReactNode; items: ({ label: string; onClick?: () => any; href?: string; danger?: boolean; icon?: ReactNode; divider?: boolean } | null | false)[]; align?: "left" | "right" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -346,13 +348,13 @@ export function Menu({ label, items, align = "right" }: { label: ReactNode; item
   }, [open]);
   return (
     <div className="relative" ref={ref}>
-      <Btn onClick={() => setOpen((o) => !o)}>{label}<ChevronDown size={14} /></Btn>
+      <Btn kind={primary ? "primary" : undefined} onClick={() => setOpen((o) => !o)}>{label}{!primary && <ChevronDown size={14} />}</Btn>
       {open && (
-        <div className={`absolute z-40 mt-1 max-h-[70vh] min-w-[230px] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl ${align === "right" ? "right-0" : "left-0"}`}>
-          {items.filter(Boolean).map((it: any) => it.divider ? <div key={it.label} className="mt-1 border-t border-slate-100 px-3.5 pb-1 pt-2 text-[11.5px] font-bold uppercase tracking-wide text-slate-400">{it.label}</div> : it.href ? (
-            <Link key={it.label} href={it.href} onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-3.5 py-2 text-[14px] text-slate-700 hover:bg-slate-50">{it.icon}{it.label}</Link>
+        <div className={`absolute z-40 mt-1 max-h-[70vh] min-w-[200px] overflow-y-auto rounded-lg border border-[var(--crm-line)] bg-white p-2 shadow-[0_1px_4px_rgba(0,0,0,.1),0_4px_12px_rgba(0,0,0,.1)] ${align === "right" ? "right-0" : "left-0"}`}>
+          {items.filter(Boolean).map((it: any, i: number) => it.divider ? <div key={i}><div className="-mx-2 my-2 border-t border-[var(--crm-line)]" />{it.label && <div className="px-2 pb-1 pt-0.5 text-[14px] font-bold text-[var(--crm-muted)]">{it.label}</div>}</div> : it.href ? (
+            <Link key={i} href={it.href} onClick={() => setOpen(false)} className="flex min-h-10 items-center gap-2 whitespace-nowrap rounded p-2 text-[14px] font-semibold text-[var(--crm-text)] hover:bg-[#EEECE7]">{it.icon}{it.label}</Link>
           ) : (
-            <button key={it.label} onClick={async () => { setOpen(false); await it.onClick?.(); }} className={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[14px] hover:bg-slate-50 ${it.danger ? "text-rose-600" : "text-slate-700"}`}>{it.icon}{it.label}</button>
+            <button key={i} onClick={async () => { setOpen(false); await it.onClick?.(); }} className={`flex min-h-10 w-full items-center gap-2 whitespace-nowrap rounded p-2 text-left text-[14px] font-semibold hover:bg-[#EEECE7] ${it.danger ? "text-[#D24232]" : "text-[var(--crm-text)]"}`}>{it.icon}{it.label}</button>
           ))}
         </div>
       )}
@@ -362,9 +364,9 @@ export function Menu({ label, items, align = "right" }: { label: ReactNode; item
 
 export function Tabs({ tabs, value, onChange }: { tabs: { id: string; label: string; count?: number }[]; value: string; onChange: (v: string) => void }) {
   return (
-    <div className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200">
+    <div className="mb-4 flex gap-4 overflow-x-auto border-b border-[var(--crm-line)]">
       {tabs.map((t) => (
-        <button key={t.id} onClick={() => onChange(t.id)} className={`-mb-px whitespace-nowrap border-b-[3px] px-3 py-2.5 text-[14.5px] font-bold ${value === t.id ? "crm-accent-border text-[var(--crm-ink)]" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
+        <button key={t.id} onClick={() => onChange(t.id)} className={`-mb-px h-10 whitespace-nowrap rounded-t-lg border-b-[3px] px-2 text-[16px] font-semibold ${value === t.id ? "crm-accent-border text-[var(--crm-ink)]" : "border-transparent text-[var(--crm-muted)] hover:bg-[#EEECE7] hover:text-[var(--crm-ink)]"}`}>
           {t.label}{t.count != null && <span className="ml-1 text-[12px] opacity-60">{t.count}</span>}
         </button>
       ))}

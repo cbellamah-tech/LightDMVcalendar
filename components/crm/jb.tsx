@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { ChevronDown, CreditCard, FileText, Inbox, MoreHorizontal, Receipt, Users, Wrench } from "lucide-react";
+import { ChevronDown, CreditCard, FileText, Inbox, MoreHorizontal, Pencil, Receipt, Users, Wrench } from "lucide-react";
 import { Btn, doAct, DOT, fmt$, fmtWhen, Pill, run } from "./ui";
 import { NotebookPen } from "lucide-react";
+import { menuIcon } from "./menuIcon";
 import { lineTotal } from "@/lib/crm/money";
 
 /* The record look shared by every page: each kind of record has its own color (requests orange, quotes maroon,
@@ -21,9 +22,10 @@ export const KIND = {
 } as const;
 export type Kind = keyof typeof KIND;
 
-export function KindIcon({ kind, size = 34 }: { kind: Kind; size?: number }) {
+export function KindIcon({ kind, size = 34, plain }: { kind: Kind; size?: number; plain?: boolean }) {
   const K = KIND[kind];
   const Icon = K.icon;
+  if (plain) return <Icon size={size} className="shrink-0" style={{ color: K.color }} />;
   return <span className="inline-flex shrink-0 items-center justify-center rounded-lg" style={{ width: size, height: size, background: K.soft, color: K.color }}><Icon size={size * 0.52} /></span>;
 }
 
@@ -40,9 +42,9 @@ export function ListHead({ title, actions }: { title: string; actions?: ReactNod
 /** "Overview" card listing statuses with colored dots, next to a few figure cards. */
 export function Overview({ statuses, cards }: { statuses: { label: string; tone: string; count: number; href?: string; onClick?: () => void }[]; cards?: ReactNode }) {
   return (
-    <div className="mb-7 grid gap-3 lg:grid-cols-4">
+    <div className="mb-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,411px))]">
       <div className="rounded-lg border border-[var(--crm-line)] bg-white p-4">
-        <div className="mb-2 text-[15px] font-extrabold text-[var(--crm-ink)]">Overview</div>
+        <div className="mb-2 text-[16px] font-bold text-[var(--crm-ink)]">Overview</div>
         <ul className="space-y-1.5">
           {statuses.map((s) => (
             <li key={s.label}>
@@ -117,21 +119,23 @@ export function ListBar({ title, count, filters, search }: { title: string; coun
 }
 
 /** The top of a record page: colored top edge, icon and status, big title, client on the left, facts on the right. */
-export function RecordTop({ kind, status, title, left, facts, children, extra }: { kind: Kind; status?: ReactNode; title: ReactNode; left?: ReactNode; facts?: [ReactNode, ReactNode][]; children?: ReactNode; extra?: ReactNode }) {
+export function RecordTop({ kind, status, title, left, facts, children, extra, onEdit }: { kind: Kind; status?: ReactNode; title: ReactNode; left?: ReactNode; facts?: [ReactNode, ReactNode][]; children?: ReactNode; extra?: ReactNode; onEdit?: () => void }) {
   return (
-    <section className="border-b border-[var(--crm-line)] bg-white pb-6">
-      <div className="mb-5 h-1 rounded-full" style={{ background: KIND[kind].color }} />
-      <div>
-        <div className="mb-3 flex items-center gap-3"><KindIcon kind={kind} size={28} />{status}{extra && <div className="ml-auto">{extra}</div>}</div>
-        <h1 className="text-[28px] font-black leading-[1.08] sm:text-[36px]">{title}</h1>
-        {(left || facts) && (
-          <div className="mt-4 grid gap-6 md:grid-cols-2">
-            <div className="min-w-0">{left}</div>
-            {facts && <Facts rows={facts} />}
-          </div>
-        )}
-        {children}
+    <section className="-mx-4 border-b border-[var(--crm-line)] bg-white px-4 pb-6 sm:-mx-6 sm:px-6">
+      {/* Jobber marks the record type with a colored line along the top edge of the page. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] lg:rounded-t-lg" style={{ background: KIND[kind].color }} aria-hidden />
+      <div className="mb-3 flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2"><KindIcon kind={kind} size={24} plain /><div className="flex flex-wrap items-center gap-2">{status}</div>{extra && <div className="ml-auto flex flex-wrap items-center gap-2 print:hidden">{extra}</div>}</div>
+      <div className="flex items-start gap-3">
+        <h1 className="min-w-0 flex-1 text-[28px] font-black leading-[1.08] sm:text-[36px]">{title}</h1>
+        {onEdit && <button onClick={onEdit} title="Edit" aria-label="Edit" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[var(--crm-text)] hover:bg-[#EEECE7] print:hidden"><Pencil size={18} /></button>}
       </div>
+      {(left || facts) && (
+        <div className="mt-4 grid gap-6 md:grid-cols-2">
+          <div className="min-w-0">{left}</div>
+          {facts && <Facts rows={facts} />}
+        </div>
+      )}
+      {children}
     </section>
   );
 }
@@ -199,13 +203,15 @@ export function MoreBtn({ items, icon }: { icon?: boolean; items: ({ label: stri
   }, [open]);
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen((o) => !o)} aria-label="More actions" className={icon ? "rounded-md p-1.5 text-slate-500 hover:bg-slate-100" : "inline-flex items-center gap-1.5 rounded-lg border border-[#CFD3DA] bg-white px-3.5 py-2 text-[14px] font-bold text-[#1D4380] hover:bg-slate-50"}><MoreHorizontal size={17} />{!icon && " More"}</button>
+      <button onClick={() => setOpen((o) => !o)} aria-label="More actions" className={icon ? "rounded-md p-1.5 text-slate-500 hover:bg-slate-100" : `inline-flex h-10 items-center gap-1.5 rounded-lg border border-[var(--crm-line)] bg-white px-4 text-[14px] font-semibold text-[var(--crm-accent)] hover:bg-[#F7F6F3] ${open ? "bg-[#F7F6F3]" : ""}`}><MoreHorizontal size={18} />{!icon && " More"}</button>
       {open && (
-        <div className="absolute right-0 z-40 mt-1 max-h-[70vh] min-w-[250px] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl">
-          {(items.filter(Boolean) as any[]).map((it, i) => it.divider ? <div key={i} className="mx-3 my-1 border-t border-slate-100" /> : it.href ? (
-            <Link key={i} href={it.href} onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-4 py-2 text-[14px] text-slate-800 hover:bg-slate-50">{it.icon}{it.label}</Link>
+        <div className="absolute right-0 z-40 mt-1 max-h-[70vh] min-w-[200px] overflow-y-auto rounded-lg border border-[var(--crm-line)] bg-white p-2 shadow-[0_1px_4px_rgba(0,0,0,.1),0_4px_12px_rgba(0,0,0,.1)]">
+          {(items.filter(Boolean) as any[]).map((it, i) => it.divider ? (
+            <div key={i}><div className="-mx-2 my-2 border-t border-[var(--crm-line)]" />{it.label && <div className="px-2 pb-1 pt-0.5 text-[14px] font-bold text-[var(--crm-muted)]">{it.label}</div>}</div>
+          ) : it.href ? (
+            <Link key={i} href={it.href} onClick={() => setOpen(false)} className="flex min-h-10 items-center gap-2 whitespace-nowrap rounded p-2 text-[14px] font-semibold text-[var(--crm-text)] hover:bg-[#EEECE7]">{it.icon ?? menuIcon(it.label, it.danger)}{it.label}</Link>
           ) : (
-            <button key={i} onClick={async () => { setOpen(false); await it.onClick?.(); }} className={`flex w-full items-center gap-2.5 px-4 py-2 text-left text-[14px] hover:bg-slate-50 ${it.danger ? "text-rose-600" : "text-slate-800"}`}>{it.icon}{it.label}</button>
+            <button key={i} onClick={async () => { setOpen(false); await it.onClick?.(); }} className="flex min-h-10 w-full items-center gap-2 whitespace-nowrap rounded p-2 text-left text-[14px] font-semibold text-[var(--crm-text)] hover:bg-[#EEECE7]">{it.icon ?? menuIcon(it.label, it.danger)}{it.label}</button>
           ))}
         </div>
       )}

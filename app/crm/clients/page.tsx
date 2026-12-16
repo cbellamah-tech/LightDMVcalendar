@@ -39,7 +39,7 @@ export default function ClientsPage() {
           { label: "Export CSV", onClick: () => downloadCsv("clients", [["Name", "Company", "Phone", "Email", "Address", "Bin", "Tags", "Status", "Balance"], ...rows.map((c) => [c.name, c.companyName, c.phone, c.email, c.address, c.binNo, c.tags.join("; "), c.lead ? "Lead" : "Active", c.balance])]) },
         ]} />
       </>} />
-      <div className="mb-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,411px))]">
         <FigureCard title="New leads" sub="Past 30 days" value={recent.filter((c) => c.lead).length} note={trend(recent.filter((c) => c.lead).length, before.filter((c) => c.lead).length)} />
         <FigureCard title="New clients" sub="Past 30 days" value={recent.filter((c) => !c.lead).length} note={trend(recent.filter((c) => !c.lead).length, before.filter((c) => !c.lead).length)} />
         <FigureCard title="Total new clients" sub="Past 30 days" value={recent.length} note={trend(recent.length, before.length)} />

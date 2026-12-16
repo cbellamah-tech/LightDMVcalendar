@@ -88,12 +88,10 @@ export default function RequestPage() {
   const toJob = async () => { const x = await run(() => doAct("request.toJob", { id: r.id })); if (x) router.push(`/crm/jobs/${x.id}?edit=1`); };
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <a href="/crm/requests" className="text-[13.5px] font-semibold text-slate-500 hover:text-slate-800">← Back to Requests</a>
-        <div className="flex flex-wrap items-center gap-2">
-          {!a && !r.quoteId && !r.jobId && <Btn kind="primary" onClick={() => setAssess({ start: `${boot.today}T09:00`, end: `${boot.today}T10:00`, assignees: [] })}>Schedule Assessment</Btn>}
+      <div className="crm-rec grid gap-5">
+        <div className="min-w-0 space-y-5">
+          <RecordTop extra={<>{!a && !r.quoteId && !r.jobId && <Btn kind="primary" onClick={() => setAssess({ start: `${boot.today}T09:00`, end: `${boot.today}T10:00`, assignees: [] })}>Schedule Assessment</Btn>}
           {!r.quoteId && <Btn kind={a ? "primary" : "secondary"} onClick={toQuote}>Convert to Quote</Btn>}
-          <Btn onClick={() => setEditing(true)}>Edit</Btn>
           <MoreBtn items={[
             !r.jobId && { label: "Convert to Job", onClick: toJob },
             !r.quoteId && { label: "Convert to Quote", onClick: toQuote },
@@ -102,12 +100,7 @@ export default function RequestPage() {
             { divider: true, label: "" },
             { label: r.status === "archived" ? "Unarchive" : "Archive", onClick: async () => { await run(() => saveRec("requests", { ...r, status: r.status === "archived" ? "new" : "archived" })); reload(); } },
             { label: "Delete", danger: true, onClick: async () => { if (confirm("Delete this request?") && (await run(() => delRec("requests", r.id)))) router.push("/crm/requests"); } },
-          ]} />
-        </div>
-      </div>
-      <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
-        <div className="min-w-0 space-y-5">
-          <RecordTop kind="request" status={<StatusPill v={data.view} />} title={`Request for ${client?.name ?? ""}`}
+          ]} /></>} onEdit={() => setEditing(true)} kind="request" status={<StatusPill v={data.view} />} title={`Request for ${client?.name ?? ""}`}
             left={<ClientBlock client={client} address={addr(prop)} />}
             facts={[
               ["Request #", `#${r.num}`],
