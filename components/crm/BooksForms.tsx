@@ -50,7 +50,7 @@ export function ExpenseForm({ open, onClose, initial, onSaved }: { open: boolean
         <Field label="Ref or check number"><Input value={e.ref ?? ""} onValue={(v) => setE({ ...e, ref: v })} /></Field>
         <Field label="Receipt link"><Input value={e.receiptUrl ?? ""} onValue={(v) => setE({ ...e, receiptUrl: v })} placeholder="https://" /></Field>
       </div>
-      <div className="mt-4 mb-1.5 text-[13px] font-semibold text-slate-600">What it was for</div>
+      <div className="mt-4 mb-1.5 text-[13px] font-semibold text-[var(--crm-text)]">What it was for</div>
       <SplitEditor lines={e.lines} onChange={(lines) => setE({ ...e, lines })} filter={isCost} jobs={jobs} />
       <Field label="Memo" className="mt-3"><Textarea rows={2} value={e.memo ?? ""} onValue={(v) => setE({ ...e, memo: v })} /></Field>
     </Modal>
@@ -79,7 +79,7 @@ export function BillForm({ open, onClose, initial, onSaved }: { open: boolean; o
         <Field label="Terms"><Select value={b.terms} onValue={(v) => setB({ ...b, terms: v })} options={[["receipt", "Due on receipt"], ["net15", "Net 15"], ["net30", "Net 30"], ["net45", "Net 45"], ["net60", "Net 60"], ["custom", "Pick a due date"]].map(([id, label]) => ({ id, label }))} /></Field>
         {b.terms === "custom" && <Field label="Due date"><Input type="date" value={b.dueDate ?? ""} onValue={(v) => setB({ ...b, dueDate: v })} /></Field>}
       </div>
-      <div className="mt-4 mb-1.5 text-[13px] font-semibold text-slate-600">Lines</div>
+      <div className="mt-4 mb-1.5 text-[13px] font-semibold text-[var(--crm-text)]">Lines</div>
       <SplitEditor lines={b.lines} onChange={(lines) => setB({ ...b, lines })} filter={isCost} jobs={jobs} />
       <Field label="Memo" className="mt-3"><Textarea rows={2} value={b.memo ?? ""} onValue={(v) => setB({ ...b, memo: v })} /></Field>
     </Modal>
@@ -120,7 +120,7 @@ export function PayBillDialog({ bill, onClose, onSaved }: { bill: any | null; on
         <Field label="Paid from"><Select value={p.accountId} onValue={(v) => setP({ ...p, accountId: v })} options={accountOptions(boot.accounts, isMoney)} /></Field>
         <Field label="Check or ref"><Input value={p.ref ?? ""} onValue={(v) => setP({ ...p, ref: v })} /></Field>
       </div>
-      <p className="mt-3 text-[13px] text-slate-500">Balance on this bill: {fmt$(bill.balance)}</p>
+      <p className="mt-3 text-[13px] text-[var(--crm-muted)]">Balance on this bill: {fmt$(bill.balance)}</p>
     </Modal>
   );
 }
@@ -132,7 +132,7 @@ export function TransferForm({ open, onClose, onSaved }: { open: boolean; onClos
   const opts = accountOptions(boot.accounts, (a) => a.type === "asset" || a.type === "liability" || a.type === "equity");
   return (
     <Modal open={open} onClose={onClose} title="Transfer between accounts" footer={<><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" onClick={async () => { if (!t.fromId || !t.toId || t.fromId === t.toId) return alert("Pick two different accounts."); if (await run(() => saveRec("transfers", t), "Transfer saved")) { setT({ date: todayStr() }); onSaved(); onClose(); } }}>Save</Btn></>}>
-      <p className="mb-3 text-[13px] text-slate-500">Use this to move money between bank accounts or to pay a credit card bill.</p>
+      <p className="mb-3 text-[13px] text-[var(--crm-muted)]">Use this to move money between bank accounts or to pay a credit card bill.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="From"><Select value={t.fromId} onValue={(v) => setT({ ...t, fromId: v })} options={opts} placeholder="Pick" /></Field>
         <Field label="To"><Select value={t.toId} onValue={(v) => setT({ ...t, toId: v })} options={opts} placeholder="Pick" /></Field>
@@ -151,7 +151,7 @@ export function TaxPayForm({ open, onClose, onSaved, owed }: { open: boolean; on
   if (!boot) return null;
   return (
     <Modal open={open} onClose={onClose} title="Record a sales tax payment" footer={<><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" onClick={async () => { if (await run(() => saveRec("taxpays", t), "Saved")) { onSaved(); onClose(); } }}>Save</Btn></>}>
-      {owed != null && <p className="mb-3 text-[13.5px] text-slate-600">Sales tax owed right now: <b>{fmt$(owed)}</b></p>}
+      {owed != null && <p className="mb-3 text-[14px] text-[var(--crm-text)]">Sales tax owed right now: <b>{fmt$(owed)}</b></p>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Amount"><NumInput value={t.amount} onValue={(v) => setT({ ...t, amount: v })} /></Field>
         <Field label="Date paid"><Input type="date" value={t.date} onValue={(v) => setT({ ...t, date: v })} /></Field>
@@ -182,8 +182,8 @@ export function JournalForm({ open, onClose, initial, onSaved }: { open: boolean
         <Field label="Date"><Input type="date" value={j.date} onValue={(v) => setJ({ ...j, date: v })} /></Field>
         <Field label="Memo" className="sm:col-span-2"><Input value={j.memo ?? ""} onValue={(v) => setJ({ ...j, memo: v })} /></Field>
       </div>
-      <table className="mt-4 w-full text-[13.5px]">
-        <thead><tr className="text-left text-[12px] uppercase text-slate-500"><th className="pb-1">Account</th><th>Description</th><th className="w-28 text-right">Debit</th><th className="w-28 text-right">Credit</th><th /></tr></thead>
+      <table className="mt-4 w-full text-[14px]">
+        <thead><tr className="text-left text-[12px] uppercase text-[var(--crm-muted)]"><th className="pb-1">Account</th><th>Description</th><th className="w-28 text-right">Debit</th><th className="w-28 text-right">Credit</th><th /></tr></thead>
         <tbody>
           {j.lines.map((l: any, i: number) => (
             <tr key={l.id}>
@@ -213,13 +213,13 @@ export function DepositForm({ open, onClose, onSaved }: { open: boolean; onClose
   const total = Math.round((rows.filter((p) => sel.has(p.id)).reduce((a, p) => a + p.amount + (p.tip || 0), 0) + sumL(dp.lines)) * 100) / 100;
   return (
     <Modal open={open} onClose={onClose} wide title="Make a deposit" footer={<><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" onClick={async () => { if (await run(() => doAct("deposit.make", { ...dp, paymentIds: [...sel] }), "Deposit saved")) { onSaved(); onClose(); } }}>Deposit {fmt$(total)}</Btn></>}>
-      <p className="mb-3 text-[13px] text-slate-500">Pick the client payments that went to the bank together, the way they show on your statement.</p>
+      <p className="mb-3 text-[13px] text-[var(--crm-muted)]">Pick the client payments that went to the bank together, the way they show on your statement.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Deposit to"><Select value={dp.accountId} onValue={(v) => setDp({ ...dp, accountId: v })} options={accountOptions(boot.accounts, isBank)} /></Field>
         <Field label="Date"><Input type="date" value={dp.date} onValue={(v) => setDp({ ...dp, date: v })} /></Field>
       </div>
       <div className="mt-4 rounded-lg border border-slate-200">
-        {!rows.length ? <div className="p-4 text-[14px] text-slate-500">No payments are waiting to be deposited.</div> : rows.map((p) => (
+        {!rows.length ? <div className="p-4 text-[14px] text-[var(--crm-muted)]">No payments are waiting to be deposited.</div> : rows.map((p) => (
           <label key={p.id} className="flex cursor-pointer items-center gap-3 border-b border-slate-100 px-3 py-2 text-[14px] last:border-0">
             <input type="checkbox" checked={sel.has(p.id)} onChange={(e) => { const s = new Set(sel); e.target.checked ? s.add(p.id) : s.delete(p.id); setSel(s); }} />
             <span className="flex-1">{p.date} · {p.clientName} · {p.method}</span><b className="tabular-nums">{fmt$(p.amount + (p.tip || 0))}</b>
@@ -227,7 +227,7 @@ export function DepositForm({ open, onClose, onSaved }: { open: boolean; onClose
         ))}
       </div>
       {rows.length > 1 && <div className="mt-2"><Btn small onClick={() => setSel(new Set(rows.map((p) => p.id)))}>Select all</Btn></div>}
-      <div className="mt-4 mb-1.5 text-[13px] font-semibold text-slate-600">Other money in this deposit</div>
+      <div className="mt-4 mb-1.5 text-[13px] font-semibold text-[var(--crm-text)]">Other money in this deposit</div>
       <SplitEditor lines={dp.lines} onChange={(lines) => setDp({ ...dp, lines })} />
       <Field label="Memo" className="mt-3"><Input value={dp.memo ?? ""} onValue={(v) => setDp({ ...dp, memo: v })} /></Field>
     </Modal>
@@ -254,7 +254,7 @@ export function AccountForm({ open, onClose, initial, onSaved }: { open: boolean
       <span className="flex-1" /><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" onClick={async () => { if (!a.name?.trim()) return alert("Add a name."); if (await run(() => saveRec("accounts", a), "Account saved")) { await reload(); onSaved(); onClose(); } }}>Save</Btn></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Name" className="sm:col-span-2"><Input value={a.name ?? ""} onValue={(v) => setA({ ...a, name: v })} /></Field>
-        <Field label="Kind">{sys ? <div className="py-2 text-[14px] text-slate-600">{SUB_LABEL[a.sub] ?? a.sub} (built in)</div> : <Select value={a.sub} onValue={(v) => setA({ ...a, sub: v, type: SUBS.find((s) => s[0] === v)?.[1] })} options={SUBS.map(([id, t, label]) => ({ id, label, group: { asset: "Assets", liability: "Liabilities", equity: "Equity", income: "Income", expense: "Expenses" }[t] }))} />}</Field>
+        <Field label="Kind">{sys ? <div className="py-2 text-[14px] text-[var(--crm-text)]">{SUB_LABEL[a.sub] ?? a.sub} (built in)</div> : <Select value={a.sub} onValue={(v) => setA({ ...a, sub: v, type: SUBS.find((s) => s[0] === v)?.[1] })} options={SUBS.map(([id, t, label]) => ({ id, label, group: { asset: "Assets", liability: "Liabilities", equity: "Equity", income: "Income", expense: "Expenses" }[t] }))} />}</Field>
         <Field label="Number (optional)"><Input value={a.code ?? ""} onValue={(v) => setA({ ...a, code: v })} /></Field>
         <Field label="Sub-account of"><Select value={a.parentId} onValue={(v) => setA({ ...a, parentId: v || undefined })} options={accountOptions(boot.accounts, (x) => x.type === a.type && x.id !== a.id)} placeholder="None" /></Field>
         <Field label="Tax form line"><Input value={a.taxLine ?? ""} onValue={(v) => setA({ ...a, taxLine: v })} placeholder="e.g. Schedule C line 22" /></Field>

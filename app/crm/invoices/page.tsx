@@ -35,7 +35,7 @@ export default function InvoicesPage() {
     <div>
       <ListHead title="Invoices" actions={<>
         <Btn kind="primary" href="/crm/invoices/new">New Invoice</Btn>
-        <MoreBtn items={[
+        <MoreBtn label="More Actions" items={[
           { label: "Batch create from jobs", href: "/crm/jobs?f=requires_invoicing" },
           { label: "Aged receivables report", href: "/crm/reports?r=aging" },
           { label: "Export to CSV", onClick: () => downloadCsv("invoices.csv", [["Invoice", "Client", "Subject", "Issued", "Due", "Status", "Total", "Balance"], ...rows.map((i) => [i.num, i.clientName, i.subject, i.issueDate, i.dueDate, i.view.label, i.total, i.balance])]) },
@@ -60,12 +60,12 @@ export default function InvoicesPage() {
       <div>
         <Table rows={rows} href={(i) => `/crm/invoices/${i.id}`} empty="No invoices match." initialSort={{ key: "num", dir: -1 }}
           selectable={f === "draft" ? { selected: sel, onChange: setSel } : undefined} columns={[
-          { key: "clientName", label: "Client", render: (i) => <span className="font-semibold text-slate-900">{i.clientName}</span> },
-          { key: "num", label: "Invoice number", sort: (i) => i.num, render: (i) => <div><div className="font-semibold">#{i.num}</div><div className="text-[13px] text-slate-500">{i.subject}</div></div> },
+          { key: "clientName", label: "Client", render: (i) => <b className="font-bold">{i.clientName}</b> },
+          { key: "num", label: "Invoice number", sort: (i) => i.num, render: (i) => <div className="leading-[18px]"><div>#{i.num}</div><div>{i.subject}</div></div> },
           { key: "dueDate", label: "Due date", hideSm: true, render: (i) => fmtDate(i.dueDate) },
           { key: "status", label: "Status", sort: (i) => i.view.label, render: (i) => <StatusPill v={i.view} /> },
-          { key: "total", label: "Total", align: "right", sort: (i) => i.total, render: (i) => fmt$(i.total) },
-          { key: "balance", label: "Balance", align: "right", sort: (i) => i.balance, render: (i) => <span className={i.balance > 0 && i.view.key !== "draft" ? "font-semibold" : "text-slate-400"}>{fmt$(i.balance)}</span> },
+          { key: "total", label: "Total", align: "right", sort: (i) => i.total, render: (i) => <b className="font-bold">{fmt$(i.total)}</b> },
+          { key: "balance", label: "Balance", align: "right", sort: (i) => i.balance, render: (i) => <span className={i.balance > 0 && i.view.key !== "draft" ? "font-semibold" : "text-[var(--crm-muted)]"}>{fmt$(i.balance)}</span> },
         ]} />
       </div>
     </div>

@@ -70,8 +70,8 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .leaflet-container { isolation: isolate; z-index: 0; }
 
 /* CRM: the business's own accent color, set on the CRM frame from Settings > Company. */
-.crm-root { --crm-accent: #112E5B; --crm-ink: #0B1F3D; --crm-shell: #EEECE7; --crm-line: #DADFE2; --crm-text: #233D48; --crm-muted: #49646F; color: var(--crm-text); }
-.crm-root main { font-size: 14px; line-height: 1.5; }
+.crm-root { font-size: 14px; line-height: 21px; --crm-accent: #112E5B; --crm-ink: #032B3A; --crm-shell: #EEECE7; --crm-line: #DADFE2; --crm-text: #233D48; --crm-muted: #49646F; color: var(--crm-text); }
+.crm-root main { font-size: 14px; line-height: 21px; }
 .crm-root h2, .crm-root h3, .crm-root .font-extrabold { font-family: var(--font-body), system-ui, sans-serif; }
 .crm-root h1, .crm-root .crm-display, .crm-root h1.font-extrabold { font-family: var(--font-display), var(--font-body), system-ui, sans-serif; color: var(--crm-ink); letter-spacing: -0.01em; }
 .crm-root h2, .crm-root h3 { color: var(--crm-ink); }
@@ -93,8 +93,28 @@ a, button { -webkit-tap-highlight-color: transparent; }
 }
 
 /* Record pages: main column plus a right-hand panel that runs edge to edge, like Jobber. */
-@media (min-width: 1280px) {
-  .crm-root .crm-rec { grid-template-columns: minmax(0, 1fr) 335px; gap: 0; margin: -24px -24px -24px 0; min-height: calc(100vh - 60px); }
-  .crm-root .crm-rec > :first-child { padding: 24px 24px 24px 0; }
-  .crm-root .crm-rec > :nth-child(2) { padding: 24px 32px; border-left: 1px solid var(--crm-line); }
+/* Jobber pads record pages 32px (lists 24px). */
+@media (min-width: 1024px) {
+  .crm-root .crm-rec { margin: -24px; }
+  .crm-root .crm-rec > :first-child { padding: 28px 32px 32px; }
+  .crm-root .crm-rec > :first-child .crm-rectop { margin-left: -32px; margin-right: -32px; padding-left: 32px; padding-right: 32px; }
+  .crm-root .crm-rec > :nth-child(2) { padding: 0 32px 32px; }
 }
+@media (min-width: 1280px) {
+  .crm-root .crm-rec { grid-template-columns: minmax(0, 1fr) 335px; gap: 0; min-height: calc(100vh - 60px); }
+  .crm-root .crm-rec > :nth-child(2) { padding: 85px 32px 32px; border-left: 1px solid var(--crm-line); }
+}
+
+/* Figure cards beside an Overview card use Jobber's big display numbers. */
+.crm-root .crm-ov .crm-fig { min-height: 152px; }
+.crm-root .crm-ov .crm-fig-sub { margin-top: 2px; }
+.crm-root .crm-ov .crm-fig-v { font-family: var(--font-display), var(--font-body), sans-serif; font-size: 36px; line-height: 39px; font-weight: 900; }
+.crm-root .crm-ov .crm-fig-row { margin-top: 24px; }
+/* Quote, job, invoice and request pages: Jobber's 24px cards. */
+.crm-root .crm-doc .crm-sec-h { padding: 24px 24px 16px; min-height: 0; }
+.crm-root .crm-doc .crm-sec-h > div { margin: -8px 0; }
+.crm-root .crm-doc .crm-sec-b { padding: 0 24px 24px; }
+/* Quote page: one full-width column, like Jobber (no side panel). */
+@media (min-width:1280px){ .crm-root .crm-rec.crm-full{grid-template-columns:minmax(0,1fr)} .crm-root .crm-rec.crm-full > :nth-child(2){padding:0 32px 32px;border-left:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start} }
+.crm-root .crm-rec.crm-full > :nth-child(2) > * { margin-top: 0 !important; }
+.crm-root .crm-rec.crm-full .crm-rectop { border-bottom-width: 0; }

@@ -34,13 +34,13 @@ export default function Accounts() {
           if (!list.length) return null;
           return (
             <div key={type} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-              <div className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-[13px] font-bold uppercase tracking-wide text-slate-600">{label}</div>
+              <div className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-[13px] font-bold uppercase tracking-wide text-[var(--crm-text)]">{label}</div>
               {list.map((a) => (
                 <div key={a.id} className="flex items-center gap-3 border-b border-slate-100 px-4 py-2.5 text-[14px] last:border-0 hover:bg-slate-50">
                   <button className="flex flex-1 items-center gap-3 text-left" style={{ paddingLeft: depth(a) * 20 }} onClick={() => router.push(`/crm/books/accounts/${a.id}`)}>
-                    <span className="w-12 text-slate-400 tabular-nums">{a.code}</span>
-                    <span className={`flex-1 font-medium ${a.active === false ? "text-slate-400" : "text-slate-800"}`}>{a.name}{a.toReview ? <span className="ml-2 text-[12px] font-semibold text-amber-700">{a.toReview} to review</span> : null}</span>
-                    <span className="hidden w-48 text-[13px] text-slate-500 sm:block">{SUB_LABEL[a.sub] ?? a.sub}</span>
+                    <span className="w-12 text-[var(--crm-muted)] tabular-nums">{a.code}</span>
+                    <span className={`flex-1 font-medium ${a.active === false ? "text-[var(--crm-muted)]" : "text-[var(--crm-ink)]"}`}>{a.name}{a.toReview ? <span className="ml-2 text-[12px] font-semibold text-amber-700">{a.toReview} to review</span> : null}</span>
+                    <span className="hidden w-48 text-[13px] text-[var(--crm-muted)] sm:block">{SUB_LABEL[a.sub] ?? a.sub}</span>
                     <span className="w-32 text-right font-semibold tabular-nums">{type === "asset" || type === "liability" || type === "equity" ? fmt$(a.balance) : ""}</span>
                   </button>
                   <Btn small kind="ghost" onClick={() => { setEdit(a); setOpen(true); }}>Edit</Btn>

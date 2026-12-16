@@ -7,7 +7,7 @@ import { Archive, Mail, MapPin, MessageSquare, Plus } from "lucide-react";
 import { Btn, delRec, doAct, fmt$, fmtDate, fmtWhen, Loading, Menu, Pill, run, StatusPill, Table, Tabs, timeRange, toast, useBoot, useView } from "@/components/crm/ui";
 import { addr } from "@/components/crm/editors";
 import { ClientEditor } from "@/components/crm/ClientEditor";
-import { customText, Dashed, Facts, FilterPill, KIND, KindIcon, liveFields, METHOD_LABEL, MoreBtn, NotesPanel, RecordTop, Section } from "@/components/crm/jb";
+import { customText, Dashed, Facts, FilterPill, IconBtn, KIND, KindIcon, liveFields, Tag, METHOD_LABEL, MoreBtn, NotesPanel, RecordTop, Section } from "@/components/crm/jb";
 import { TERMS } from "@/lib/crm/money";
 
 export default function ClientPage() {
@@ -68,13 +68,13 @@ export default function ClientPage() {
             { label: "Invoice", href: `/crm/invoices/new?client=${c.id}`, icon: <KindIcon plain kind="invoice" size={20} /> },
             { label: "Collect Payment", href: `/crm/payments/collect?client=${c.id}`, icon: <KindIcon plain kind="payment" size={20} /> },
           ]} /></>} onEdit={() => setEdit(true)} kind="client" status={<>{c.archived ? <Pill>Archived</Pill> : d.lead ? <Pill tone="amber">Lead</Pill> : <Pill tone="green">Active</Pill>}{c.tags.map((t: string) => <Pill key={t} tone="blue">{t}</Pill>)}</>}
-            title={<>{c.title ? `${c.title} ` : ""}{c.name}{c.companyName && !c.useCompany && <span className="block text-[16px] font-semibold text-slate-500">{c.companyName}</span>}</>}
+            title={<>{c.title ? `${c.title} ` : ""}{c.name}{c.companyName && !c.useCompany && <span className="block text-[16px] font-semibold text-[var(--crm-muted)]">{c.companyName}</span>}</>}
             left={<Facts rows={[
               ["Main phone", c.phone ? <a href={`tel:${c.phone}`} className="text-[#1D4380] underline">{c.phone}</a> : "—"],
               ["Other phone", c.phone2],
               ["Email", c.email ? <a href={`mailto:${c.email}`} className="break-all text-[#1D4380] underline">{c.email}</a> : "—"],
               ["Other email", c.email2],
-              ["Bin number", bins.bin ? <span className="font-bold">{bins.bin}{bins.bins.length > 1 ? <span className="font-normal text-slate-500"> (also {bins.bins.filter((b: string) => b !== bins.bin).join(", ")})</span> : null}</span> : <button className="crm-link" onClick={() => setEdit(true)}>Add bin</button>],
+              ["Bin number", bins.bin ? <span className="font-bold">{bins.bin}{bins.bins.length > 1 ? <span className="font-normal text-[var(--crm-muted)]"> (also {bins.bins.filter((b: string) => b !== bins.bin).join(", ")})</span> : null}</span> : <button className="crm-link" onClick={() => setEdit(true)}>Add bin</button>],
             ]} />}
             facts={[
               ["Payment terms", TERMS.find((t) => t.id === (c.paymentTerms || boot.settings.defaultTerms))?.label + (c.paymentTerms ? "" : " (default)")],
@@ -86,88 +86,84 @@ export default function ClientPage() {
 
           <div>
             <Tabs value={tab} onChange={setTab} tabs={[{ id: "info", label: "Client information" }, { id: "comms", label: "Communication", count: comms.length }, { id: "files", label: "Files and media", count: media.length }]} />
-            {tab === "comms" && (!comms.length ? <div className="pb-5 text-[14px] text-slate-500">Quotes and invoices you send, and what the client does with them, show here.</div> : (
-              <ul className="space-y-2.5 pb-5">{comms.map((a: any) => <li key={a.id} className="text-[14px]"><div className="text-slate-800">{a.text}</div><div className="text-[12px] text-slate-500">{fmtWhen(a.at)}{a.who ? ` · ${a.who}` : ""}</div></li>)}</ul>
+            {tab === "comms" && (!comms.length ? <div className="pb-5 text-[14px] text-[var(--crm-muted)]">Quotes and invoices you send, and what the client does with them, show here.</div> : (
+              <ul className="space-y-2.5 pb-5">{comms.map((a: any) => <li key={a.id} className="text-[14px]"><div className="text-[var(--crm-ink)]">{a.text}</div><div className="text-[12px] text-[var(--crm-muted)]">{fmtWhen(a.at)}{a.who ? ` · ${a.who}` : ""}</div></li>)}</ul>
             ))}
-            {tab === "files" && (!media.length ? <div className="pb-5 text-[14px] text-slate-500">Images on this client&apos;s requests and quotes show here.</div> : (
-              <div className="flex flex-wrap gap-3 pb-5">{media.map((m: any) => <Link key={m.url} href={m.href} className="block w-28 text-[12px] text-slate-500"><img src={m.url} alt="" className="h-28 w-28 rounded-md border object-cover" />{m.label}</Link>)}</div>
+            {tab === "files" && (!media.length ? <div className="pb-5 text-[14px] text-[var(--crm-muted)]">Images on this client&apos;s requests and quotes show here.</div> : (
+              <div className="flex flex-wrap gap-3 pb-5">{media.map((m: any) => <Link key={m.url} href={m.href} className="block w-28 text-[12px] text-[var(--crm-muted)]"><img src={m.url} alt="" className="h-28 w-28 rounded-md border object-cover" />{m.label}</Link>)}</div>
             ))}
             {tab === "info" && (
               <div className="space-y-6 pb-5">
-                <Section title="Properties" pad={false} actions={<button onClick={() => setEdit(true)} title="Add or change properties" aria-label="Add property" className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--crm-line)] text-[var(--crm-accent)] hover:bg-[#EEECE7]"><Plus size={18} /></button>}>
+                <Section title="Properties" pad={false} actions={<IconBtn label="Add property" onClick={() => setEdit(true)}><Plus size={20} /></IconBtn>}>
                   {c.properties.length ? c.properties.map((p: any, i: number) => (
-                    <div key={p.id} className="border-t border-[var(--crm-line)] px-4 py-3 text-[14px] first:border-t-0 sm:px-6">
-                      <a target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr(p))}`} className="font-semibold text-[var(--crm-ink)] underline">{addr(p)}</a>
+                    <div key={p.id} className="border-t border-[var(--crm-line)] px-4 py-3 text-[14px] leading-[18px]">
+                      <a target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr(p))}`} className="font-bold text-[var(--crm-ink)] underline">{addr(p)}</a>
                       <div className="text-[var(--crm-muted)]">{i === 0 ? "Primary address" : "Property"}</div>
                       {p.notes && <div className="mt-1 text-[13px] text-amber-800">{p.notes}</div>}
                     </div>
-                  )) : <div className="px-4 pb-4 text-[14px] text-[var(--crm-muted)] sm:px-6">No properties yet. <button className="crm-link" onClick={() => setEdit(true)}>Add a property</button></div>}
-                  {c.billing?.street1 && <div className="border-t border-[var(--crm-line)] px-4 py-3 text-[14px] sm:px-6"><div className="font-semibold text-[var(--crm-ink)]">{addr(c.billing)}</div><div className="text-[var(--crm-muted)]">Billing address</div></div>}
+                  )) : <div className="px-4 pb-4 text-[14px] text-[var(--crm-muted)]">No properties yet. <button className="crm-link" onClick={() => setEdit(true)}>Add a property</button></div>}
+                  {c.billing?.street1 && <div className="border-t border-[var(--crm-line)] px-4 py-3 text-[14px] leading-[18px]"><div className="font-bold text-[var(--crm-ink)]">{addr(c.billing)}</div><div className="text-[var(--crm-muted)]">Billing address</div></div>}
                 </Section>
                 {(c.contacts ?? []).length > 0 && (
                   <div><h3 className="mb-2 text-[16px] font-extrabold text-[var(--crm-ink)]">Contacts</h3>
-                    <ul className="divide-y divide-[var(--crm-line)] rounded-lg border border-[var(--crm-line)]">{c.contacts.map((x: any) => <li key={x.id} className="flex flex-wrap gap-x-4 px-3 py-2 text-[14px]"><b>{x.name}</b>{x.role && <span className="text-slate-500">{x.role}</span>}{x.phone && <a href={`tel:${x.phone}`} className="hover:underline">{x.phone}</a>}{x.email && <a href={`mailto:${x.email}`} className="hover:underline">{x.email}</a>}</li>)}</ul>
+                    <ul className="divide-y divide-[var(--crm-line)] rounded-lg border border-[var(--crm-line)]">{c.contacts.map((x: any) => <li key={x.id} className="flex flex-wrap gap-x-4 px-3 py-2 text-[14px]"><b>{x.name}</b>{x.role && <span className="text-[var(--crm-muted)]">{x.role}</span>}{x.phone && <a href={`tel:${x.phone}`} className="hover:underline">{x.phone}</a>}{x.email && <a href={`mailto:${x.email}`} className="hover:underline">{x.email}</a>}</li>)}</ul>
                   </div>
                 )}
-                <div>
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h3 className="text-[16px] font-extrabold text-[var(--crm-ink)]">Work overview</h3>
-                    <div className="flex flex-wrap gap-2">
+                <Section title="Work overview" pad={false} actions={<IconBtn label="Add a new work item" href={`/crm/quotes/new?client=${c.id}`}><Plus size={20} /></IconBtn>}>
+                  <div className="px-4 pb-4"><div className="flex flex-wrap gap-2">
                       <FilterPill label="Status" value={workStatus} onChange={setWorkStatus} options={[{ id: "active", label: "Active" }, { id: "all", label: "All" }]} />
-                      {(["all", "request", "quote", "job", "invoice"] as const).map((k) => <button key={k} onClick={() => setWork(k)} className={`rounded-full border px-3 py-1.5 text-[13px] font-semibold ${work === k ? "border-[#1D4380] bg-[#E6ECF6] text-[#0B1F3D]" : "border-[#CFD3DA] text-slate-600"}`}>{k === "all" ? "All" : `${KIND[k].label}s (${count(k)})`}</button>)}
-                    </div>
-                  </div>
-                  <div className="rounded-lg border border-[var(--crm-line)]">
-                    <Table rows={items} href={(x) => x.href} empty={workStatus === "active" ? "Nothing open. Switch Status to All to see past work." : "No work yet."} columns={[
-                      { key: "label", label: "Item", render: (x) => <span className="flex items-center gap-2.5"><KindIcon kind={x.kind} size={26} /><span><span className="block font-semibold text-slate-900">{x.label}</span><span className="text-[12.5px] text-slate-500">{x.sub}</span></span></span> },
+                      {(["request", "quote", "job", "invoice"] as const).map((k) => { const I = KIND[k].icon; return <button key={k} onClick={() => setWork(work === k ? "all" : k)} title={`${count(k)}`} className={`inline-flex h-10 items-center gap-2 rounded-[20px] border border-[var(--crm-line)] px-4 text-[14px] leading-[18px] text-[var(--crm-ink)] ${work === k ? "bg-[#DCDAD5]" : "bg-white hover:border-[#B8BFC3]"}`}><I size={24} strokeWidth={1.5} style={{ color: KIND[k].color }} />{KIND[k].label}s</button>; })}
+                    </div></div>
+                  <Table headBold rows={items} href={(x) => x.href} empty={workStatus === "active" ? "Nothing open. Switch Status to All to see past work." : "No work yet."} columns={[
+                      { key: "label", label: "Item", render: (x) => <span className="flex items-start gap-2"><KindIcon kind={x.kind} size={24} plain /><span><span className="block font-bold">{x.label}</span><span className="block leading-[18px] text-[var(--crm-muted)]">{x.sub}</span></span></span> },
                       { key: "date", label: "Date", render: (x) => fmtDate(x.date) },
                       { key: "status", label: "Status", render: (x) => <StatusPill v={x.view} /> },
                       { key: "amount", label: "Amount", align: "right", render: (x) => (x.amount != null ? fmt$(x.amount) : "") },
                     ]} />
-                  </div>
-                </div>
-                <div>
-                  <div className="mb-2 flex items-center justify-between"><h3 className="text-[16px] font-extrabold text-[var(--crm-ink)]">Billing history</h3><Btn small href={`/crm/payments/collect?client=${c.id}`}>Collect Payment</Btn></div>
-                  <div className="rounded-lg border border-[var(--crm-line)]">
-                    <Table rows={[...d.invoices.map((i: any) => ({ ...i, _k: "inv", _date: i.issueDate || i.createdAt.slice(0, 10) })), ...d.payments.map((p: any) => ({ ...p, _k: "pay", _date: p.date }))].sort((a, b) => b._date.localeCompare(a._date))} empty="No invoices or payments yet."
+                </Section>
+                <Section title="Billing history" pad={false} actions={<Btn href={`/crm/payments/collect?client=${c.id}`}>Collect Payment</Btn>}>
+                  <div>
+                    <Table headBold rows={[...d.invoices.map((i: any) => ({ ...i, _k: "inv", _date: i.issueDate || i.createdAt.slice(0, 10) })), ...d.payments.map((p: any) => ({ ...p, _k: "pay", _date: p.date }))].sort((a, b) => b._date.localeCompare(a._date))} empty="No invoices or payments yet."
                       href={(x: any) => (x._k === "inv" ? `/crm/invoices/${x.id}` : x.invoiceId ? `/crm/invoices/${x.invoiceId}` : "/crm/payments")} columns={[
                       { key: "_date", label: "Date", render: (x: any) => fmtDate(x._date) },
-                      { key: "type", label: "Type", render: (x: any) => x._k === "inv" ? <span>Invoice #{x.num} <span className="text-slate-500">{x.subject}</span></span> : <span>{x.amount < 0 ? "Refund" : "Payment"} <span className="text-slate-500">{METHOD_LABEL[x.method] || x.method}{x.status === "pending" ? " · pending" : x.status === "failed" ? " · failed" : ""}</span></span> },
+                      { key: "type", label: "Type", render: (x: any) => x._k === "inv" ? <span>Invoice #{x.num} <span className="text-[var(--crm-muted)]">{x.subject}</span></span> : <span>{x.amount < 0 ? "Refund" : "Payment"} <span className="text-[var(--crm-muted)]">{METHOD_LABEL[x.method] || x.method}{x.status === "pending" ? " · pending" : x.status === "failed" ? " · failed" : ""}</span></span> },
                       { key: "status", label: "", render: (x: any) => (x._k === "inv" ? <StatusPill v={x.view} /> : null) },
                       { key: "amount", label: "Total", align: "right", render: (x: any) => (x._k === "inv" ? fmt$(x.total) : <span className="text-emerald-700">-{fmt$(x.amount)}</span>) },
                     ]} />
                   </div>
-                </div>
-                <div>
-                  <div className="mb-2 flex items-center justify-between"><h3 className="text-[16px] font-extrabold text-[var(--crm-ink)]">Schedule</h3><Btn small href={`/crm/jobs/new?client=${c.id}`}>New Job</Btn></div>
+                </Section>
+                <Section title="Client schedule" pad={!upcoming.length} actions={<IconBtn label="Add scheduled item" href={`/crm/jobs/new?client=${c.id}`}><Plus size={20} /></IconBtn>}>
                   {!upcoming.length ? <Dashed text="No upcoming visits for this client." /> : (
-                    <ul className="divide-y divide-[var(--crm-line)] rounded-lg border border-[var(--crm-line)]">{upcoming.slice(0, 10).map((v: any) => <li key={v.id}><Link href={v.jobId ? `/crm/jobs/${v.jobId}` : "/crm/schedule"} className="flex justify-between gap-3 px-3 py-2 text-[14px] hover:bg-slate-50"><span className="font-semibold">{v.title}</span><span className="text-slate-600">{fmtDate(v.date, true)} · {timeRange(v.startTime, v.endTime)}</span></Link></li>)}</ul>
+                    <ul className="divide-y divide-[var(--crm-line)] border-t border-[var(--crm-line)]">{upcoming.slice(0, 10).map((v: any) => <li key={v.id}><Link href={v.jobId ? `/crm/jobs/${v.jobId}` : "/crm/schedule"} className="flex justify-between gap-3 px-4 py-3 text-[14px] hover:bg-[#EEECE7]"><span className="font-bold">{v.title}</span><span>{fmtDate(v.date, true)} · {timeRange(v.startTime, v.endTime)}</span></Link></li>)}</ul>
                   )}
-                </div>
+                </Section>
               </div>
             )}
           </div>
         </div>
 
         <div className="space-y-5">
-          <Section title="Overview">
-            <dl className="text-[14px]">
-              <div className="flex justify-between border-b border-[var(--crm-line)] py-2"><dt className="text-slate-600">Lifetime value</dt><dd className="font-bold">{fmt$(d.lifetime)}</dd></div>
-              <div className="flex justify-between border-b border-[var(--crm-line)] py-2"><dt className="text-slate-600">Total paid</dt><dd className="font-bold">{fmt$(d.paid)}</dd></div>
-              <div className="flex justify-between py-2"><dt className="text-slate-600">Current balance</dt><dd className={`font-bold ${d.balance > 0.004 ? "text-rose-600" : ""}`}>{fmt$(d.balance)}</dd></div>
-            </dl>
-          </Section>
+          <article className="rounded-lg border border-[var(--crm-line)] bg-white p-4">
+            <div className="text-[16px] font-bold leading-[21px] text-[var(--crm-ink)]">Overview</div>
+            {([["Lifetime value", d.lifetime, ""], ["Total paid", d.paid, ""], ["Current balance", d.balance, `/crm/clients/${c.id}/statement`]] as [string, number, string][]).map(([k, v, h]) => (
+              <div key={k} className="mt-4">
+                {h ? <Link href={h} className={`block text-[24px] font-bold leading-[27px] hover:underline ${v > 0.004 && k === "Current balance" ? "text-[#D24232]" : "text-[var(--crm-ink)]"}`}>{fmt$(v)}</Link> : <div className="text-[24px] font-bold leading-[27px] text-[var(--crm-ink)]">{fmt$(v)}</div>}
+                <div className="text-[12px] leading-[14px] text-[var(--crm-muted)]">{k}</div>
+              </div>
+            ))}
+          </article>
           <Section title="Bin">
             {bins.bin ? (
               <div>
                 <div className="crm-display text-[34px] font-extrabold leading-none text-[var(--crm-ink)]">{bins.bin}</div>
-                <div className="mt-1 text-[12.5px] text-slate-500">{bins.source === "typed" ? "Typed on this client" : "From the app's customer records"}{bins.bins.length > 1 ? ` · also listed: ${bins.bins.filter((b: string) => b !== bins.bin).join(", ")}` : ""}</div>
+                <div className="mt-1 text-[12px] text-[var(--crm-muted)]">{bins.source === "typed" ? "Typed on this client" : "From the app's customer records"}{bins.bins.length > 1 ? ` · also listed: ${bins.bins.filter((b: string) => b !== bins.bin).join(", ")}` : ""}</div>
               </div>
             ) : <Dashed text="No bin on file." action={<Btn small onClick={() => setEdit(true)}>Add bin number</Btn>} />}
           </Section>
-          <Section title="Tags" actions={<Btn small onClick={() => setEdit(true)}>Edit</Btn>}>
-            {c.tags.length ? <div className="flex flex-wrap gap-1.5">{c.tags.map((t: string) => <Pill key={t} tone="blue">{t}</Pill>)}</div> : <div className="text-[14px] text-slate-500">No tags.</div>}
+          <Section title="Tags" actions={<IconBtn label="Add tag" onClick={() => setEdit(true)}><Plus size={20} /></IconBtn>}>
+            {c.tags.length ? <div className="flex flex-wrap gap-1.5">{c.tags.map((t: string) => <Tag key={t}>{t}</Tag>)}</div> : <div className="text-[14px] leading-[18px] text-[var(--crm-muted)]">This client has no tags</div>}
           </Section>
-          {c.notes && <Section title="Internal notes"><p className="whitespace-pre-line text-[14px] text-slate-700">{c.notes}</p></Section>}
+          {c.notes && <Section title="Internal notes"><p className="whitespace-pre-line text-[14px] text-[var(--crm-text)]">{c.notes}</p></Section>}
           <NotesPanel items={d.activity} clientId={c.id} onAdded={reload} />
         </div>
       </div>

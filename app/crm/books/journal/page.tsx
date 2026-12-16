@@ -29,13 +29,13 @@ export default function Journal() {
           { key: "num", label: "#", render: (j) => j.num, sort: (j) => j.num },
           { key: "date", label: "Date", render: (j) => fmtDate(j.date, true), sort: (j) => j.date },
           { key: "accounts", label: "Accounts", render: (j) => j.names },
-          { key: "memo", label: "Memo", render: (j) => <span className="text-slate-500">{j.memo}</span>, hideSm: true },
+          { key: "memo", label: "Memo", render: (j) => <span className="text-[var(--crm-muted)]">{j.memo}</span>, hideSm: true },
           { key: "total", label: "Amount", align: "right", render: (j) => fmt$(j.total), sort: (j) => j.total },
         ]} />}
         {tab === "transfers" && <Table<any> rows={data.transfers} empty="No transfers." columns={[
           { key: "date", label: "Date", render: (t) => fmtDate(t.date, true), sort: (t) => t.date },
           { key: "from", label: "From", render: (t) => t.fromName }, { key: "to", label: "To", render: (t) => t.toName },
-          { key: "memo", label: "Memo", render: (t) => <span className="text-slate-500">{t.memo}</span>, hideSm: true },
+          { key: "memo", label: "Memo", render: (t) => <span className="text-[var(--crm-muted)]">{t.memo}</span>, hideSm: true },
           { key: "amount", label: "Amount", align: "right", render: (t) => fmt$(t.amount), sort: (t) => t.amount },
           { key: "x", label: "", align: "right", render: (t) => <Btn small kind="ghost" onClick={del("transfers", t.id)}>Delete</Btn> },
         ]} />}
@@ -43,7 +43,7 @@ export default function Journal() {
           { key: "date", label: "Date", render: (t) => fmtDate(t.date, true), sort: (t) => t.date },
           { key: "acc", label: "Into", render: (t) => t.accountName },
           { key: "n", label: "Payments", render: (t) => t.paymentIds.length },
-          { key: "memo", label: "Memo", render: (t) => <span className="text-slate-500">{t.memo}</span>, hideSm: true },
+          { key: "memo", label: "Memo", render: (t) => <span className="text-[var(--crm-muted)]">{t.memo}</span>, hideSm: true },
           { key: "x", label: "", align: "right", render: (t) => <Btn small kind="ghost" onClick={del("deposits", t.id)}>Delete</Btn> },
         ]} />}
         {tab === "taxpays" && <Table<any> rows={data.taxpays} empty="No sales tax payments." columns={[

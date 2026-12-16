@@ -45,7 +45,7 @@ export default function JobsPage() {
     <div>
       <ListHead title="Jobs" actions={<>
         <Btn kind="primary" href="/crm/jobs/new">New Job</Btn>
-        <MoreBtn items={[
+        <MoreBtn label="More Actions" items={[
           { label: "Batch create invoices", onClick: () => set("requires_invoicing") },
           { label: "Export to CSV", onClick: () => downloadCsv("jobs.csv", [["Job", "Client", "Title", "Property", "Next visit", "Status", "Total"], ...rows.map((j) => [j.num, j.clientName, j.title, j.address, j.nextVisit, j.view.label, j.total])]) },
         ]} />
@@ -71,12 +71,12 @@ export default function JobsPage() {
         search={<SearchBox value={q} onChange={setQ} placeholder="Search jobs…" />} />
       <div>
         <Table rows={rows} href={(j) => `/crm/jobs/${j.id}`} selectable={f === "requires_invoicing" ? { selected: sel, onChange: setSel } : undefined} empty="No jobs match." initialSort={{ key: "num", dir: -1 }} columns={[
-          { key: "clientName", label: "Client", render: (j) => <span className="font-semibold text-slate-900">{j.clientName}</span> },
-          { key: "num", label: "Job number", sort: (j) => j.num, render: (j) => <div><div className="font-semibold">#{j.num}</div><div className="text-[13px] text-slate-500">{j.title}</div></div> },
-          { key: "address", label: "Property", hideSm: true, render: (j) => <span className="text-slate-600">{j.address}</span> },
-          { key: "nextVisit", label: "Schedule", hideSm: true, sort: (j) => j.nextVisit || "9", render: (j) => j.nextVisit ? <span>{fmtDate(j.nextVisit)}<span className="block text-[12px] text-slate-500">{j.kind === "recurring" ? `Recurring · ${j.doneCount}/${j.visitCount} visits` : `${j.visitCount} visit${j.visitCount === 1 ? "" : "s"}`}</span></span> : <span className="text-slate-400">{j.visitCount ? "All visits done" : "Not scheduled"}</span> },
+          { key: "clientName", label: "Client", render: (j) => <b className="font-bold">{j.clientName}</b> },
+          { key: "num", label: "Job number", sort: (j) => j.num, render: (j) => <div className="leading-[18px]"><div>#{j.num}</div><div>{j.title}</div></div> },
+          { key: "address", label: "Property", hideSm: true, render: (j) => <span>{j.address}</span> },
+          { key: "nextVisit", label: "Schedule", hideSm: true, sort: (j) => j.nextVisit || "9", render: (j) => j.nextVisit ? <span>{fmtDate(j.nextVisit)}<span className="block text-[12px] text-[var(--crm-muted)]">{j.kind === "recurring" ? `Recurring · ${j.doneCount}/${j.visitCount} visits` : `${j.visitCount} visit${j.visitCount === 1 ? "" : "s"}`}</span></span> : <span className="text-[var(--crm-muted)]">{j.visitCount ? "All visits done" : "Not scheduled"}</span> },
           { key: "status", label: "Status", sort: (j) => j.view.label, render: (j) => <StatusPill v={j.view} /> },
-          { key: "total", label: "Total", align: "right", sort: (j) => j.total, render: (j) => fmt$(j.total) },
+          { key: "total", label: "Total", align: "right", sort: (j) => j.total, render: (j) => <b className="font-bold">{fmt$(j.total)}</b> },
         ]} />
       </div>
     </div>

@@ -88,20 +88,21 @@ export const hours = (min: number) => `${Math.floor(min / 60)}h ${String(Math.ro
 
 /* ---------- Pieces ---------- */
 
-const TONES: Record<string, [string, string]> = {
-  gray: ["bg-slate-100", "bg-slate-400"],
-  blue: ["bg-sky-100/70", "bg-sky-600"],
-  amber: ["bg-amber-100/70", "bg-amber-500"],
-  green: ["bg-emerald-100/70", "bg-emerald-600"],
-  red: ["bg-rose-100/70", "bg-rose-600"],
-  purple: ["bg-violet-100/70", "bg-violet-600"],
-  teal: ["bg-teal-100/70", "bg-teal-600"],
+// Jobber's status colors: [background, text, dot].
+const TONES: Record<string, [string, string, string]> = {
+  gray: ["#EEF1F2", "#032B3A", "#8E9EA5"],
+  blue: ["#E2F1FD", "#225C8C", "#3E92D6"],
+  amber: ["#F5F0D1", "#645916", "#C9B22F"],
+  green: ["#E7F0E5", "#1A430F", "#4C9A2A"],
+  red: ["#FAECEA", "#7A0C00", "#D24232"],
+  purple: ["#EEE9F9", "#3F2A7A", "#8662D6"],
+  teal: ["#E1F3F1", "#0F4F47", "#2A9C8C"],
 };
-export const DOT: Record<string, string> = { gray: "#94A3B8", blue: "#0284C7", amber: "#F59E0B", green: "#059669", red: "#E11D48", purple: "#7C3AED", teal: "#0D9488" };
+export const DOT: Record<string, string> = Object.fromEntries(Object.entries(TONES).map(([k, v]) => [k, v[2]]));
 /** Status pill: tinted, with a colored dot, like every status in the app. */
 export function Pill({ tone = "gray", children }: { tone?: string; children: ReactNode }) {
-  const [bg, dot] = TONES[tone] ?? TONES.gray;
-  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap h-6 rounded-full pl-2 pr-2.5 text-[12px] font-medium text-slate-800 ${bg}`}><span className={`h-2 w-2 rounded-full ${dot}`} />{children}</span>;
+  const [bg, fg, dot] = TONES[tone] ?? TONES.gray;
+  return <span className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-[12px] leading-3" style={{ background: bg, color: fg }}><span className="h-2 w-2 rounded-full" style={{ background: dot }} />{children}</span>;
 }
 export const StatusPill = ({ v }: { v?: { label: string; tone: string } }) => (v ? <Pill tone={v.tone}>{v.label}</Pill> : null);
 
@@ -122,11 +123,11 @@ export function Card({ title, actions, children, className = "", pad = true }: {
 export function PageHead({ title, sub, actions, back }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; back?: { href: string; label: string } }) {
   return (
     <div className="mb-5">
-      {back && <Link href={back.href} className="mb-2 inline-flex items-center gap-1 text-[13.5px] font-semibold text-slate-500 hover:text-slate-800">← Back to {back.label}</Link>}
+      {back && <Link href={back.href} className="mb-2 inline-flex items-center gap-1 text-[14px] font-semibold text-[var(--crm-muted)] hover:text-[var(--crm-ink)]">← Back to {back.label}</Link>}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[28px] font-black leading-[1.08] sm:text-[36px]">{title}</h1>
-          {sub && <div className="mt-1 text-[14px] text-slate-500">{sub}</div>}
+          {sub && <div className="mt-1 text-[14px] text-[var(--crm-muted)]">{sub}</div>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2 print:hidden">{actions}</div>}
       </div>
@@ -153,9 +154,9 @@ export function Btn({ children, onClick, href, kind = "secondary", small, disabl
 export function Stat({ label, value, sub, href, tone }: { label: string; value: ReactNode; sub?: ReactNode; href?: string; tone?: "red" | "green" | "amber" }) {
   const body = (
     <div className={`h-full rounded-lg border border-[var(--crm-line)] bg-white p-4 ${href ? "transition hover:border-slate-300 hover:shadow-md" : ""}`}>
-      <div className="text-[13.5px] font-bold text-slate-700">{label}</div>
-      <div className={`crm-display mt-1 text-[24px] font-extrabold ${tone === "red" ? "text-rose-600" : tone === "green" ? "text-emerald-600" : tone === "amber" ? "text-amber-600" : "text-slate-900"}`}>{value}</div>
-      {sub && <div className="mt-0.5 text-[12.5px] text-slate-500">{sub}</div>}
+      <div className="text-[14px] font-bold text-[var(--crm-text)]">{label}</div>
+      <div className={`crm-display mt-1 text-[24px] font-extrabold ${tone === "red" ? "text-rose-600" : tone === "green" ? "text-emerald-600" : tone === "amber" ? "text-amber-600" : "text-[var(--crm-ink)]"}`}>{value}</div>
+      {sub && <div className="mt-0.5 text-[12px] text-[var(--crm-muted)]">{sub}</div>}
     </div>
   );
   return href ? <Link href={href} className="block">{body}</Link> : body;
@@ -164,21 +165,21 @@ export function Stat({ label, value, sub, href, tone }: { label: string; value: 
 export function Empty({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
   return (
     <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
-      <div className="text-[15px] font-bold text-slate-700">{title}</div>
-      {text && <div className="mx-auto mt-1 max-w-md text-[13.5px] text-slate-500">{text}</div>}
+      <div className="text-[15px] font-bold text-[var(--crm-text)]">{title}</div>
+      {text && <div className="mx-auto mt-1 max-w-md text-[14px] text-[var(--crm-muted)]">{text}</div>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
   );
 }
 
-export const Loading = () => <div className="flex items-center gap-2 p-8 text-slate-500"><Loader2 className="animate-spin" size={18} /> Loading…</div>;
-export const ErrorBox = ({ error }: { error: string }) => (error ? <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[13.5px] text-rose-700">{error}</div> : null);
+export const Loading = () => <div className="flex items-center gap-2 p-8 text-[var(--crm-muted)]"><Loader2 className="animate-spin" size={18} /> Loading…</div>;
+export const ErrorBox = ({ error }: { error: string }) => (error ? <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[14px] text-rose-700">{error}</div> : null);
 
 /* ---------- Table ---------- */
 
 export type Column<T> = { key: string; label: string; render?: (r: T) => ReactNode; sort?: (r: T) => string | number; align?: "right" | "left"; className?: string; hideSm?: boolean };
-export function Table<T extends { id?: string }>({ rows, columns, href, onRow, empty = "Nothing here yet.", initialSort, footer, selectable }: {
-  rows: T[]; columns: Column<T>[]; href?: (r: T) => string; onRow?: (r: T) => void; empty?: string; initialSort?: { key: string; dir: 1 | -1 }; footer?: ReactNode;
+export function Table<T extends { id?: string }>({ rows, columns, href, onRow, empty = "Nothing here yet.", initialSort, footer, selectable, headBold }: {
+  headBold?: boolean; rows: T[]; columns: Column<T>[]; href?: (r: T) => string; onRow?: (r: T) => void; empty?: string; initialSort?: { key: string; dir: 1 | -1 }; footer?: ReactNode;
   selectable?: { selected: Set<string>; onChange: (s: Set<string>) => void };
 }) {
   const [sort, setSort] = useState(initialSort);
@@ -190,7 +191,7 @@ export function Table<T extends { id?: string }>({ rows, columns, href, onRow, e
     const get = col?.sort ?? ((r: any) => r[sort.key]);
     return [...rows].sort((a, b) => { const x = get(a) ?? "", y = get(b) ?? ""; return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });
   }, [rows, sort, columns]);
-  if (!rows.length) return <div className="px-4 py-10 text-center text-[14px] text-slate-500">{empty}</div>;
+  if (!rows.length) return <div className="px-4 py-10 text-center text-[14px] text-[var(--crm-muted)]">{empty}</div>;
   const sel = selectable;
   return (
     <div className="overflow-x-auto">
@@ -199,8 +200,8 @@ export function Table<T extends { id?: string }>({ rows, columns, href, onRow, e
           <tr className="border-b border-[var(--crm-line)] text-left text-[14px] text-[var(--crm-text)]">
             {sel && <th className="w-8 px-3 py-2"><input type="checkbox" checked={sel.selected.size === rows.length} onChange={(e) => sel.onChange(new Set(e.target.checked ? rows.map((r) => r.id!) : []))} /></th>}
             {columns.map((c) => (
-              <th key={c.key} className={`whitespace-nowrap px-4 py-3 font-normal ${c.align === "right" ? "text-right" : ""} ${c.hideSm ? "hidden md:table-cell" : ""}`}>
-                <button className="inline-flex items-center gap-0.5 hover:text-slate-800" onClick={() => setSort((s) => ({ key: c.key, dir: s?.key === c.key ? (-s.dir as 1 | -1) : 1 }))}>
+              <th key={c.key} className={`whitespace-nowrap ${headBold ? "px-4" : "px-2"} ${headBold ? "py-3 font-bold leading-6" : "pb-[13px] pt-0 font-normal leading-[18px]"} ${c.align === "right" ? "text-right" : ""} ${c.hideSm ? "hidden md:table-cell" : ""}`}>
+                <button className="inline-flex items-center gap-0.5 hover:text-[var(--crm-ink)]" onClick={() => setSort((s) => ({ key: c.key, dir: s?.key === c.key ? (-s.dir as 1 | -1) : 1 }))}>
                   {c.label}{sort?.key === c.key && (sort.dir === 1 ? <ChevronUp size={12} /> : <ChevronDown size={12} />)}
                 </button>
               </th>
@@ -215,7 +216,7 @@ export function Table<T extends { id?: string }>({ rows, columns, href, onRow, e
                 onClick={(e) => { if ((e.target as HTMLElement).closest("a,button,input,select,label")) return; if (onRow) onRow(r); else if (link) { if (e.metaKey || e.ctrlKey) window.open(link, "_blank"); else router.push(link); } }}>
                 {sel && <td className="px-3 py-4"><input type="checkbox" checked={sel.selected.has(r.id!)} onChange={(e) => { const s = new Set(sel.selected); e.target.checked ? s.add(r.id!) : s.delete(r.id!); sel.onChange(s); }} /></td>}
                 {columns.map((c) => (
-                  <td key={c.key} className={`px-4 py-4 align-middle ${c.align === "right" ? "text-right tabular-nums" : ""} ${c.hideSm ? "hidden md:table-cell" : ""} ${c.className ?? ""}`}>
+                  <td key={c.key} className={`${headBold ? "px-4" : "px-2"} py-4 align-top ${c.align === "right" ? "text-right tabular-nums" : ""} ${c.hideSm ? "hidden md:table-cell" : ""} ${c.className ?? ""}`}>
                     {c.render ? c.render(r) : String((r as any)[c.key] ?? "")}
                   </td>
                 ))}
@@ -235,7 +236,7 @@ export function Chips({ options, value, onChange }: { options: { id: string; lab
   return (
     <div className="flex flex-wrap gap-1.5">
       {options.map((o) => (
-        <button key={o.id} onClick={() => onChange(o.id)} className={`rounded-full border px-3 py-1 text-[13px] font-semibold transition ${value === o.id ? "crm-accent-border crm-accent-soft crm-accent-text" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}>
+        <button key={o.id} onClick={() => onChange(o.id)} className={`rounded-full border px-3 py-1 text-[13px] font-semibold transition ${value === o.id ? "crm-accent-border crm-accent-soft crm-accent-text" : "border-slate-200 bg-white text-[var(--crm-text)] hover:border-slate-300"}`}>
           {o.label}{o.count != null && <span className="ml-1 opacity-60">{o.count}</span>}
         </button>
       ))}
@@ -246,8 +247,8 @@ export function Chips({ options, value, onChange }: { options: { id: string; lab
 export function SearchBox({ value, onChange, placeholder = "Search" }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
     <label className="relative block">
-      <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-3 text-[14px]" />
+      <Search size={20} strokeWidth={1.75} className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--crm-text)]" />
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="h-[50px] w-full rounded-lg border border-[var(--crm-line)] bg-white pl-[41px] pr-4 text-[14px] text-[var(--crm-ink)] placeholder:text-[var(--crm-muted)]" />
     </label>
   );
 }
@@ -258,9 +259,9 @@ export const inputCls = "w-full rounded-lg border border-[#CFD3DA] bg-white px-4
 export function Field({ label, children, hint, className = "" }: { label: string; children: ReactNode; hint?: ReactNode; className?: string }) {
   return (
     <label className={`block ${className}`}>
-      <span className="mb-1 block text-[12.5px] font-semibold text-slate-600">{label}</span>
+      <span className="mb-1 block text-[12px] font-semibold text-[var(--crm-text)]">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-[12px] text-slate-500">{hint}</span>}
+      {hint && <span className="mt-1 block text-[12px] text-[var(--crm-muted)]">{hint}</span>}
     </label>
   );
 }
@@ -288,7 +289,7 @@ export function Select({ value, onValue, options, className = "", placeholder }:
 }
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode }) {
   return (
-    <label className="inline-flex cursor-pointer items-center gap-2 text-[14px] text-slate-700">
+    <label className="inline-flex cursor-pointer items-center gap-2 text-[14px] text-[var(--crm-text)]">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4" />{label}
     </label>
   );
@@ -308,8 +309,8 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" className={`flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"}`}>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
-          <h3 className="text-[16px] font-bold text-slate-900">{title}</h3>
-          <button aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X size={18} /></button>
+          <h3 className="text-[16px] font-bold text-[var(--crm-ink)]">{title}</h3>
+          <button aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 text-[var(--crm-muted)] hover:bg-slate-100"><X size={18} /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</div>}
@@ -364,9 +365,9 @@ export function Menu({ label, items, align = "right", primary }: { primary?: boo
 
 export function Tabs({ tabs, value, onChange }: { tabs: { id: string; label: string; count?: number }[]; value: string; onChange: (v: string) => void }) {
   return (
-    <div className="mb-4 flex gap-4 overflow-x-auto border-b border-[var(--crm-line)]">
+    <div className="mb-4 flex gap-6 overflow-x-auto border-b border-[var(--crm-line)]">
       {tabs.map((t) => (
-        <button key={t.id} onClick={() => onChange(t.id)} className={`-mb-px h-10 whitespace-nowrap rounded-t-lg border-b-[3px] px-2 text-[16px] font-semibold ${value === t.id ? "crm-accent-border text-[var(--crm-ink)]" : "border-transparent text-[var(--crm-muted)] hover:bg-[#EEECE7] hover:text-[var(--crm-ink)]"}`}>
+        <button key={t.id} onClick={() => onChange(t.id)} className={`-mb-px h-10 whitespace-nowrap rounded-t-lg border-b-[3px] px-2 py-1 text-[16px] font-semibold leading-6 ${value === t.id ? "crm-accent-border text-[var(--crm-ink)]" : "border-transparent text-[var(--crm-muted)] hover:bg-[#EEECE7] hover:text-[var(--crm-ink)]"}`}>
           {t.label}{t.count != null && <span className="ml-1 text-[12px] opacity-60">{t.count}</span>}
         </button>
       ))}
@@ -378,7 +379,7 @@ export function KV({ rows }: { rows: [ReactNode, ReactNode][] }) {
   return (
     <dl className="divide-y divide-[var(--crm-line)] text-[14px]">
       {rows.filter(([, v]) => v !== undefined && v !== null && v !== "").map(([k, v], i) => (
-        <div key={i} className="flex justify-between gap-4 py-2.5"><dt className="text-slate-600">{k}</dt><dd className="text-right font-semibold text-slate-900">{v}</dd></div>
+        <div key={i} className="flex justify-between gap-4 py-2.5"><dt className="text-[var(--crm-text)]">{k}</dt><dd className="text-right font-semibold text-[var(--crm-ink)]">{v}</dd></div>
       ))}
     </dl>
   );

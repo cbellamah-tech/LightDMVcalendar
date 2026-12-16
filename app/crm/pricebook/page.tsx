@@ -35,8 +35,8 @@ export default function PricebookPage() {
         </>} search={<SearchBox value={q} onChange={setQ} placeholder={`Search ${noun.toLowerCase()}s...`} />} />
         <div className="-mx-5">
           <Table rows={rows} onRow={(i) => setEdit(i)} empty={`No ${noun.toLowerCase()}s yet. Add what you sell so quotes and invoices fill in with one tap.`} columns={[
-            { key: "name", label: "Name", render: (i: Item) => <div className="flex items-center gap-3">{i.imageUrl && <img src={i.imageUrl} alt="" className="h-10 w-10 rounded object-cover" />}<div><div className="font-semibold text-slate-900">{i.name}{!i.active && <span className="ml-2"><Pill>Inactive</Pill></span>}</div>{i.description && <div className="line-clamp-2 max-w-xl text-[12.5px] text-slate-500">{i.description}</div>}</div></div> },
-            { key: "category", label: "Category", hideSm: true, render: (i: Item) => <span className="text-slate-600">{i.category}</span> },
+            { key: "name", label: "Name", render: (i: Item) => <div className="flex items-center gap-3">{i.imageUrl && <img src={i.imageUrl} alt="" className="h-10 w-10 rounded object-cover" />}<div><div className="font-semibold text-[var(--crm-ink)]">{i.name}{!i.active && <span className="ml-2"><Pill>Inactive</Pill></span>}</div>{i.description && <div className="line-clamp-2 max-w-xl text-[12px] text-[var(--crm-muted)]">{i.description}</div>}</div></div> },
+            { key: "category", label: "Category", hideSm: true, render: (i: Item) => <span className="text-[var(--crm-text)]">{i.category}</span> },
             ...(owner ? [{ key: "unitCost", label: "Cost", align: "right" as const, hideSm: true, render: (i: Item) => (i.unitCost != null ? fmt$(i.unitCost) : "") },
               { key: "markup", label: "Markup", align: "right" as const, hideSm: true, render: (i: Item) => (markup(i) != null ? `${markup(i)}%` : "") }] : []),
             { key: "unitPrice", label: "Unit price", align: "right", render: (i: Item) => <span className="font-semibold">{fmt$(i.unitPrice)}</span> },

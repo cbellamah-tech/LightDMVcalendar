@@ -65,28 +65,28 @@ export default function CollectPayment() {
         <Btn kind="primary" onClick={submit} disabled={!clientId}>{online ? <><Lock size={14} /> Charge {fmt$(total + tip)}</> : `Save Payment ${fmt$(total + tip)}`}</Btn>
       </>}>
       {!clientId ? (
-        <div className="max-w-md"><div className="mb-1.5 text-[13px] font-bold text-slate-700">Client</div><ClientPicker value={clientId} onChange={(c) => setClientId(c?.id || "")} /></div>
+        <div className="max-w-md"><div className="mb-1.5 text-[13px] font-bold text-[var(--crm-text)]">Client</div><ClientPicker value={clientId} onChange={(c) => setClientId(c?.id || "")} /></div>
       ) : !cd ? <Loading /> : (
         <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
           <div className="min-w-0">
             <div className="crm-display text-[40px] font-extrabold text-[var(--crm-ink)]">{fmt$(total + tip)}</div>
-            <div className="mb-5 text-[13.5px] text-slate-500">Account balance {fmt$(cd.balance)}</div>
+            <div className="mb-5 text-[14px] text-[var(--crm-muted)]">Account balance {fmt$(cd.balance)}</div>
             <SubHead>{quoteId ? "Deposit" : "Outstanding invoices"}</SubHead>
             {quoteId && quote && (
               <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-[var(--crm-line)] px-4 py-3 text-[14px]">
-                <div><div className="font-bold">Deposit for quote #{quote.rec.num}</div><div className="text-slate-500">Required {fmt$(quote.totals.deposit)}</div></div>
+                <div><div className="font-bold">Deposit for quote #{quote.rec.num}</div><div className="text-[var(--crm-muted)]">Required {fmt$(quote.totals.deposit)}</div></div>
                 <NumInput className="!w-32" value={onAccount} onValue={setOnAccount} />
               </div>
             )}
-            {!quoteId && (!invoices.length ? <div className="rounded-lg border border-dashed border-[#CFD3DA] p-4 text-[14px] text-slate-500">No open invoices. The payment goes on the account as a credit.</div> : (
+            {!quoteId && (!invoices.length ? <div className="rounded-lg border border-dashed border-[#CFD3DA] p-4 text-[14px] text-[var(--crm-muted)]">No open invoices. The payment goes on the account as a credit.</div> : (
               <div className="overflow-x-auto rounded-lg border border-[var(--crm-line)]">
                 <table className="w-full text-[14px]">
-                  <thead><tr className="border-b border-[var(--crm-line)] bg-[#F7F7F4] text-left text-[13px] text-slate-600"><th className="w-8 px-3 py-2" /><th className="px-3 py-2 font-semibold">Invoice</th><th className="px-3 py-2 font-semibold">Due date</th><th className="px-3 py-2 font-semibold">Status</th><th className="px-3 py-2 text-right font-semibold">Balance</th><th className="px-3 py-2 text-right font-semibold">Enter payment</th></tr></thead>
+                  <thead><tr className="border-b border-[var(--crm-line)] bg-[#F7F7F4] text-left text-[13px] text-[var(--crm-text)]"><th className="w-8 px-3 py-2" /><th className="px-3 py-2 font-semibold">Invoice</th><th className="px-3 py-2 font-semibold">Due date</th><th className="px-3 py-2 font-semibold">Status</th><th className="px-3 py-2 text-right font-semibold">Balance</th><th className="px-3 py-2 text-right font-semibold">Enter payment</th></tr></thead>
                   <tbody>{invoices.map((i: any) => (
                     <tr key={i.id} className="border-b border-[var(--crm-line)] last:border-0">
                       <td className="px-3 py-2"><input type="checkbox" aria-label={`Pay invoice ${i.num}`} checked={Number(amounts[i.id]) > 0} onChange={(e) => setAmounts({ ...amounts, [i.id]: e.target.checked ? i.balance : "" })} /></td>
-                      <td className="px-3 py-2 font-semibold">#{i.num} <span className="font-normal text-slate-500">{i.subject}</span></td>
-                      <td className="px-3 py-2 text-slate-600">{fmtDate(i.dueDate)}</td>
+                      <td className="px-3 py-2 font-semibold">#{i.num} <span className="font-normal text-[var(--crm-muted)]">{i.subject}</span></td>
+                      <td className="px-3 py-2 text-[var(--crm-text)]">{fmtDate(i.dueDate)}</td>
                       <td className="px-3 py-2"><StatusPill v={i.view} /></td>
                       <td className="px-3 py-2 text-right tabular-nums">{fmt$(i.balance)}</td>
                       <td className="px-3 py-2 text-right"><NumInput className="!w-28" value={amounts[i.id]} onValue={(v) => setAmounts({ ...amounts, [i.id]: v })} /></td>
@@ -95,7 +95,7 @@ export default function CollectPayment() {
                 </table>
               </div>
             ))}
-            {!quoteId && <div className="mt-3 flex items-center justify-between gap-3 text-[14px]"><span className="text-slate-600">Payment on the account (not on an invoice)</span><NumInput className="!w-32" value={onAccount} onValue={setOnAccount} /></div>}
+            {!quoteId && <div className="mt-3 flex items-center justify-between gap-3 text-[14px]"><span className="text-[var(--crm-text)]">Payment on the account (not on an invoice)</span><NumInput className="!w-32" value={onAccount} onValue={setOnAccount} /></div>}
           </div>
           <div className="space-y-3">
             <Float label="Payment method">
@@ -110,7 +110,7 @@ export default function CollectPayment() {
               </select>
             </Float>
             {online ? (
-              <div className="rounded-lg bg-[#F2F2EE] p-3 text-[13px] text-slate-600">
+              <div className="rounded-lg bg-[#F2F2EE] p-3 text-[13px] text-[var(--crm-text)]">
                 {method === "stripe:ach" ? "Stripe's page asks for the client's bank login or account number. Bank payments take a few days to clear and show as Pending until then." : "Stripe's secure page opens next. Type the card the client reads to you (or hand them your device). The card number never touches this app."}
                 {stripe.mode === "test" && <div className="mt-1 font-semibold text-amber-700">Stripe is in test mode: no real money moves.</div>}
               </div>

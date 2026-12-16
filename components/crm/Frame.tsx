@@ -86,8 +86,8 @@ function Inner({ children }: { children: ReactNode }) {
           <Divider />
           {boot?.me.owner && (
             <>
-              <button onClick={() => setBooksOpen((o) => !o)} className={`flex h-10 w-full items-center gap-3 rounded-lg px-2 text-[14px] font-semibold text-[var(--crm-ink)] hover:bg-black/[.04] ${m ? "justify-center px-0" : ""} ${path.startsWith("/crm/books") && m ? "bg-white" : ""}`} title="Bookkeeping">
-                <BookOpen size={20} strokeWidth={1.75} className="shrink-0 text-[var(--crm-text)]" />{!m && <><span className="flex-1 text-left">Bookkeeping</span><ChevronDown size={15} className={`text-slate-400 transition ${booksOpen ? "rotate-180" : ""}`} /></>}
+              <button onClick={() => setBooksOpen((o) => !o)} className={`flex h-10 w-full items-center gap-4 rounded-lg px-2 text-[14px] font-semibold text-[var(--crm-ink)] hover:bg-black/[.04] ${m ? "justify-center px-0" : ""} ${path.startsWith("/crm/books") && m ? "bg-white" : ""}`} title="Bookkeeping">
+                <BookOpen size={24} strokeWidth={1.5} className="shrink-0 text-[var(--crm-text)]" />{!m && <><span className="flex-1 text-left">Bookkeeping</span><ChevronDown size={15} className={`text-[var(--crm-muted)] transition ${booksOpen ? "rotate-180" : ""}`} /></>}
               </button>
               {booksOpen && !m && <div className="mb-1 ml-5 border-l border-[var(--crm-line)] pl-2">{BOOKS.map((n) => <NavLink key={n.href} n={n} on={isActive(n)} sub count={n.badge ? boot?.badges[n.badge] : undefined} />)}</div>}
             </>
@@ -100,24 +100,24 @@ function Inner({ children }: { children: ReactNode }) {
         </>
       )}
       <Divider />
-      <Link href="/" title="Back to the app" className={`flex h-10 items-center gap-3 rounded-lg px-2 text-[14px] font-semibold text-[var(--crm-ink)] hover:bg-black/[.04] ${m ? "justify-center px-0" : ""}`}><ArrowLeft size={20} strokeWidth={1.75} />{!m && "Back to the app"}</Link>
+      <Link href="/" title="Back to the app" className={`flex h-10 items-center gap-4 rounded-lg px-2 text-[14px] font-semibold text-[var(--crm-ink)] hover:bg-black/[.04] ${m ? "justify-center px-0" : ""}`}><ArrowLeft size={24} strokeWidth={1.5} />{!m && "Back to the app"}</Link>
     </nav>
   );
   return (
     <div className="crm-root min-h-screen bg-[var(--crm-shell)]" style={{ ["--crm-accent" as any]: color, ["--crm-side" as any]: mini ? "56px" : "188px" }}>
       <header className="fixed inset-x-0 top-0 z-30 flex h-[60px] items-center gap-2 bg-[var(--crm-shell)] px-3 lg:px-4">
-        <button className="rounded-lg p-2 text-slate-600 hover:bg-black/5 lg:hidden" aria-label="Menu" onClick={() => setOpen(true)}><MenuIcon size={20} /></button>
+        <button className="rounded-lg p-2 text-[var(--crm-text)] hover:bg-black/5 lg:hidden" aria-label="Menu" onClick={() => setOpen(true)}><MenuIcon size={20} /></button>
         <Brand name={boot?.settings.company.name} logo={boot?.settings.company.logoUrl} />
         <div className="ml-auto flex items-center gap-1.5">
           {!worker && <GlobalSearch />}
           {!worker && <div className="lg:hidden"><CreateMenu compact /></div>}
-          {boot?.me.office && <Link href="/crm/settings" title="Settings" className={`rounded-full p-2 hover:bg-black/5 ${path.startsWith("/crm/settings") ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}><Settings size={19} /></Link>}
+          {boot?.me.office && <Link href="/crm/settings" title="Settings" className={`rounded-full p-2 hover:bg-black/5 ${path.startsWith("/crm/settings") ? "bg-white text-[var(--crm-ink)] shadow-sm" : "text-[var(--crm-text)]"}`}><Settings size={19} /></Link>}
           <span title={boot?.me.name} className="crm-accent-bg ml-1 hidden h-8 w-8 items-center justify-center rounded-full text-[13px] font-bold text-white sm:flex">{(boot?.me.name || "?").split(/\s+/).map((x) => x[0]).slice(0, 2).join("").toUpperCase()}</span>
         </div>
       </header>
       <aside className={`fixed bottom-0 left-0 top-[60px] z-20 hidden flex-col bg-[var(--crm-shell)] pt-1 lg:flex ${mini ? "w-14" : "w-[188px]"}`}>
         {nav(mini)}
-        <button onClick={() => { localStorage.setItem("crm:mini", mini ? "0" : "1"); setMini(!mini); }} className="m-2.5 flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] text-slate-500 hover:bg-black/[.04]" title={mini ? "Expand" : "Collapse"}>
+        <button onClick={() => { localStorage.setItem("crm:mini", mini ? "0" : "1"); setMini(!mini); }} className="m-2.5 flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] text-[var(--crm-muted)] hover:bg-black/[.04]" title={mini ? "Expand" : "Collapse"}>
           {mini ? <ChevronsRight size={17} /> : <><ChevronsLeft size={17} /> Collapse</>}
         </button>
       </aside>
@@ -132,8 +132,8 @@ function Inner({ children }: { children: ReactNode }) {
         </div>
       )}
       <div className={`pt-[60px] ${mini ? "lg:pl-14" : "lg:pl-[188px]"}`}>
-        <main className="relative min-h-[calc(100vh-60px)] bg-white lg:rounded-t-lg">
-          <div className="px-4 py-4 sm:p-6">{boot ? children : <div className="p-8 text-slate-500">Loading…</div>}</div>
+        <main className="relative min-h-[calc(100vh-60px)] border-[var(--crm-line)] bg-white lg:rounded-tl-lg lg:border-l lg:border-t">
+          <div className="px-4 py-4 sm:p-6">{boot ? children : <div className="p-8 text-[var(--crm-muted)]">Loading…</div>}</div>
         </main>
       </div>
     </div>
@@ -154,8 +154,8 @@ function Brand({ name, logo }: { name?: string; logo?: string }) {
 function NavLink({ n, on, count, mini, sub }: { n: NavItem; on: boolean; count?: number; mini?: boolean; sub?: boolean }) {
   const Icon = n.icon;
   return (
-    <Link href={n.href} title={n.label} className={`relative flex items-center gap-3 rounded-lg px-2 ${sub ? "h-8 text-[13.5px]" : "h-10 text-[14px]"} ${on ? "bg-white font-bold" : "font-semibold hover:bg-black/[.04]"} text-[var(--crm-ink)] ${mini ? "justify-center px-0" : ""}`}>
-      {!sub && <Icon size={20} strokeWidth={1.75} className="shrink-0 text-[var(--crm-text)]" />}
+    <Link href={n.href} title={n.label} className={`relative flex items-center gap-4 rounded-lg px-2 ${sub ? "h-8 text-[14px]" : "h-10 text-[14px]"} ${on ? "bg-white font-bold" : "font-semibold hover:bg-black/[.04]"} text-[var(--crm-ink)] ${mini ? "justify-center px-0" : ""}`}>
+      {!sub && <Icon size={24} strokeWidth={1.5} className="shrink-0 text-[var(--crm-text)]" />}
       {!mini && <span className="flex-1">{n.label}</span>}
       {!!count && (mini ? <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-rose-600" /> : <span className="rounded-full bg-rose-600 px-1.5 text-[11px] font-bold text-white">{count}</span>)}
     </Link>
@@ -184,8 +184,8 @@ function CreateMenu({ compact, mini }: { compact?: boolean; mini?: boolean }) {
       {compact ? (
         <button onClick={() => setOpen((o) => !o)} aria-label="Create" className="crm-accent-bg flex h-9 w-9 items-center justify-center rounded-full text-white"><Plus size={19} /></button>
       ) : (
-        <button onClick={() => setOpen((o) => !o)} title="Create" className={`flex h-10 w-full items-center gap-3 rounded-lg px-2 text-[14px] font-semibold text-[var(--crm-ink)] hover:bg-black/[.04] ${mini ? "justify-center px-0" : ""} ${open ? "bg-white" : ""}`}>
-          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--crm-text)] text-white">{open ? <X size={13} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}</span>{!mini && "Create"}
+        <button onClick={() => setOpen((o) => !o)} title="Create" className={`flex h-10 w-full items-center gap-4 rounded-lg px-2 text-[14px] font-semibold text-[var(--crm-ink)] hover:bg-black/[.04] ${mini ? "justify-center px-0" : ""} ${open ? "bg-white" : ""}`}>
+          <span className="mx-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--crm-text)] text-white">{open ? <X size={13} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}</span>{!mini && "Create"}
         </button>
       )}
       {open && (
@@ -235,17 +235,17 @@ function GlobalSearch() {
   const go = (href: string) => { setOpen(false); setQ(""); router.push(href); };
   const color: Record<string, string> = { Client: "#1D4380", Request: KIND.request.color, Quote: KIND.quote.color, Job: KIND.job.color, Invoice: KIND.invoice.color };
   return (
-    <div className="relative w-[46vw] max-w-[320px] sm:w-72">
-      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+    <div className="relative w-[46vw] max-w-[320px] sm:w-[320px]">
+      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--crm-muted)]" />
       <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => { if (e.key === "ArrowDown") setHi((h) => Math.min(h + 1, res.length - 1)); if (e.key === "ArrowUp") setHi((h) => Math.max(h - 1, 0)); if (e.key === "Enter" && res[hi]) go(res[hi].href); if (e.key === "Escape") input.current?.blur(); }}
-        placeholder="Press / to search" aria-label="Search" className="w-full h-10 rounded-lg border border-transparent bg-[#DCDAD5] pl-9 pr-3 text-[14px] placeholder:text-slate-500 focus:border-[#CFD3DA] focus:bg-white" />
+        placeholder="Press / to search" aria-label="Search" className="w-full h-10 rounded-lg border border-transparent bg-[#DCDAD5] pl-9 pr-3 text-[14px] placeholder:text-[var(--crm-muted)] focus:border-[#CFD3DA] focus:bg-white" />
       {open && res.length > 0 && (
         <div className="absolute right-0 z-50 mt-1 max-h-[60vh] w-[min(420px,90vw)] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
           {res.map((r, i) => (
             <button key={r.href} onMouseDown={() => go(r.href)} className={`flex w-full items-center gap-3 px-3.5 py-2 text-left ${i === hi ? "bg-slate-50" : ""}`}>
               <span className="w-16 shrink-0 text-[11px] font-bold uppercase" style={{ color: color[r.kind] || "#64748B" }}>{r.kind}</span>
-              <span className="min-w-0"><span className="block truncate text-[14px] font-semibold text-slate-800">{r.label}</span><span className="block truncate text-[12px] text-slate-500">{r.sub}</span></span>
+              <span className="min-w-0"><span className="block truncate text-[14px] font-semibold text-[var(--crm-ink)]">{r.label}</span><span className="block truncate text-[12px] text-[var(--crm-muted)]">{r.sub}</span></span>
             </button>
           ))}
         </div>

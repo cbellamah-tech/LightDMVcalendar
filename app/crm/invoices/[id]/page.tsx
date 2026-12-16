@@ -59,12 +59,12 @@ export default function InvoicePage() {
         <Float label="Subject"><Input value={inv.subject} onValue={(v) => set({ subject: v })} /></Float>
         <div className="mt-4 grid gap-6 md:grid-cols-2">
           <div className="rounded-lg border border-[var(--crm-line)] p-3">
-            <div className="mb-1.5 text-[13px] font-bold text-slate-700">Client</div>
+            <div className="mb-1.5 text-[13px] font-bold text-[var(--crm-text)]">Client</div>
             <ClientPicker value={client?.id} onChange={(c) => { setClient(c); set({ propertyId: c?.properties?.[0]?.id, ...(c?.paymentTerms ? { terms: c.paymentTerms } : {}) }); }} />
-            {client && <div className="mt-2"><div className="mb-1 text-[13px] font-bold text-slate-700">Property address</div><PropertyPicker client={client} value={inv.propertyId} onChange={(v) => set({ propertyId: v })} /></div>}
+            {client && <div className="mt-2"><div className="mb-1 text-[13px] font-bold text-[var(--crm-text)]">Property address</div><PropertyPicker client={client} value={inv.propertyId} onChange={(v) => set({ propertyId: v })} /></div>}
           </div>
           <div className="divide-y divide-[var(--crm-line)] border-y border-[var(--crm-line)] text-[14px]">
-            <Row k="Invoice #">{inv.num ? `#${inv.num}` : <span className="text-slate-500">Set when saved</span>}</Row>
+            <Row k="Invoice #">{inv.num ? `#${inv.num}` : <span className="text-[var(--crm-muted)]">Set when saved</span>}</Row>
             <Row k="Issued date"><input type="date" className={inputCls} value={inv.issueDate ?? ""} onChange={(e) => set({ issueDate: e.target.value || undefined })} /></Row>
             <Row k="Payment terms"><Select value={inv.terms} onValue={(v) => set({ terms: v })} options={TERMS.map((t) => ({ id: t.id, label: t.label }))} /></Row>
             {inv.terms === "custom" && <Row k="Due date"><input type="date" className={inputCls} value={inv.dueDate ?? ""} onChange={(e) => set({ dueDate: e.target.value })} /></Row>}
@@ -72,7 +72,7 @@ export default function InvoicePage() {
             {liveFields(boot.settings.customFields, "invoice").map((f) => <Row key={f.id} k={f.label}><CustomFieldInput f={f} value={inv.custom?.[f.id]} onChange={(v) => set({ custom: { ...(inv.custom ?? {}), [f.id]: v } })} /></Row>)}
           </div>
         </div>
-        {!inv.issueDate && <div className="mt-1 text-right text-[12.5px] text-slate-500">Left empty, the issue date is the day you send it.</div>}
+        {!inv.issueDate && <div className="mt-1 text-right text-[12px] text-[var(--crm-muted)]">Left empty, the issue date is the day you send it.</div>}
         <SubHead>Product / Service</SubHead>
         <LineItemsEditor items={inv.items} onChange={(items) => set({ items })} showCost={boot.me.owner} serviceDates />
         <div className="mt-4"><TotalsEditor doc={inv} onChange={set} /></div>
@@ -97,7 +97,7 @@ export default function InvoicePage() {
   const send = async () => { const r = await run(() => doAct("invoice.send", { id: inv.id })); if (r) { setDraft(r.draft); reload(); } };
   return (
     <div>
-      <div className="crm-rec grid gap-5 print:hidden">
+      <div className="crm-rec crm-doc grid gap-5 print:hidden">
         <div className="min-w-0 space-y-5">
           <RecordTop extra={<>{st === "draft" && <Btn kind="primary" onClick={send}>Send Invoice</Btn>}
           {(open || st === "draft") && t.balance > 0 && <Btn kind={st === "draft" ? "secondary" : "primary"} href={`/crm/payments/collect?client=${inv.clientId}&invoice=${inv.id}`}>Collect Payment</Btn>}
@@ -141,17 +141,17 @@ export default function InvoicePage() {
           <Section title="Payments" pad={false} actions={t.balance > 0 && st !== "void" ? <Btn small href={`/crm/payments/collect?client=${inv.clientId}&invoice=${inv.id}`}>Collect Payment</Btn> : undefined}>
             <Table rows={pays} empty="No payments yet." columns={[
               { key: "date", label: "Date", render: (p: any) => fmtDate(p.date, true) },
-              { key: "method", label: "Method", render: (p: any) => <span>{METHOD_LABEL[p.method] || p.method}{p.reference ? <span className="block text-[12px] text-slate-500">{p.reference}</span> : null}</span> },
+              { key: "method", label: "Method", render: (p: any) => <span>{METHOD_LABEL[p.method] || p.method}{p.reference ? <span className="block text-[12px] text-[var(--crm-muted)]">{p.reference}</span> : null}</span> },
               { key: "status", label: "Status", render: (p: any) => p.amount < 0 ? <Pill>Refund</Pill> : p.status === "pending" ? <Pill tone="amber">Pending</Pill> : p.status === "failed" ? <Pill tone="red">Failed</Pill> : p.status === "refunded" ? <Pill>Refunded</Pill> : <Pill tone="green">Succeeded</Pill> },
-              { key: "amount", label: "Amount", align: "right", render: (p: any) => <span>{fmt$(p.amount)}{p.fee ? <span className="block text-[12px] text-slate-500">fee {fmt$(p.fee)}</span> : null}</span> },
+              { key: "amount", label: "Amount", align: "right", render: (p: any) => <span>{fmt$(p.amount)}{p.fee ? <span className="block text-[12px] text-[var(--crm-muted)]">fee {fmt$(p.fee)}</span> : null}</span> },
               { key: "x", label: "", render: (p: any) => p.amount > 0 && p.status !== "refunded" && p.status !== "failed" && <Menu label="" items={[
                 boot.me.owner && { label: p.stripe ? "Refund to the client's card or bank" : "Record a refund", onClick: async () => { const amt = prompt("Refund how much?", String(p.amount)); if (amt && confirm(p.stripe ? `Send ${fmt$(Number(amt))} back through Stripe? This can't be undone.` : `Record a ${fmt$(Number(amt))} refund?`)) { await run(() => doAct(p.stripe ? "stripe.refund" : "payment.refund", { id: p.id, amount: Number(amt) }), "Refund done"); reload(); } } },
                 !p.stripe && { label: "Delete payment", danger: true, onClick: async () => { if (confirm("Delete this payment?")) { await run(() => delRec("payments", p.id)); reload(); } } },
               ]} /> },
             ]} />
           </Section>
-          {inv.message && <Section title="Client message"><p className="whitespace-pre-line text-[14px] text-slate-700">{inv.message}</p></Section>}
-          {inv.contract && <Section title="Contract / Disclaimer"><p className="whitespace-pre-line text-[13.5px] text-slate-600">{inv.contract}</p></Section>}
+          {inv.message && <Section title="Client message"><p className="whitespace-pre-line text-[14px] text-[var(--crm-text)]">{inv.message}</p></Section>}
+          {inv.contract && <Section title="Contract / Disclaimer"><p className="whitespace-pre-line text-[14px] text-[var(--crm-text)]">{inv.contract}</p></Section>}
         </div>
         <div className="space-y-5">
           <Section title="Client hub payments">
@@ -160,23 +160,23 @@ export default function InvoicePage() {
             <Switch label="Partial payments" sub="The client can pay part of the balance" checked={!!inv.allowPartial} onChange={(v) => toggle({ allowPartial: v })} />
           </Section>
           <Section title="Client view">
-            <p className="mb-1 text-[13px] text-slate-500">What the client sees on this invoice.</p>
+            <p className="mb-1 text-[13px] text-[var(--crm-muted)]">What the client sees on this invoice.</p>
             {([["qty", "Quantities"], ["unitPrice", "Unit prices"], ["lineTotals", "Line item totals"], ["balance", "Account balance"], ["lateStamp", "Late stamp"]] as const).map(([k, label]) => (
               <Switch key={k} label={label} checked={k === "lateStamp" || k === "balance" ? !!inv.show?.[k] : inv.show?.[k] !== false} onChange={(v) => toggle({ show: { ...(inv.show ?? {}), [k]: v } })} />
             ))}
           </Section>
-          {inv.notes && <Section title="Internal notes"><p className="whitespace-pre-line text-[14px] text-slate-700">{inv.notes}</p></Section>}
+          {inv.notes && <Section title="Internal notes"><p className="whitespace-pre-line text-[14px] text-[var(--crm-text)]">{inv.notes}</p></Section>}
           <NotesPanel items={data.activity} clientId={inv.clientId} refCol="invoices" refId={inv.id} onAdded={reload} />
           <HistoryPanel items={data.activity} />
         </div>
       </div>
       <div className="hidden print:block">
         <DocPreview kind="Invoice" doc={inv} client={client ? { name: client.name, email: client.email, phone: client.phone, address: addr(prop) } : null} company={s.company} totals={t} taxRates={s.taxRates}
-          extra={s.paymentInstructions ? <p className="mt-5 whitespace-pre-line border-t border-slate-100 pt-4 text-[13px] text-slate-600">{s.paymentInstructions}</p> : null} />
+          extra={s.paymentInstructions ? <p className="mt-5 whitespace-pre-line border-t border-slate-100 pt-4 text-[13px] text-[var(--crm-text)]">{s.paymentInstructions}</p> : null} />
       </div>
       <SendDialog draft={draft} onClose={() => setDraft(null)} title={`Send invoice #${inv.num}`} />
     </div>
   );
 }
 
-const Row = ({ k, children }: { k: string; children: React.ReactNode }) => <div className="grid grid-cols-[140px_1fr] items-center gap-3 py-2"><span className="font-semibold text-slate-700">{k}</span><div>{children}</div></div>;
+const Row = ({ k, children }: { k: string; children: React.ReactNode }) => <div className="grid grid-cols-[140px_1fr] items-center gap-3 py-2"><span className="font-semibold text-[var(--crm-text)]">{k}</span><div>{children}</div></div>;

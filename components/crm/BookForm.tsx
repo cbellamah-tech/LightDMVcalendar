@@ -13,7 +13,7 @@ export default function BookForm() {
   const [busy, setBusy] = useState(false);
   const embed = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("embed");
   useEffect(() => { fetch("/api/book").then((r) => r.json()).then(setInfo).catch(() => {}); }, []);
-  if (!info) return <div className="p-10 text-center text-slate-500">Loading…</div>;
+  if (!info) return <div className="p-10 text-center text-[var(--crm-muted)]">Loading…</div>;
   const set = (p: any) => setF((x: any) => ({ ...x, ...p }));
   const submit = async () => {
     setBusy(true); setErr("");
@@ -30,15 +30,15 @@ export default function BookForm() {
         {!embed && (
           <div className="mb-5 flex items-center gap-3">
             {info.company.logoUrl ? <img src={info.company.logoUrl} alt="" className="h-12 w-12 rounded-lg object-contain" /> : <span className="crm-accent-bg flex h-12 w-12 items-center justify-center rounded-lg text-xl font-extrabold text-white">{info.company.name.slice(0, 1)}</span>}
-            <div><div className="text-[20px] font-extrabold text-slate-900">{info.company.name}</div><div className="text-[13px] text-slate-500">{info.company.phone}</div></div>
+            <div><div className="text-[20px] font-extrabold text-[var(--crm-ink)]">{info.company.name}</div><div className="text-[13px] text-[var(--crm-muted)]">{info.company.phone}</div></div>
           </div>
         )}
         <div className="rounded-2xl border border-slate-200 bg-white p-6">
-          {!info.open ? <p className="text-slate-600">Online requests are closed right now. Please call us{info.company.phone ? ` at ${info.company.phone}` : ""}.</p> : sent ? (
-            <div className="py-6 text-center"><CheckCircle2 className="mx-auto text-emerald-600" size={40} /><div className="mt-3 text-[18px] font-bold">Thanks! We got your request.</div><p className="mt-1 text-slate-600">We&apos;ll reach out shortly.</p></div>
+          {!info.open ? <p className="text-[var(--crm-text)]">Online requests are closed right now. Please call us{info.company.phone ? ` at ${info.company.phone}` : ""}.</p> : sent ? (
+            <div className="py-6 text-center"><CheckCircle2 className="mx-auto text-emerald-600" size={40} /><div className="mt-3 text-[18px] font-bold">Thanks! We got your request.</div><p className="mt-1 text-[var(--crm-text)]">We&apos;ll reach out shortly.</p></div>
           ) : (
             <div className="space-y-4">
-              <h1 className="text-[20px] font-extrabold text-slate-900">Request a quote or service</h1>
+              <h1 className="text-[20px] font-extrabold text-[var(--crm-ink)]">Request a quote or service</h1>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="First name"><Input value={f.firstName ?? ""} onValue={(v) => set({ firstName: v })} autoComplete="given-name" /></Field>
                 <Field label="Last name"><Input value={f.lastName ?? ""} onValue={(v) => set({ lastName: v })} autoComplete="family-name" /></Field>

@@ -62,7 +62,7 @@ export default function ReportsHub({ books }: { books?: boolean }) {
       <div className="no-print mb-4 flex flex-wrap items-end gap-2">
         {!POINT_IN_TIME.has(name) && <Select className="!w-44" value={preset} onValue={(v) => { setPreset(v); if (P[v]) { setFrom(P[v][0]); setTo(P[v][1]); } }} options={[...Object.keys(P), "Custom"].map((k) => ({ id: k, label: k }))} />}
         {!POINT_IN_TIME.has(name) && <Input type="date" className="!w-40" value={from} onValue={(v) => { setFrom(v); setPreset("Custom"); }} />}
-        <span className="pb-2 text-slate-400">{POINT_IN_TIME.has(name) ? "As of" : "to"}</span>
+        <span className="pb-2 text-[var(--crm-muted)]">{POINT_IN_TIME.has(name) ? "As of" : "to"}</span>
         <Input type="date" className="!w-40" value={to} onValue={(v) => { setTo(v); setPreset("Custom"); }} />
         {name === "pl" && <Select className="!w-36" value={basis} onValue={(v) => setBasis(v as any)} options={[{ id: "accrual", label: "Accrual" }, { id: "cash", label: "Cash basis" }]} />}
         {name === "pl" && <Select className="!w-40" value={by} onValue={setBy} options={[{ id: "total", label: "One column" }, { id: "month", label: "By month" }]} />}
@@ -77,7 +77,7 @@ export default function ReportsHub({ books }: { books?: boolean }) {
 function Report({ data }: { data: any }) {
   const { boot } = useBoot();
   const company = boot!.settings.company.name;
-  const head = <div className="mb-3"><div className="text-[13px] text-slate-500">{company}</div><div className="text-[18px] font-extrabold text-slate-900">{data.title}</div>{data.basis && <div className="text-[12.5px] text-slate-500">{data.basis === "cash" ? "Cash basis" : "Accrual basis"}</div>}</div>;
+  const head = <div className="mb-3"><div className="text-[13px] text-[var(--crm-muted)]">{company}</div><div className="text-[18px] font-extrabold text-[var(--crm-ink)]">{data.title}</div>{data.basis && <div className="text-[12px] text-[var(--crm-muted)]">{data.basis === "cash" ? "Cash basis" : "Accrual basis"}</div>}</div>;
   if (data.kind === "statement") {
     return (
       <Card>
@@ -85,7 +85,7 @@ function Report({ data }: { data: any }) {
         {data.balanced === false && <div className="mb-3 rounded-lg bg-rose-50 p-2 text-[13px] text-rose-700">Out of balance. Check opening balances.</div>}
         <div className="overflow-x-auto">
           <table className="w-full text-[14px]">
-            {data.cols.length > 1 && <thead><tr className="border-b border-slate-200 text-[12px] uppercase text-slate-500"><th />{data.cols.map((c: string) => <th key={c} className="px-2 py-1.5 text-right">{c}</th>)}</tr></thead>}
+            {data.cols.length > 1 && <thead><tr className="border-b border-slate-200 text-[12px] uppercase text-[var(--crm-muted)]"><th />{data.cols.map((c: string) => <th key={c} className="px-2 py-1.5 text-right">{c}</th>)}</tr></thead>}
             <tbody>
               {data.rows.map((r: any, i: number) => {
                 const vals: number[] | undefined = r.amounts ?? (r.amount !== undefined ? [r.amount] : undefined);
@@ -105,7 +105,7 @@ function Report({ data }: { data: any }) {
   if (data.kind === "tb") {
     return (
       <Card>{head}
-        <table className="w-full text-[14px]"><thead><tr className="border-b border-slate-200 text-[12px] uppercase text-slate-500"><th className="py-1.5 text-left">Account</th><th className="text-right">Debit</th><th className="text-right">Credit</th></tr></thead>
+        <table className="w-full text-[14px]"><thead><tr className="border-b border-slate-200 text-[12px] uppercase text-[var(--crm-muted)]"><th className="py-1.5 text-left">Account</th><th className="text-right">Debit</th><th className="text-right">Credit</th></tr></thead>
           <tbody>{data.rows.map((r: any) => <tr key={r.id} className="border-b border-slate-50"><td className="py-1.5"><Link href={`/crm/books/accounts/${r.id}`} className="hover:underline">{r.label}</Link></td><td className="text-right tabular-nums">{r.debit ? fmt$(r.debit) : ""}</td><td className="text-right tabular-nums">{r.credit ? fmt$(r.credit) : ""}</td></tr>)}
             <tr className="border-t-2 border-slate-300 font-bold"><td className="py-2">Total</td><td className="text-right tabular-nums">{fmt$(data.debit)}</td><td className="text-right tabular-nums">{fmt$(data.credit)}</td></tr></tbody></table>
       </Card>
@@ -114,7 +114,7 @@ function Report({ data }: { data: any }) {
   if (data.kind === "gl") {
     return (
       <Card>{head}
-        {!data.sections.length && <div className="text-slate-500">No activity.</div>}
+        {!data.sections.length && <div className="text-[var(--crm-muted)]">No activity.</div>}
         {data.sections.map((s: any) => (
           <div key={s.account.id} className="mb-6">
             <div className="mb-1 text-[15px] font-bold"><Link href={`/crm/books/accounts/${s.account.id}`} className="hover:underline">{s.account.code} {s.account.name}</Link></div>
@@ -128,11 +128,11 @@ function Report({ data }: { data: any }) {
     const tot = (k: string) => data.rows.reduce((a: number, r: any) => a + r[k], 0);
     return (
       <Card>{head}
-        <div className="overflow-x-auto"><table className="w-full text-[14px]"><thead><tr className="border-b border-slate-200 text-[12px] uppercase text-slate-500"><th className="py-1.5 text-left">Name</th><th className="text-right">Current</th><th className="text-right">1–30</th><th className="text-right">31–60</th><th className="text-right">61–90</th><th className="text-right">Over 90</th><th className="text-right">Total</th></tr></thead>
+        <div className="overflow-x-auto"><table className="w-full text-[14px]"><thead><tr className="border-b border-slate-200 text-[12px] uppercase text-[var(--crm-muted)]"><th className="py-1.5 text-left">Name</th><th className="text-right">Current</th><th className="text-right">1–30</th><th className="text-right">31–60</th><th className="text-right">61–90</th><th className="text-right">Over 90</th><th className="text-right">Total</th></tr></thead>
           <tbody>
             {data.rows.map((r: any) => (
               <tr key={r.id} className="border-b border-slate-50 align-top">
-                <td className="py-1.5"><div className="font-semibold">{r.name}</div>{r.docs.map((d: any) => <div key={d.id} className="text-[12px] text-slate-500"><Link className="hover:underline" href={`${data.link}${d.id}`}>#{d.num ?? ""} due {fmtDate(d.due)} · {fmt$(d.balance)}{d.days > 0 ? ` · ${d.days} days late` : ""}</Link></div>)}</td>
+                <td className="py-1.5"><div className="font-semibold">{r.name}</div>{r.docs.map((d: any) => <div key={d.id} className="text-[12px] text-[var(--crm-muted)]"><Link className="hover:underline" href={`${data.link}${d.id}`}>#{d.num ?? ""} due {fmtDate(d.due)} · {fmt$(d.balance)}{d.days > 0 ? ` · ${d.days} days late` : ""}</Link></div>)}</td>
                 {["current", "d30", "d60", "d90", "over", "total"].map((k) => <td key={k} className={`text-right tabular-nums ${k === "total" ? "font-bold" : ""}`}>{r[k] ? fmt$(r[k]) : ""}</td>)}
               </tr>
             ))}
@@ -144,12 +144,12 @@ function Report({ data }: { data: any }) {
   if (data.kind === "tax") {
     return (
       <Card>{head}
-        <table className="w-full text-[14px]"><thead><tr className="border-b border-slate-200 text-[12px] uppercase text-slate-500"><th className="py-1.5 text-left">Rate</th><th className="text-right">Invoices</th><th className="text-right">Taxable sales</th><th className="text-right">Non-taxable</th><th className="text-right">Tax collected</th></tr></thead>
+        <table className="w-full text-[14px]"><thead><tr className="border-b border-slate-200 text-[12px] uppercase text-[var(--crm-muted)]"><th className="py-1.5 text-left">Rate</th><th className="text-right">Invoices</th><th className="text-right">Taxable sales</th><th className="text-right">Non-taxable</th><th className="text-right">Tax collected</th></tr></thead>
           <tbody>{data.rows.map((r: any) => <tr key={r.name} className="border-b border-slate-50"><td className="py-1.5">{r.name}{r.rate ? ` (${r.rate}%)` : ""}</td><td className="text-right">{r.invoices}</td><td className="text-right tabular-nums">{fmt$(r.taxable)}</td><td className="text-right tabular-nums">{fmt$(r.nonTaxable)}</td><td className="text-right tabular-nums">{fmt$(r.tax)}</td></tr>)}</tbody></table>
         <div className="mt-4 grid gap-2 sm:grid-cols-3">
           <Box label="Collected in the period" value={fmt$(data.collected)} /><Box label="Paid to the state in the period" value={fmt$(data.paid)} /><Box label="Still owed (all time)" value={fmt$(data.owed)} strong />
         </div>
-        <div className="mt-3 text-[13px] text-slate-500">Record a payment to the state under Journal and transfers &gt; Sales tax payment.</div>
+        <div className="mt-3 text-[13px] text-[var(--crm-muted)]">Record a payment to the state under Journal and transfers &gt; Sales tax payment.</div>
       </Card>
     );
   }
@@ -159,7 +159,7 @@ function Report({ data }: { data: any }) {
   if (data.kind === "cashflow") {
     return (
       <Card>{head}
-        <div className="mb-3 text-[14px] text-slate-600">Cash at the start: <b>{fmt$(data.opening)}</b> · at the end: <b>{fmt$(data.closing)}</b></div>
+        <div className="mb-3 text-[14px] text-[var(--crm-text)]">Cash at the start: <b>{fmt$(data.opening)}</b> · at the end: <b>{fmt$(data.closing)}</b></div>
         <Bars rows={data.rows} a="in" b="out" />
         <SimpleTable columns={[["label", "Month"], ["in", "Money in", "money"], ["out", "Money out", "money"], ["net", "Net", "money"]]} rows={data.rows} />
       </Card>
@@ -168,7 +168,7 @@ function Report({ data }: { data: any }) {
   if (data.kind === "table") {
     return (
       <Card>{head}
-        {data.note && <div className="mb-3 text-[13.5px] text-slate-600">{data.note}</div>}
+        {data.note && <div className="mb-3 text-[14px] text-[var(--crm-text)]">{data.note}</div>}
         {data.cards && <div className="mb-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">{data.cards.map(([l, v]: any) => <Box key={l} label={l} value={v} />)}</div>}
         {data.chart && data.rows.length > 0 && <Bars rows={data.rows} a={data.chart.series[0]} b={data.chart.series[1]} x={data.chart.x} />}
         <SimpleTable columns={data.columns} rows={data.rows} total={data.totals} link={data.link} />
@@ -182,15 +182,15 @@ export function LedgerTable({ rows, opening, kinds }: { rows: any[]; opening: nu
   const href = (r: any) => r.kind === "invoice" || r.kind === "baddebt" ? `/crm/invoices/${r.docId}` : r.kind === "payment" || r.kind === "applied" ? (r.clientId ? `/crm/clients/${r.clientId}` : "/crm/payments") : r.kind === "bill" ? `/crm/books/bills?open=${r.docId}` : r.kind === "billpay" ? "/crm/books/bills" : r.kind === "expense" ? `/crm/books/expenses?open=${r.docId}` : "/crm/books/journal";
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-[13.5px]">
-        <thead><tr className="border-b border-slate-200 text-[11.5px] uppercase text-slate-500"><th className="py-1 text-left">Date</th><th className="text-left">Type</th><th className="text-left">Name</th><th className="text-left">Memo</th><th className="text-right">Debit</th><th className="text-right">Credit</th><th className="text-right">Balance</th></tr></thead>
+      <table className="w-full text-[14px]">
+        <thead><tr className="border-b border-slate-200 text-[11.5px] uppercase text-[var(--crm-muted)]"><th className="py-1 text-left">Date</th><th className="text-left">Type</th><th className="text-left">Name</th><th className="text-left">Memo</th><th className="text-right">Debit</th><th className="text-right">Credit</th><th className="text-right">Balance</th></tr></thead>
         <tbody>
-          <tr className="text-slate-500"><td className="py-1" colSpan={6}>Starting balance</td><td className="text-right tabular-nums">{fmt$(opening)}</td></tr>
+          <tr className="text-[var(--crm-muted)]"><td className="py-1" colSpan={6}>Starting balance</td><td className="text-right tabular-nums">{fmt$(opening)}</td></tr>
           {rows.map((r) => (
             <tr key={r.key} className="border-b border-slate-50">
               <td className="whitespace-nowrap py-1">{fmtDate(r.date)}</td>
               <td className="whitespace-nowrap"><Link href={href(r)} className="hover:underline">{kinds[r.kind] ?? r.kind}{r.num ? ` #${r.num}` : ""}</Link></td>
-              <td>{r.name}</td><td className="max-w-[260px] truncate text-slate-500">{r.memo}</td>
+              <td>{r.name}</td><td className="max-w-[260px] truncate text-[var(--crm-muted)]">{r.memo}</td>
               <td className="text-right tabular-nums">{r.amount > 0 ? fmt$(r.amount) : ""}</td><td className="text-right tabular-nums">{r.amount < 0 ? fmt$(-r.amount) : ""}</td>
               <td className="text-right tabular-nums">{fmt$(r.balance)}</td>
             </tr>
@@ -201,14 +201,14 @@ export function LedgerTable({ rows, opening, kinds }: { rows: any[]; opening: nu
   );
 }
 
-const Box = ({ label, value, strong }: { label: string; value: any; strong?: boolean }) => <div className="rounded-lg border border-slate-200 p-3"><div className="text-[12px] text-slate-500">{label}</div><div className={`text-[18px] ${strong ? "font-extrabold" : "font-bold"}`}>{value}</div></div>;
+const Box = ({ label, value, strong }: { label: string; value: any; strong?: boolean }) => <div className="rounded-lg border border-slate-200 p-3"><div className="text-[12px] text-[var(--crm-muted)]">{label}</div><div className={`text-[18px] ${strong ? "font-extrabold" : "font-bold"}`}>{value}</div></div>;
 
 function SimpleTable({ columns, rows, total, link }: { columns: any[]; rows: any[]; total?: any; link?: string }) {
   const cell = (r: any, c: any) => (c[2] === "money" ? fmt$(r[c[0]]) : r[c[0]] ?? "");
-  if (!rows.length) return <div className="py-6 text-center text-slate-500">Nothing in this period.</div>;
+  if (!rows.length) return <div className="py-6 text-center text-[var(--crm-muted)]">Nothing in this period.</div>;
   return (
     <div className="overflow-x-auto"><table className="w-full text-[14px]">
-      <thead><tr className="border-b border-slate-200 text-[12px] uppercase text-slate-500">{columns.map((c: any) => <th key={c[0]} className={`py-1.5 ${c[2] ? "text-right" : "text-left"}`}>{c[1]}</th>)}</tr></thead>
+      <thead><tr className="border-b border-slate-200 text-[12px] uppercase text-[var(--crm-muted)]">{columns.map((c: any) => <th key={c[0]} className={`py-1.5 ${c[2] ? "text-right" : "text-left"}`}>{c[1]}</th>)}</tr></thead>
       <tbody>
         {rows.map((r: any, i: number) => <tr key={r.id ?? i} className="border-b border-slate-50">{columns.map((c: any, k: number) => <td key={c[0]} className={`py-1.5 ${c[2] ? "text-right tabular-nums" : ""}`}>{k === 0 && link && r.id ? <Link className="hover:underline" href={`${link}${r.id}`}>{cell(r, c)}</Link> : cell(r, c)}</td>)}</tr>)}
         {total && <tr className="border-t-2 border-slate-300 font-bold">{columns.map((c: any) => <td key={c[0]} className={`py-2 ${c[2] ? "text-right tabular-nums" : ""}`}>{total[c[0]] != null ? (c[2] === "money" ? fmt$(total[c[0]]) : total[c[0]]) : ""}</td>)}</tr>}
@@ -227,7 +227,7 @@ function Bars({ rows, a, b, x = "label" }: { rows: any[]; a: string; b?: string;
             <div className="crm-accent-bg w-1/2 max-w-[18px] rounded-t" style={{ height: `${(Math.abs(r[a] || 0) / max) * 100}%` }} />
             {b && <div className="w-1/2 max-w-[18px] rounded-t bg-slate-300" style={{ height: `${(Math.abs(r[b] || 0) / max) * 100}%` }} />}
           </div>
-          <div className="whitespace-nowrap text-[10.5px] text-slate-500">{String(r[x]).replace(/ \d{4}$/, "")}</div>
+          <div className="whitespace-nowrap text-[10.5px] text-[var(--crm-muted)]">{String(r[x]).replace(/ \d{4}$/, "")}</div>
         </div>
       ))}
     </div>

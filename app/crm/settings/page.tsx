@@ -46,11 +46,11 @@ export default function SettingsPage() {
   const save = async () => { if (await run(() => doAct("settings.save", { settings: s }), "Settings saved")) { setDirty(false); reload(); } };
   const SaveBar = () => owner ? (
     <div className="sticky bottom-0 z-10 mt-5 flex items-center justify-end gap-3 border-t border-[var(--crm-line)] bg-white px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
-      {dirty && <span className="text-[13px] text-slate-500">Unsaved changes</span>}
+      {dirty && <span className="text-[13px] text-[var(--crm-muted)]">Unsaved changes</span>}
       {dirty && <Btn onClick={() => { setS(boot!.settings); setDirty(false); }}>Cancel</Btn>}
       <Btn kind="primary" onClick={save}>Update Settings</Btn>
     </div>
-  ) : <div className="mt-4 text-[13px] text-slate-500">Only an owner can change these.</div>;
+  ) : <div className="mt-4 text-[13px] text-[var(--crm-muted)]">Only an owner can change these.</div>;
   const go = (id: string) => { if (dirty && !confirm("Leave without saving your changes?")) return; setS(boot!.settings); setDirty(false); setTab(id); router.replace(id ? `?tab=${id}` : "?"); window.scrollTo(0, 0); };
   const nav = NAV.map((g) => ({ ...g, items: g.items.filter((i) => owner || !i.owner) })).filter((g) => g.items.length);
   const label = NAV.flatMap((g) => g.items).find((i) => i.id === tab)?.label;
@@ -59,9 +59,9 @@ export default function SettingsPage() {
     <nav className="space-y-5" aria-label="Settings">
       {nav.map((g) => (
         <div key={g.group}>
-          <div className="mb-1.5 px-3 text-[11.5px] font-extrabold uppercase tracking-wider text-slate-500">{g.group}</div>
+          <div className="mb-1.5 px-3 text-[11.5px] font-extrabold uppercase tracking-wider text-[var(--crm-muted)]">{g.group}</div>
           {g.items.map((i) => (
-            <button key={i.id} onClick={() => go(i.id)} className={`flex h-10 w-full items-center rounded-lg px-3 text-left text-[14px] ${tab === i.id ? "bg-[#E6ECF6] font-bold text-[#0B1F3D]" : "text-slate-700 hover:bg-white"}`}>{i.label}</button>
+            <button key={i.id} onClick={() => go(i.id)} className={`flex h-10 w-full items-center rounded-lg px-3 text-left text-[14px] ${tab === i.id ? "bg-[#E6ECF6] font-bold text-[#0B1F3D]" : "text-[var(--crm-text)] hover:bg-white"}`}>{i.label}</button>
           ))}
         </div>
       ))}
@@ -74,10 +74,10 @@ export default function SettingsPage() {
         {menu}
       </aside>
       <div className={`${tab ? "" : "hidden lg:block"} min-w-0`}>
-        {tab && <button onClick={() => go("")} className="mb-2 inline-flex items-center gap-1 text-[13.5px] font-semibold text-[#1D4380] lg:hidden"><ChevronLeft size={15} /> Settings</button>}
+        {tab && <button onClick={() => go("")} className="mb-2 inline-flex items-center gap-1 text-[14px] font-semibold text-[#1D4380] lg:hidden"><ChevronLeft size={15} /> Settings</button>}
         <h2 className="mb-5 text-[24px] font-bold leading-tight">{label || "Company Settings"}</h2>
         {(tab === "company" || !tab) && <CompanySettings {...P} />}
-        {tab === "products" && <><p className="mb-3 text-[14px] text-slate-600">Everything you sell, used to fill in quotes, jobs and invoices. The full list with costs and markup is on the <Link className="crm-link" href="/crm/pricebook">Products &amp; Services</Link> page.</p><ItemsSettings /></>}
+        {tab === "products" && <><p className="mb-3 text-[14px] text-[var(--crm-text)]">Everything you sell, used to fill in quotes, jobs and invoices. The full list with costs and markup is on the <Link className="crm-link" href="/crm/pricebook">Products &amp; Services</Link> page.</p><ItemsSettings /></>}
         {tab === "fields" && <CustomFieldsSettings {...P} />}
         {tab === "payments" && <PaymentsSettings {...P} />}
         {tab === "books" && <BooksSettings {...P} />}
@@ -128,14 +128,14 @@ function CompanySettings({ s, set, SaveBar }: Part) {
         <div className="mt-4"><Switch label="Keep company address private" sub="Your address won't show on quotes, invoices or the client hub" checked={!!s.hideAddress} onChange={(v) => set({ hideAddress: v })} /></div>
       </Card>
       <Card title="Business hours">
-        <p className="mb-3 text-[13.5px] text-slate-500">Used for online booking and shown to clients in the client hub.</p>
+        <p className="mb-3 text-[14px] text-[var(--crm-muted)]">Used for online booking and shown to clients in the client hub.</p>
         <div className="divide-y divide-slate-100">
           {DAYS.map((d, i) => {
             const h = hours[String(i)];
             return (
               <div key={d} className="flex flex-wrap items-center gap-3 py-2 text-[14px]">
                 <label className="flex w-36 items-center gap-2 font-semibold"><input type="checkbox" className="h-4 w-4 accent-[#112E5B]" checked={!!h} onChange={(e) => set({ hours: { ...hours, [String(i)]: e.target.checked ? { open: "09:00", close: "17:00" } : null } })} />{d}</label>
-                {h ? <span className="flex items-center gap-2"><input type="time" aria-label={`${d} opens`} className="rounded-lg border border-[#CFD3DA] px-2 py-1.5" value={h.open} onChange={(e) => set({ hours: { ...hours, [String(i)]: { ...h, open: e.target.value } } })} /><span className="text-slate-400">to</span><input type="time" aria-label={`${d} closes`} className="rounded-lg border border-[#CFD3DA] px-2 py-1.5" value={h.close} onChange={(e) => set({ hours: { ...hours, [String(i)]: { ...h, close: e.target.value } } })} /></span> : <span className="text-slate-500">Closed</span>}
+                {h ? <span className="flex items-center gap-2"><input type="time" aria-label={`${d} opens`} className="rounded-lg border border-[#CFD3DA] px-2 py-1.5" value={h.open} onChange={(e) => set({ hours: { ...hours, [String(i)]: { ...h, open: e.target.value } } })} /><span className="text-[var(--crm-muted)]">to</span><input type="time" aria-label={`${d} closes`} className="rounded-lg border border-[#CFD3DA] px-2 py-1.5" value={h.close} onChange={(e) => set({ hours: { ...hours, [String(i)]: { ...h, close: e.target.value } } })} /></span> : <span className="text-[var(--crm-muted)]">Closed</span>}
               </div>
             );
           })}
@@ -191,23 +191,23 @@ function CustomFieldsSettings({ s, set, SaveBar }: Part) {
   const put = (f: CustomField) => set({ customFields: s.customFields.some((x) => x.id === f.id) ? s.customFields.map((x) => (x.id === f.id ? f : x)) : [...s.customFields, f] });
   return (
     <div className="space-y-5">
-      <p className="text-[14px] text-slate-600">Track extra details on clients, properties and work. Fields marked transferable carry their value to the next step (request to quote, quote to job, job to invoice) when that step has a field with the same name.</p>
+      <p className="text-[14px] text-[var(--crm-text)]">Track extra details on clients, properties and work. Fields marked transferable carry their value to the next step (request to quote, quote to job, job to invoice) when that step has a field with the same name.</p>
       <div className="flex justify-end"><Switch label="Show archived fields" checked={showArchived} onChange={setShowArchived} /></div>
       {ENTITIES.map((e) => {
         const fs = s.customFields.filter((f) => f.entity === e.id && (showArchived || !f.archived));
         return (
           <Card key={e.id} title={`${e.label} custom fields`} actions={<Btn small onClick={() => setEdit({ id: `cf_${Date.now().toString(36)}`, entity: e.id, label: "", type: "text" })}><Plus size={14} /> Add Field</Btn>}>
-            <p className="-mt-1 mb-2 text-[13px] text-slate-500">{e.text}</p>
-            {fs.length === 0 ? <div className="py-2 text-[14px] text-slate-500">No custom fields yet.</div> : (
+            <p className="-mt-1 mb-2 text-[13px] text-[var(--crm-muted)]">{e.text}</p>
+            {fs.length === 0 ? <div className="py-2 text-[14px] text-[var(--crm-muted)]">No custom fields yet.</div> : (
               <ul className="divide-y divide-slate-100">
                 {fs.map((f) => (
                   <li key={f.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[14px]">
                     <span className="font-semibold">{f.label || "Untitled"}</span>
-                    <span className="text-slate-500">{TYPES.find((t) => t.id === (f.type || "text"))?.label}</span>
+                    <span className="text-[var(--crm-muted)]">{TYPES.find((t) => t.id === (f.type || "text"))?.label}</span>
                     {f.transferable && <Pill tone="blue">Transferable</Pill>}
                     {f.archived && <Pill>Archived</Pill>}
                     <span className="flex-1" />
-                    <button className="text-[13.5px] font-bold text-[#1D4380] hover:underline" onClick={() => setEdit(f)}>Edit</button>
+                    <button className="text-[14px] font-bold text-[#1D4380] hover:underline" onClick={() => setEdit(f)}>Edit</button>
                   </li>
                 ))}
               </ul>
@@ -235,7 +235,7 @@ function CustomFieldsSettings({ s, set, SaveBar }: Part) {
             <Field label="Value type"><Select value={edit.type || "text"} onValue={(v) => setEdit({ ...edit, type: v as any })} options={TYPES} /></Field>
             {edit.type === "select" && <Field label="Options" hint="One per line"><Textarea rows={4} value={(edit.options ?? []).join("\n")} onValue={(v) => setEdit({ ...edit, options: v.split("\n") })} /></Field>}
             {edit.entity !== "client" && edit.entity !== "property" && edit.entity !== "invoice" && <Switch label="Transferable" sub="Copy this value to the next step's field with the same name" checked={!!edit.transferable} onChange={(v) => setEdit({ ...edit, transferable: v })} />}
-            <p className="text-[12.5px] text-slate-500">Save the field here, then press Update Settings.</p>
+            <p className="text-[12px] text-[var(--crm-muted)]">Save the field here, then press Update Settings.</p>
           </div>
         )}
       </Modal>
@@ -256,7 +256,7 @@ function BooksSettings({ s, set, SaveBar }: Part) {
           <Field label="Payments you record go to"><Select value={s.depositAccountId} onValue={(v) => set({ depositAccountId: v })} options={boot!.accounts.filter((a) => a.sub === "bank" || a.sub === "undeposited").map((a) => ({ id: a.id, label: a.name }))} /></Field>
           <Field label="Books start date" hint="Opening balances are dated this day"><Input type="date" value={s.booksStarted ?? ""} onValue={(v) => set({ booksStarted: v })} /></Field>
         </div>
-        <p className="mt-4 text-[13px] text-slate-500">Every invoice, payment, payout, bill and expense posts to the books on its own. Accounts, banking, reconciling and the financial reports are under <Link className="crm-link" href="/crm/books">Books</Link>.</p>
+        <p className="mt-4 text-[13px] text-[var(--crm-muted)]">Every invoice, payment, payout, bill and expense posts to the books on its own. Accounts, banking, reconciling and the financial reports are under <Link className="crm-link" href="/crm/books">Books</Link>.</p>
       </Card>
       <SaveBar />
     </div>
@@ -268,8 +268,8 @@ function ExpenseSettings() {
   const cats = boot!.accounts.filter((a) => a.type === "expense" && a.active !== false);
   return (
     <Card title="Expense categories">
-      <p className="mb-3 text-[14px] text-slate-600">Expenses can be tied to a job to see its real profit, and to a team member when they paid out of pocket. These are your expense categories (from the chart of accounts).</p>
-      <ul className="grid gap-x-6 sm:grid-cols-2">{cats.map((a) => <li key={a.id} className="border-b border-slate-100 py-2 text-[14px]"><span className="mr-2 text-slate-400">{a.code}</span>{a.name}</li>)}</ul>
+      <p className="mb-3 text-[14px] text-[var(--crm-text)]">Expenses can be tied to a job to see its real profit, and to a team member when they paid out of pocket. These are your expense categories (from the chart of accounts).</p>
+      <ul className="grid gap-x-6 sm:grid-cols-2">{cats.map((a) => <li key={a.id} className="border-b border-slate-100 py-2 text-[14px]"><span className="mr-2 text-[var(--crm-muted)]">{a.code}</span>{a.name}</li>)}</ul>
       <div className="mt-4 flex flex-wrap gap-2"><Btn href="/crm/books/accounts">Edit categories</Btn><Btn href="/crm/books/expenses">Go to expenses</Btn></div>
     </Card>
   );
@@ -291,7 +291,7 @@ function AutomationSettings({ s, set, SaveBar }: Part) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[14px] text-slate-600">Rules that run on their own. Follow-ups show on the home page and on the record, ready to send in one tap.</p>
+        <p className="text-[14px] text-[var(--crm-text)]">Rules that run on their own. Follow-ups show on the home page and on the record, ready to send in one tap.</p>
         <Btn kind="primary" onClick={() => setEdit({ id: `au_${Date.now().toString(36)}`, kind: "quote_followup", days: 3, active: true })}><Plus size={14} /> New Automation</Btn>
       </div>
       {list.map((a) => (
@@ -299,10 +299,10 @@ function AutomationSettings({ s, set, SaveBar }: Part) {
           <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#E6ECF6] text-[#1D4380]"><Zap size={18} /></span>
           <div className="min-w-0 flex-1">
             <div className="text-[15px] font-extrabold">{AUTO[a.kind].text}</div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[13.5px] text-slate-600"><span><b>When</b> {AUTO[a.kind].trigger(a.days)}</span><ArrowRight size={14} className="text-slate-400" /><span><b>Then</b> {AUTO[a.kind].action.toLowerCase()}</span></div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[14px] text-[var(--crm-text)]"><span><b>When</b> {AUTO[a.kind].trigger(a.days)}</span><ArrowRight size={14} className="text-[var(--crm-muted)]" /><span><b>Then</b> {AUTO[a.kind].action.toLowerCase()}</span></div>
           </div>
           <Pill tone={a.active ? "green" : "gray"}>{a.active ? "Active" : "Inactive"}</Pill>
-          <button aria-label="Edit automation" className="text-slate-500 hover:text-slate-900" onClick={() => setEdit(a)}><Pencil size={16} /></button>
+          <button aria-label="Edit automation" className="text-[var(--crm-muted)] hover:text-[var(--crm-ink)]" onClick={() => setEdit(a)}><Pencil size={16} /></button>
         </div>
       ))}
       <SaveBar />
@@ -314,7 +314,7 @@ function AutomationSettings({ s, set, SaveBar }: Part) {
           <div className="space-y-3">
             <Field label="Automation"><Select value={edit.kind} onValue={(v) => setEdit({ ...edit, kind: v as any })} options={Object.entries(AUTO).map(([id, a]) => ({ id, label: a.text }))} /></Field>
             <Field label="Days"><NumInput step="1" value={edit.days} onValue={(v) => setEdit({ ...edit, days: Number(v) || 1 })} /></Field>
-            <div className="rounded-lg bg-slate-50 p-3 text-[13.5px]"><b>When</b> {AUTO[edit.kind].trigger(edit.days || 1)}<br /><b>Then</b> {AUTO[edit.kind].action.toLowerCase()}</div>
+            <div className="rounded-lg bg-slate-50 p-3 text-[14px]"><b>When</b> {AUTO[edit.kind].trigger(edit.days || 1)}<br /><b>Then</b> {AUTO[edit.kind].action.toLowerCase()}</div>
             <Switch label="Active" checked={edit.active} onChange={(v) => setEdit({ ...edit, active: v })} />
           </div>
         )}
@@ -328,16 +328,16 @@ function AutomationSettings({ s, set, SaveBar }: Part) {
 function ActivitySettings() {
   const [rows, setRows] = useState<any[] | null>(null);
   useEffect(() => { doAct("settings.activity").then(setRows).catch(() => setRows([])); }, []);
-  if (!rows) return <div className="text-slate-500">Loading…</div>;
+  if (!rows) return <div className="text-[var(--crm-muted)]">Loading…</div>;
   return (
     <Card title="Account activity" pad={false}>
-      <p className="px-4 pb-2 text-[13.5px] text-slate-500">Changes to your team, their access and your settings. Deleted records are in the Delete log report.</p>
-      {rows.length === 0 ? <div className="px-4 py-8 text-center text-slate-500">Nothing yet.</div> : (
+      <p className="px-4 pb-2 text-[14px] text-[var(--crm-muted)]">Changes to your team, their access and your settings. Deleted records are in the Delete log report.</p>
+      {rows.length === 0 ? <div className="px-4 py-8 text-center text-[var(--crm-muted)]">Nothing yet.</div> : (
         <ul className="divide-y divide-slate-100">
           {rows.map((r, i) => (
             <li key={i} className="px-4 py-3 text-[14px]">
-              <div className="flex flex-wrap items-baseline justify-between gap-2"><span><b>{r.who}</b> {r.text.charAt(0).toLowerCase() + r.text.slice(1)}</span><span className="text-[12.5px] text-slate-500">{new Date(r.at).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>
-              {r.lines?.length > 0 && <ul className="mt-1 space-y-0.5 text-[13px] text-slate-600">{r.lines.map((l: string[], k: number) => <li key={k}>{l[0]}: <span className="text-slate-400 line-through">{l[1] || "none"}</span> <ArrowRight size={12} className="inline" /> <b>{l[2] || "none"}</b></li>)}</ul>}
+              <div className="flex flex-wrap items-baseline justify-between gap-2"><span><b>{r.who}</b> {r.text.charAt(0).toLowerCase() + r.text.slice(1)}</span><span className="text-[12px] text-[var(--crm-muted)]">{new Date(r.at).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>
+              {r.lines?.length > 0 && <ul className="mt-1 space-y-0.5 text-[13px] text-[var(--crm-text)]">{r.lines.map((l: string[], k: number) => <li key={k}>{l[0]}: <span className="text-[var(--crm-muted)] line-through">{l[1] || "none"}</span> <ArrowRight size={12} className="inline" /> <b>{l[2] || "none"}</b></li>)}</ul>}
             </li>
           ))}
         </ul>
@@ -358,7 +358,7 @@ function WorkSettings({ s, set, SaveBar }: Part) {
           <Field label="Required deposit on new quotes (%)" hint="Leave empty for no deposit"><NumInput value={s.defaultDepositPct ?? ""} onValue={(v) => set({ defaultDepositPct: v === "" ? undefined : Number(v) })} /></Field>
         </div>
         <Field label="Contract / disclaimer on every new quote" className="mt-4"><Textarea rows={5} value={s.defaultContract ?? ""} onValue={(v) => set({ defaultContract: v })} /></Field>
-        <p className="mt-2 text-[13px] text-slate-500">Quote templates are under Quotes &gt; More Actions &gt; Templates.</p>
+        <p className="mt-2 text-[13px] text-[var(--crm-muted)]">Quote templates are under Quotes &gt; More Actions &gt; Templates.</p>
       </Card>
       <Card title="Jobs and visits">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -380,7 +380,7 @@ function WorkSettings({ s, set, SaveBar }: Part) {
           <Field label="Sort items"><Select value={w.statementSort || "new"} onValue={(v) => setW({ statementSort: v as any })} options={[{ id: "new", label: "Newest first" }, { id: "old", label: "Oldest first" }]} /></Field>
         </div>
         <Field label="Statement disclaimer" className="mt-4"><Textarea value={w.statementNote ?? ""} onValue={(v) => setW({ statementNote: v })} /></Field>
-        <p className="mt-2 text-[13px] text-slate-500">Print a statement from a client&apos;s page: More Actions &gt; Client statement.</p>
+        <p className="mt-2 text-[13px] text-[var(--crm-muted)]">Print a statement from a client&apos;s page: More Actions &gt; Client statement.</p>
       </Card>
       <SaveBar />
     </div>
@@ -394,11 +394,11 @@ function ScheduleSettings({ s, set, SaveBar }: Part) {
   return (
     <div className="space-y-5">
       <Card title="Calendar colors">
-        <p className="mb-3 text-[13.5px] text-slate-500">Each person&apos;s visits show in their color on the schedule. Change a color under Manage Team.</p>
-        <div className="flex flex-wrap gap-3">{boot!.members.filter((m) => m.active).map((m) => <span key={m.id} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-[13.5px]"><span className="h-3 w-3 rounded-full" style={{ background: m.color }} />{m.name}</span>)}</div>
+        <p className="mb-3 text-[14px] text-[var(--crm-muted)]">Each person&apos;s visits show in their color on the schedule. Change a color under Manage Team.</p>
+        <div className="flex flex-wrap gap-3">{boot!.members.filter((m) => m.active).map((m) => <span key={m.id} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-[14px]"><span className="h-3 w-3 rounded-full" style={{ background: m.color }} />{m.name}</span>)}</div>
       </Card>
       <Card title="Day sheet">
-        <p className="mb-3 text-[13.5px] text-slate-500">The printable list of a day&apos;s visits (Schedule &gt; Day Sheet).</p>
+        <p className="mb-3 text-[14px] text-[var(--crm-muted)]">The printable list of a day&apos;s visits (Schedule &gt; Day Sheet).</p>
         <div className="space-y-3">
           <Switch label="Property map" sub="Show a map link for each visit" checked={d.map !== false} onChange={(v) => setD({ map: v })} />
           <Switch label="Notes area" sub="Lines for writing notes by hand" checked={d.notes !== false} onChange={(v) => setD({ notes: v })} />
@@ -406,7 +406,7 @@ function ScheduleSettings({ s, set, SaveBar }: Part) {
         <Field label="Custom information" hint="Printed at the bottom of every day sheet" className="mt-4"><Textarea value={d.custom ?? ""} onValue={(v) => setD({ custom: v })} /></Field>
       </Card>
       <Card title="Calendar sync">
-        <p className="mb-3 text-[14px] text-slate-600">Give each person a private link to see their visits in Google, Apple or Outlook calendar (Add calendar &gt; From URL). Their calendar refreshes on its own every few hours.</p>
+        <p className="mb-3 text-[14px] text-[var(--crm-text)]">Give each person a private link to see their visits in Google, Apple or Outlook calendar (Add calendar &gt; From URL). Their calendar refreshes on its own every few hours.</p>
         <CalLinks />
       </Card>
       <SaveBar />
@@ -418,7 +418,7 @@ function CalLinks() {
   const { boot } = useBoot();
   const [links, setLinks] = useState<Record<string, string>>({});
   const get = async (id: string, renew = false) => { const r = await run(() => doAct("settings.calLink", { memberId: id, renew })); if (r) { setLinks((l) => ({ ...l, [id]: r.url })); await navigator.clipboard.writeText(r.url).catch(() => {}); toast(renew ? "New link made and copied. The old one stopped working." : "Link copied"); } };
-  if (!boot!.me.owner) return <p className="text-[13px] text-slate-500">Ask an owner for your calendar link.</p>;
+  if (!boot!.me.owner) return <p className="text-[13px] text-[var(--crm-muted)]">Ask an owner for your calendar link.</p>;
   return (
     <ul className="divide-y divide-slate-100">
       {boot!.members.filter((m) => m.active).map((m) => (
@@ -460,9 +460,9 @@ function MessageSettings({ s, set, SaveBar }: Part) {
               const custom = !!s.messages?.[m.key] && Object.keys(s.messages[m.key]).length > 0;
               return (
                 <li key={m.key} className="flex flex-wrap items-center gap-3 px-4 py-3 text-[14px]">
-                  <div className="min-w-0 flex-1"><div className="font-bold">{m.title}{custom && <span className="ml-2 text-[12px] font-semibold text-slate-500">Edited</span>}</div><div className="text-[13px] text-slate-500">{m.desc}{m.reminder && ` · ${cur.when || "1 day before"} by ${cur.channel === "both" ? "email and text" : cur.channel === "text" ? "text" : "email"}`}</div></div>
+                  <div className="min-w-0 flex-1"><div className="font-bold">{m.title}{custom && <span className="ml-2 text-[12px] font-semibold text-[var(--crm-muted)]">Edited</span>}</div><div className="text-[13px] text-[var(--crm-muted)]">{m.desc}{m.reminder && ` · ${cur.when || "1 day before"} by ${cur.channel === "both" ? "email and text" : cur.channel === "text" ? "text" : "email"}`}</div></div>
                   {m.reminder && <Pill tone={cur.on !== false ? "green" : "gray"}>{cur.on !== false ? "On" : "Off"}</Pill>}
-                  <button className="text-[13.5px] font-bold text-[#1D4380] hover:underline" onClick={() => open(m.key)}>Edit</button>
+                  <button className="text-[14px] font-bold text-[#1D4380] hover:underline" onClick={() => open(m.key)}>Edit</button>
                 </li>
               );
             })}
@@ -486,15 +486,15 @@ function MessageSettings({ s, set, SaveBar }: Part) {
               <Field label="Email subject"><Input value={draft.subject} onValue={(v) => setDraft({ ...draft, subject: v })} aria-label="Email subject" /></Field>
               <Field label="Email message"><Textarea rows={9} value={draft.body} onValue={(v) => setDraft({ ...draft, body: v })} aria-label="Email message" /></Field>
               {(def.sms !== undefined || draft.sms) && <Field label="Text message"><Textarea rows={3} value={draft.sms} onValue={(v) => setDraft({ ...draft, sms: v })} /></Field>}
-              <div className="text-[12.5px] text-slate-500">Variables: {MESSAGE_VARS.map((v) => <button key={v} type="button" className="mr-1 mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11.5px] text-slate-700 hover:bg-slate-200" onClick={() => setDraft({ ...draft, body: `${draft.body}{${v}}` })}>{`{${v}}`}</button>)}</div>
+              <div className="text-[12px] text-[var(--crm-muted)]">Variables: {MESSAGE_VARS.map((v) => <button key={v} type="button" className="mr-1 mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11.5px] text-[var(--crm-text)] hover:bg-slate-200" onClick={() => setDraft({ ...draft, body: `${draft.body}{${v}}` })}>{`{${v}}`}</button>)}</div>
             </div>
             <div>
-              <div className="mb-1.5 text-[13px] font-bold text-slate-600">Preview</div>
+              <div className="mb-1.5 text-[13px] font-bold text-[var(--crm-text)]">Preview</div>
               <div className="rounded-lg border border-slate-200 bg-white p-4 text-[14px]">
                 <div className="mb-2 border-b border-slate-100 pb-2 font-bold">{preview.subject}</div>
-                <div className="whitespace-pre-wrap text-slate-700">{preview.body}</div>
+                <div className="whitespace-pre-wrap text-[var(--crm-text)]">{preview.body}</div>
               </div>
-              {preview.sms && <><div className="mb-1.5 mt-4 text-[13px] font-bold text-slate-600">Text preview</div><div className="max-w-xs rounded-2xl bg-[#E6ECF6] px-3 py-2 text-[14px]">{preview.sms}</div></>}
+              {preview.sms && <><div className="mb-1.5 mt-4 text-[13px] font-bold text-[var(--crm-text)]">Text preview</div><div className="max-w-xs rounded-2xl bg-[#E6ECF6] px-3 py-2 text-[14px]">{preview.sms}</div></>}
             </div>
           </div>
         )}
@@ -512,14 +512,14 @@ function RequestSettings({ s, set, SaveBar }: Part) {
         <Switch label="Accept requests online" sub="Turns on the public form and the Request button in the client hub" checked={h.requestWork} onChange={(v) => set({ hub: { ...h, requestWork: v } })} />
         <div className="mt-4 rounded-xl bg-slate-50 p-4 text-[14px]">
           <div className="font-bold">Share your request form</div>
-          <div className="mt-1 text-slate-600">Put this link on your website, Google profile and social pages. New requests show up under Requests with the lead source the client picks.</div>
+          <div className="mt-1 text-[var(--crm-text)]">Put this link on your website, Google profile and social pages. New requests show up under Requests with the lead source the client picks.</div>
           <div className="mt-2 flex flex-wrap items-center gap-2"><code className="rounded bg-white px-2 py-1 text-[13px]">{origin}/book</code><Btn small onClick={async () => { await navigator.clipboard.writeText(`${origin}/book`).catch(() => {}); toast("Link copied"); }}>Copy</Btn><Btn small href="/book">Preview</Btn></div>
-          <div className="mt-3 text-slate-600">Embed it on a website page:</div>
+          <div className="mt-3 text-[var(--crm-text)]">Embed it on a website page:</div>
           <code className="mt-1 block break-all rounded bg-white px-2 py-1 text-[12px]">{`<iframe src="${origin}/book?embed=1" style="width:100%;height:900px;border:0"></iframe>`}</code>
         </div>
       </Card>
       <Card title="Availability">
-        <p className="text-[14px] text-slate-600">Clients can ask for a day and time. Your business hours (Company Settings) set which times the form offers.</p>
+        <p className="text-[14px] text-[var(--crm-text)]">Clients can ask for a day and time. Your business hours (Company Settings) set which times the form offers.</p>
       </Card>
       <SaveBar />
     </div>
@@ -539,22 +539,22 @@ function PaymentsSettings({ s, set, SaveBar }: { s: Settings; set: (p: Partial<S
   return (
     <div className="space-y-5">
       <Card title="Online payments (Stripe)">
-        {!st ? <div className="text-[14px] text-slate-500">Checking...</div> : st.connected ? (
+        {!st ? <div className="text-[14px] text-[var(--crm-muted)]">Checking...</div> : st.connected ? (
           <div className="space-y-3 text-[14px]">
             <div className="flex flex-wrap items-center gap-2"><Pill tone="green">Connected</Pill>{st.mode === "test" && <Pill tone="amber">Test mode</Pill>}{st.name && <span className="font-semibold">{st.name}</span>}</div>
             <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
-              {st.bank && <div><dt className="inline text-slate-500">Payouts to: </dt><dd className="inline font-semibold">{st.bank}</dd></div>}
-              {st.payoutSchedule && <div><dt className="inline text-slate-500">Payout schedule: </dt><dd className="inline font-semibold">{st.payoutSchedule}{st.payoutDelay ? `, ${st.payoutDelay} day delay` : ""}</dd></div>}
-              {st.lastSync?.at && <div><dt className="inline text-slate-500">Last sync: </dt><dd className="inline">{new Date(st.lastSync.at).toLocaleString()}</dd></div>}
+              {st.bank && <div><dt className="inline text-[var(--crm-muted)]">Payouts to: </dt><dd className="inline font-semibold">{st.bank}</dd></div>}
+              {st.payoutSchedule && <div><dt className="inline text-[var(--crm-muted)]">Payout schedule: </dt><dd className="inline font-semibold">{st.payoutSchedule}{st.payoutDelay ? `, ${st.payoutDelay} day delay` : ""}</dd></div>}
+              {st.lastSync?.at && <div><dt className="inline text-[var(--crm-muted)]">Last sync: </dt><dd className="inline">{new Date(st.lastSync.at).toLocaleString()}</dd></div>}
             </dl>
             {owner && !st.fromEnv && <Btn small kind="danger" onClick={async () => { if (confirm("Disconnect Stripe? Clients won't be able to pay online until you connect again.")) { await run(() => doAct("stripe.disconnect", {}), "Disconnected"); load(); } }}>Disconnect</Btn>}
           </div>
         ) : owner ? (
           <div className="space-y-3 text-[14px]">
-            <p className="text-slate-600">Paste your Stripe secret key to take card and bank (ACH) payments on quotes and invoices. Money lands in your Stripe balance and pays out to your bank on Stripe&apos;s schedule. Find the key in Stripe under Developers &gt; API keys (it starts with sk_live_). It is stored in your database and never shown again.</p>
+            <p className="text-[var(--crm-text)]">Paste your Stripe secret key to take card and bank (ACH) payments on quotes and invoices. Money lands in your Stripe balance and pays out to your bank on Stripe&apos;s schedule. Find the key in Stripe under Developers &gt; API keys (it starts with sk_live_). It is stored in your database and never shown again.</p>
             <div className="flex flex-wrap gap-2"><Input type="password" autoComplete="off" value={key} onValue={setKey} placeholder="sk_live_..." className="max-w-md" /><Btn kind="primary" onClick={connect} disabled={!key.trim()}>Connect Stripe</Btn></div>
           </div>
-        ) : <p className="text-[14px] text-slate-600">Not connected. Ask an owner to connect Stripe.</p>}
+        ) : <p className="text-[14px] text-[var(--crm-text)]">Not connected. Ask an owner to connect Stripe.</p>}
       </Card>
       <Card title="What clients can pay with">
         <div className="grid gap-5 sm:grid-cols-2">
@@ -567,7 +567,7 @@ function PaymentsSettings({ s, set, SaveBar }: { s: Settings; set: (p: Partial<S
         </div>
         <div className="mt-4 space-y-2"><div><Toggle checked={p.tips} onChange={(v) => setP({ tips: v })} label="Let clients add a tip when they pay an invoice" /></div>
         <div><Toggle checked={s.hub.payOnline} onChange={(v) => set({ hub: { ...s.hub, payOnline: v } })} label="Show the Pay button in the client hub" /></div></div>
-        <p className="mt-3 text-[13px] text-slate-500">Each quote and invoice can turn card or bank payments off for itself in its Client hub payments box. Fees are Stripe&apos;s standard US pricing (cards 2.9% + 30¢, ACH 0.8% capped at $5, as of this writing) and show on each payment.</p>
+        <p className="mt-3 text-[13px] text-[var(--crm-muted)]">Each quote and invoice can turn card or bank payments off for itself in its Client hub payments box. Fees are Stripe&apos;s standard US pricing (cards 2.9% + 30¢, ACH 0.8% capped at $5, as of this writing) and show on each payment.</p>
         {owner && boot!.accounts.length > 0 && <div className="mt-4 max-w-sm"><Field label="Payouts land in"><Select value={s.payoutAccountId} onValue={(v) => set({ payoutAccountId: v || undefined })} options={boot!.accounts.filter((a) => a.sub === "bank").map((a) => ({ id: a.id, label: a.name }))} placeholder="Checking" /></Field></div>}
       </Card>
       <Card title="Advanced">
@@ -585,7 +585,7 @@ function HubSettings({ s, set, SaveBar }: { s: Settings; set: (p: Partial<Settin
   return (
     <div className="space-y-5">
       <Card title="Client hub">
-        <p className="mb-4 text-[14px] text-slate-600">Each client gets a private link (on their client page under More Actions, and in every quote and invoice you send) to see their quotes, visits and invoices. No password needed.</p>
+        <p className="mb-4 text-[14px] text-[var(--crm-text)]">Each client gets a private link (on their client page under More Actions, and in every quote and invoice you send) to see their quotes, visits and invoices. No password needed.</p>
         <div className="space-y-4">
           <Switch label="Show quotes and invoices" sub="Clients see a list of all their quotes and invoices, not only the one you sent" checked={h.showLists !== false} onChange={(v) => H({ showLists: v })} />
           <Switch label="Clients can approve quotes online" checked={h.approveQuotes} onChange={(v) => H({ approveQuotes: v })} />
@@ -609,7 +609,7 @@ function ItemsSettings() {
   return (
     <Card title="Products and services" actions={<Btn kind="primary" small onClick={() => setEdit({ kind: "service", taxable: true, active: true, unitPrice: 0 })}>Add</Btn>} pad={false}>
       <Table rows={boot!.items} onRow={(i) => setEdit(i)} empty="Add what you sell so quotes and invoices fill in with one tap." columns={[
-        { key: "name", label: "Name", render: (i: Item) => <div><div className="font-semibold">{i.name}</div>{i.description && <div className="line-clamp-1 text-[12.5px] text-slate-500">{i.description}</div>}</div> },
+        { key: "name", label: "Name", render: (i: Item) => <div><div className="font-semibold">{i.name}</div>{i.description && <div className="line-clamp-1 text-[12px] text-[var(--crm-muted)]">{i.description}</div>}</div> },
         { key: "kind", label: "Type", render: (i: Item) => (i.kind === "product" ? "Product" : "Service") },
         { key: "unitPrice", label: "Price", align: "right", render: (i: Item) => fmt$(i.unitPrice) },
         ...(owner ? [{ key: "unitCost", label: "Cost", align: "right" as const, render: (i: Item) => (i.unitCost != null ? fmt$(i.unitCost) : "") }] : []),
@@ -639,7 +639,7 @@ function TeamSettings({ s, set, SaveBar }: { s: Settings; set: (p: Partial<Setti
   const [q, setQ] = useState("");
   const tabs = (
     <div className="mb-4 inline-flex overflow-hidden rounded-lg border border-[#CFD3DA] text-[14px] font-bold">
-      {(["users", "crews"] as const).map((v) => <button key={v} onClick={() => setView(v)} className={`px-4 py-1.5 ${view === v ? "bg-[#112E5B] text-white" : "bg-white text-slate-700"}`}>{v === "users" ? "Users" : "Crews"}</button>)}
+      {(["users", "crews"] as const).map((v) => <button key={v} onClick={() => setView(v)} className={`px-4 py-1.5 ${view === v ? "bg-[#112E5B] text-white" : "bg-white text-[var(--crm-text)]"}`}>{v === "users" ? "Users" : "Crews"}</button>)}
     </div>
   );
   if (view === "crews") return <>{tabs}<CrewSettings s={s} set={set} SaveBar={SaveBar} /></>;
@@ -652,14 +652,14 @@ function CrewSettings({ s, set, SaveBar }: { s: Settings; set: (p: Partial<Setti
   const put = (i: number, c: { id: string; name: string; memberIds: string[] }) => set({ crews: crews.map((x, k) => (k === i ? c : x)) });
   return (
     <div className="space-y-3">
-      <p className="text-[14px] text-slate-600">Group people who work together so you can assign a whole crew to a visit in one tap.</p>
+      <p className="text-[14px] text-[var(--crm-text)]">Group people who work together so you can assign a whole crew to a visit in one tap.</p>
       {crews.map((c, i) => (
         <Card key={c.id}>
           <div className="flex flex-wrap items-center gap-2"><Input className="max-w-xs" value={c.name} onValue={(v) => put(i, { ...c, name: v })} aria-label="Crew name" placeholder="Crew name" /><span className="flex-1" /><button aria-label="Remove crew" className="text-rose-500" onClick={() => set({ crews: crews.filter((_, k) => k !== i) })}><Trash2 size={16} /></button></div>
           <div className="mt-3 flex flex-wrap gap-2">
             {boot!.members.filter((m) => m.active).map((m) => {
               const on = c.memberIds.includes(m.id);
-              return <button key={m.id} onClick={() => put(i, { ...c, memberIds: on ? c.memberIds.filter((x) => x !== m.id) : [...c.memberIds, m.id] })} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[13.5px] ${on ? "border-[#112E5B] bg-[#E6ECF6] font-bold" : "border-slate-200 bg-white text-slate-600"}`}><Avatar m={m} size={18} />{m.name}</button>;
+              return <button key={m.id} onClick={() => put(i, { ...c, memberIds: on ? c.memberIds.filter((x) => x !== m.id) : [...c.memberIds, m.id] })} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[14px] ${on ? "border-[#112E5B] bg-[#E6ECF6] font-bold" : "border-slate-200 bg-white text-[var(--crm-text)]"}`}><Avatar m={m} size={18} />{m.name}</button>;
             })}
           </div>
         </Card>
@@ -682,12 +682,12 @@ function UserSettings({ q, setQ }: { q: string; setQ: (v: string) => void }) {
       <Table rows={boot!.members.filter((m) => !q || m.name.toLowerCase().includes(q.toLowerCase()))} onRow={(m) => setEdit(m)} columns={[
         { key: "name", label: "Name", render: (m: Member) => <span className="flex items-center gap-2"><Avatar m={m} />{m.name}</span> },
         { key: "role", label: "Role", render: (m: Member) => ({ admin: "Admin", manager: "Manager", dispatcher: "Dispatcher", worker: "Field worker" })[m.role] },
-        { key: "contact", label: "Contact", hideSm: true, render: (m: Member) => <span className="text-[13px] text-slate-500">{[m.phone, m.email].filter(Boolean).join(" · ")}</span> },
+        { key: "contact", label: "Contact", hideSm: true, render: (m: Member) => <span className="text-[13px] text-[var(--crm-muted)]">{[m.phone, m.email].filter(Boolean).join(" · ")}</span> },
         ...(owner ? [{ key: "costRate", label: "Cost per hour", align: "right" as const, render: (m: Member) => (m.costRate ? fmt$(m.costRate) : "") }] : []),
         { key: "app", label: "App login", render: (m: Member) => (m.appUserId ? <Pill tone="green">Linked</Pill> : <Pill>None</Pill>) },
         { key: "active", label: "Status", render: (m: Member) => (m.active ? <Pill tone="green">Active</Pill> : <Pill>Deactivated</Pill>) },
       ]} />
-      <div className="border-t border-slate-100 px-4 py-3 text-[13px] text-slate-500">People sign in with their app login (PIN). Link a login so they see their visits and clock in under My work. Add new logins on the app&apos;s People page.</div>
+      <div className="border-t border-slate-100 px-4 py-3 text-[13px] text-[var(--crm-muted)]">People sign in with their app login (PIN). Link a login so they see their visits and clock in under My work. Add new logins on the app&apos;s People page.</div>
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? "Edit team member" : "New team member"} footer={<><Btn onClick={() => setEdit(null)}>Cancel</Btn><Btn kind="primary" onClick={async () => { if (await run(() => saveRec("members", edit), "Saved")) { setEdit(null); reload(); } }}>Save</Btn></>}>
         {edit && <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Name"><Input value={edit.name ?? ""} onValue={(v) => setEdit({ ...edit, name: v })} /></Field>
@@ -723,10 +723,10 @@ function ImportSettings() {
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <Card title="Bring everything over from Jobber">
-        <p className="text-[14px] text-slate-600">Reads (never changes) your Jobber account: clients and properties, quotes, jobs, invoices and payments. Run it again any time; it updates what it brought in before instead of doubling up.</p>
+        <p className="text-[14px] text-[var(--crm-text)]">Reads (never changes) your Jobber account: clients and properties, quotes, jobs, invoices and payments. Run it again any time; it updates what it brought in before instead of doubling up.</p>
         <div className="mt-3 flex gap-2"><Btn kind="primary" disabled={busy} onClick={() => go(true)}>{st?.phase === "done" ? "Import again" : "Import from Jobber"}</Btn>{st && st.phase !== "done" && !busy && <Btn onClick={() => go(false)}>Continue</Btn>}</div>
         {st && (
-          <div className="mt-4 rounded-lg bg-slate-50 p-3 text-[13.5px] text-slate-700">
+          <div className="mt-4 rounded-lg bg-slate-50 p-3 text-[14px] text-[var(--crm-text)]">
             <div>Step: <b>{st.phase === "done" ? "Finished" : st.phase}</b>{busy && "…"}</div>
             {st.fetched && Object.keys(st.fetched).length > 0 && <div>Read from Jobber: {Object.entries(st.fetched).map(([k, v]) => `${v} ${k}`).join(", ")}</div>}
             {st.counts && <div>In the CRM now: {Object.entries(st.counts).map(([k, v]) => `${v} ${k}`).join(", ")}</div>}
@@ -736,9 +736,9 @@ function ImportSettings() {
         )}
       </Card>
       <Card title="Clients from a spreadsheet">
-        <p className="text-[14px] text-slate-600">Any CSV with name, email, phone and address columns (another CRM&apos;s export works). Clients already here with the same email are skipped.</p>
-        <label className="mt-3 inline-block cursor-pointer rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">Choose a CSV file<input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && csv(e.target.files[0])} /></label>
-        <p className="mt-4 text-[13px] text-slate-500">Bank and card statements are imported under Books &gt; Banking.</p>
+        <p className="text-[14px] text-[var(--crm-text)]">Any CSV with name, email, phone and address columns (another CRM&apos;s export works). Clients already here with the same email are skipped.</p>
+        <label className="mt-3 inline-block cursor-pointer rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-[14px] font-semibold text-[var(--crm-text)] hover:bg-slate-50">Choose a CSV file<input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && csv(e.target.files[0])} /></label>
+        <p className="mt-4 text-[13px] text-[var(--crm-muted)]">Bank and card statements are imported under Books &gt; Banking.</p>
       </Card>
     </div>
   );
@@ -750,11 +750,11 @@ function DataSettings() {
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <Card title="Sample data">
-        <p className="text-[14px] text-slate-600">Fill an empty CRM with made-up clients, quotes, jobs, invoices and bank lines to try every screen.</p>
+        <p className="text-[14px] text-[var(--crm-text)]">Fill an empty CRM with made-up clients, quotes, jobs, invoices and bank lines to try every screen.</p>
         <div className="mt-3"><Btn onClick={async () => { if (await run(() => doAct("sample.load"), "Sample data loaded")) reload(); }}>Load sample data</Btn></div>
       </Card>
       <Card title="Start over">
-        <p className="text-[14px] text-slate-600">Erase every client, quote, job, invoice, payment and every entry in the books. Settings and the chart of accounts stay. This can&apos;t be undone.</p>
+        <p className="text-[14px] text-[var(--crm-text)]">Erase every client, quote, job, invoice, payment and every entry in the books. Settings and the chart of accounts stay. This can&apos;t be undone.</p>
         <div className="mt-3 flex gap-2"><Input className="!w-40" placeholder="Type ERASE" value={confirm} onValue={setConfirm} /><Btn kind="danger" disabled={confirm !== "ERASE"} onClick={async () => { if (await run(() => doAct("wipe.all", { confirm }), "Erased")) { setConfirm(""); reload(); } }}>Erase everything</Btn></div>
       </Card>
     </div>

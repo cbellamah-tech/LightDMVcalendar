@@ -35,14 +35,14 @@ export default function Banking() {
       <div className="mb-4 flex gap-3 overflow-x-auto pb-1">
         {banks.map((a) => (
           <button key={a.id} onClick={() => router.replace(`/crm/books/banking?account=${a.id}`)} className={`min-w-[200px] rounded-xl border p-3 text-left ${a.id === accountId ? "crm-accent-border bg-white shadow-sm" : "border-slate-200 bg-white/60"}`}>
-            <div className="text-[13px] font-semibold text-slate-600">{a.name}</div>
+            <div className="text-[13px] font-semibold text-[var(--crm-text)]">{a.name}</div>
             <div className="text-[18px] font-extrabold tabular-nums">{fmt$(a.balance)}</div>
-            <div className="text-[12px] text-slate-500">In the books{a.toReview ? <> · <span className="font-semibold text-amber-700">{a.toReview} to review</span></> : ""}</div>
+            <div className="text-[12px] text-[var(--crm-muted)]">In the books{a.toReview ? <> · <span className="font-semibold text-amber-700">{a.toReview} to review</span></> : ""}</div>
           </button>
         ))}
       </div>
       {!data ? <Loading /> : <>
-        <div className="mb-3 flex flex-wrap gap-4 text-[13.5px] text-slate-600">
+        <div className="mb-3 flex flex-wrap gap-4 text-[14px] text-[var(--crm-text)]">
           <span>Balance in the books today: <b>{fmt$(data.bookBalance)}</b></span>{data.recs.find((r: any) => r.completedAt) && <span>Last reconciled to {fmtDate(data.recs.find((r: any) => r.completedAt).statementDate, true)}</span>}
         </div>
         <Tabs value={tab} onChange={setTab} tabs={[
@@ -75,10 +75,10 @@ function ImportDialog({ open, onClose, accountId, isCard, onDone }: { open: bool
       const r = await run(() => doAct<any>("bank.import", { accountId, csv, flip }));
       if (r) { alert(`Brought in ${r.added} new line${r.added === 1 ? "" : "s"}${r.skipped ? `, skipped ${r.skipped} already here` : ""}${r.auto ? `, ${r.auto} sorted by your rules` : ""}.`); onDone(); onClose(); }
     }}>Bring it in</Btn></>}>
-      <p className="mb-3 text-[13.5px] text-slate-600">Download a CSV from your bank or card website (any date range) and pick it here. Lines you already have are skipped.</p>
+      <p className="mb-3 text-[14px] text-[var(--crm-text)]">Download a CSV from your bank or card website (any date range) and pick it here. Lines you already have are skipped.</p>
       <input ref={file} type="file" accept=".csv,text/csv" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { setCsv(await f.text()); setName(f.name); } }} />
       <Btn onClick={() => file.current?.click()}><Upload size={15} /> {name || "Choose a CSV file"}</Btn>
-      {csv && <div className="mt-2 text-[12.5px] text-slate-500">{csv.split(/\r?\n/).filter(Boolean).length - 1} lines in the file</div>}
+      {csv && <div className="mt-2 text-[12px] text-[var(--crm-muted)]">{csv.split(/\r?\n/).filter(Boolean).length - 1} lines in the file</div>}
       <div className="mt-4"><Toggle checked={flip} onChange={setFlip} label={isCard ? "Charges show as positive numbers in this file (common for cards)" : "Money out shows as positive numbers in this file"} /></div>
     </Modal>
   );
@@ -112,13 +112,13 @@ function Review({ rows, accountId, reload }: { rows: any[]; accountId: string; r
             <div key={t.id} className="border-b border-slate-100 p-3 last:border-0">
               <div className="flex flex-wrap items-start gap-3">
                 <input type="checkbox" className="mt-1" checked={sel.has(t.id)} onChange={(e) => { const x = new Set(sel); e.target.checked ? x.add(t.id) : x.delete(t.id); setSel(x); }} />
-                <div className="w-20 text-[13px] text-slate-500">{fmtDate(t.date)}</div>
-                <div className="min-w-[180px] flex-1 text-[14px] font-medium text-slate-800">{t.description}</div>
-                <div className={`w-28 text-right text-[15px] font-bold tabular-nums ${t.amount < 0 ? "text-slate-800" : "text-emerald-700"}`}>{t.amount < 0 ? "−" : "+"}{fmt$(Math.abs(t.amount))}</div>
+                <div className="w-20 text-[13px] text-[var(--crm-muted)]">{fmtDate(t.date)}</div>
+                <div className="min-w-[180px] flex-1 text-[14px] font-medium text-[var(--crm-ink)]">{t.description}</div>
+                <div className={`w-28 text-right text-[15px] font-bold tabular-nums ${t.amount < 0 ? "text-[var(--crm-ink)]" : "text-emerald-700"}`}>{t.amount < 0 ? "−" : "+"}{fmt$(Math.abs(t.amount))}</div>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 pl-7">
                 {s.match ? (<>
-                  <Pill tone="green">Found in the books</Pill><span className="text-[13.5px] text-slate-700">{s.match.label}</span><span className="flex-1" />
+                  <Pill tone="green">Found in the books</Pill><span className="text-[14px] text-[var(--crm-text)]">{s.match.label}</span><span className="flex-1" />
                   <Btn small kind="primary" onClick={async () => { await run(() => doAct("bank.match", { id: t.id, kind: s.match.kind, docId: s.match.id }), "Matched"); await reload(); }}>Match</Btn>
                 </>) : (<>
                   {s.ruleId && <Pill tone="purple">Rule</Pill>}
@@ -146,8 +146,8 @@ function Done({ rows, excluded, reload }: { rows: any[]; excluded?: boolean; rel
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       {rows.map((t) => (
         <div key={t.id} className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-3 py-2.5 last:border-0 text-[14px]">
-          <div className="w-20 text-[13px] text-slate-500">{fmtDate(t.date)}</div>
-          <div className="min-w-[180px] flex-1">{t.description}{t.link && <span className="ml-2 text-[12px] text-slate-500">{t.status === "matched" ? "matched to" : "added as"} {t.link.kind}</span>}</div>
+          <div className="w-20 text-[13px] text-[var(--crm-muted)]">{fmtDate(t.date)}</div>
+          <div className="min-w-[180px] flex-1">{t.description}{t.link && <span className="ml-2 text-[12px] text-[var(--crm-muted)]">{t.status === "matched" ? "matched to" : "added as"} {t.link.kind}</span>}</div>
           <div className="w-28 text-right font-semibold tabular-nums">{t.amount < 0 ? "−" : "+"}{fmt$(Math.abs(t.amount))}</div>
           <Btn small kind="ghost" onClick={async () => { await run(() => excluded ? doAct("bank.exclude", { id: t.id, undo: true }) : doAct("bank.undo", { id: t.id }), "Back in For review"); await reload(); }}>Undo</Btn>
         </div>
@@ -189,7 +189,7 @@ function Rules() {
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
           {d.map((r: any) => (
             <button key={r.id} onClick={() => setRule(r)} className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2.5 text-left text-[14px] last:border-0 hover:bg-slate-50">
-              <b className="flex-1">{r.name}</b><span className="text-slate-500">contains “{r.contains}” → {name(r.accountId)}</span>{r.autoAdd && <Pill tone="purple">Auto</Pill>}
+              <b className="flex-1">{r.name}</b><span className="text-[var(--crm-muted)]">contains “{r.contains}” → {name(r.accountId)}</span>{r.autoAdd && <Pill tone="purple">Auto</Pill>}
             </button>
           ))}
         </div>
@@ -206,7 +206,7 @@ function Reconcile({ accountId, recs, reload }: { accountId: string; recs: any[]
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <Card title="Reconcile a statement">
-        <p className="mb-3 text-[13.5px] text-slate-600">Grab your bank or card statement. Enter its end date and ending balance, then tick each line that shows on it.</p>
+        <p className="mb-3 text-[14px] text-[var(--crm-text)]">Grab your bank or card statement. Enter its end date and ending balance, then tick each line that shows on it.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Statement end date"><Input type="date" value={start.statementDate} onValue={(v) => setStart({ ...start, statementDate: v })} /></Field>
           <Field label="Ending balance"><NumInput value={start.statementBalance} onValue={(v) => setStart({ ...start, statementBalance: v })} /></Field>
@@ -214,7 +214,7 @@ function Reconcile({ accountId, recs, reload }: { accountId: string; recs: any[]
         <Btn kind="primary" className="mt-3" disabled={!start.statementDate || start.statementBalance === ""} onClick={async () => { await run(() => doAct("rec.start", { accountId, ...start })); await reload(); }}>Start reconciling</Btn>
       </Card>
       <Card title="Past reconciliations">
-        {!recs.length ? <div className="text-[14px] text-slate-500">None yet.</div> : (
+        {!recs.length ? <div className="text-[14px] text-[var(--crm-muted)]">None yet.</div> : (
           <ul className="divide-y divide-slate-100">{recs.map((r) => (
             <li key={r.id} className="flex items-center gap-3 py-2 text-[14px]"><span className="flex-1">Statement {fmtDate(r.statementDate, true)}</span><b className="tabular-nums">{fmt$(r.statementBalance)}</b>
               <Btn small kind="ghost" onClick={async () => { if (confirm("Undo this reconciliation? Its lines go back to not reconciled.")) { await run(() => doAct("rec.undo", { id: r.id }), "Undone"); await reload(); } }}>Undo</Btn></li>
@@ -235,10 +235,10 @@ function ReconcileRun({ id, reload }: { id: string; reload: () => Promise<void> 
   return (
     <div>
       <div className="sticky top-0 z-10 mb-4 grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:grid-cols-5">
-        <div><div className="text-[12px] text-slate-500">Statement ending</div><b>{fmt$(d.rec.statementBalance)}</b></div>
-        <div><div className="text-[12px] text-slate-500">Beginning</div><b>{fmt$(d.rec.beginningBalance)}</b></div>
-        <div><div className="text-[12px] text-slate-500">Cleared balance</div><b>{fmt$(d.clearedBalance)}</b></div>
-        <div><div className="text-[12px] text-slate-500">Difference</div><b className={ok ? "text-emerald-700" : "text-rose-600"}>{fmt$(d.difference)}</b></div>
+        <div><div className="text-[12px] text-[var(--crm-muted)]">Statement ending</div><b>{fmt$(d.rec.statementBalance)}</b></div>
+        <div><div className="text-[12px] text-[var(--crm-muted)]">Beginning</div><b>{fmt$(d.rec.beginningBalance)}</b></div>
+        <div><div className="text-[12px] text-[var(--crm-muted)]">Cleared balance</div><b>{fmt$(d.clearedBalance)}</b></div>
+        <div><div className="text-[12px] text-[var(--crm-muted)]">Difference</div><b className={ok ? "text-emerald-700" : "text-rose-600"}>{fmt$(d.difference)}</b></div>
         <div className="flex items-center justify-end gap-2">
           <Btn small kind="ghost" onClick={async () => { if (confirm("Throw away this reconciliation?")) { await run(() => doAct("rec.undo", { id })); await reload(); } }}>Cancel</Btn>
           <Btn small kind="primary" onClick={async () => {
@@ -250,11 +250,11 @@ function ReconcileRun({ id, reload }: { id: string; reload: () => Promise<void> 
       <div className="grid gap-5 lg:grid-cols-2">
         {[false, true].map((out) => (
           <Card key={String(out)} title={out ? "Money out" : "Money in"} actions={<Btn small kind="ghost" onClick={() => tick(half(out).map((l: any) => l.key), true)}>Tick all</Btn>}>
-            {!half(out).length ? <div className="text-[14px] text-slate-500">Nothing.</div> : (
+            {!half(out).length ? <div className="text-[14px] text-[var(--crm-muted)]">Nothing.</div> : (
               <ul className="divide-y divide-slate-100">{half(out).map((l: any) => (
-                <li key={l.key}><label className="flex cursor-pointer items-center gap-3 py-2 text-[13.5px]">
+                <li key={l.key}><label className="flex cursor-pointer items-center gap-3 py-2 text-[14px]">
                   <input type="checkbox" checked={ticked.has(l.key)} onChange={(e) => tick([l.key], e.target.checked)} />
-                  <span className="w-16 text-slate-500">{fmtDate(l.date)}</span><span className="flex-1 truncate">{l.name || l.memo || l.kind}</span><b className="tabular-nums">{fmt$(Math.abs(l.signed))}</b>
+                  <span className="w-16 text-[var(--crm-muted)]">{fmtDate(l.date)}</span><span className="flex-1 truncate">{l.name || l.memo || l.kind}</span><b className="tabular-nums">{fmt$(Math.abs(l.signed))}</b>
                 </label></li>
               ))}</ul>
             )}

@@ -74,11 +74,11 @@ export default function ReportPage() {
 
   return (
     <div>
-      <Link href="/crm/reports" className="mb-2 inline-flex items-center gap-1 text-[13.5px] font-semibold text-[#1D4380] hover:underline"><ChevronLeft size={15} /> Back to Reports</Link>
+      <Link href="/crm/reports" className="mb-2 inline-flex items-center gap-1 text-[14px] font-semibold text-[#1D4380] hover:underline"><ChevronLeft size={15} /> Back to Reports</Link>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[28px] font-black leading-[1.08] sm:text-[36px]">{data?.title || def.title}</h1>
-          {data && !data.noDates && <div className="mt-1 text-[14px] text-slate-500">{data.dateLabel || "Within"} {fmtDate(from, true)} – {fmtDate(to, true)}</div>}
+          {data && !data.noDates && <div className="mt-1 text-[14px] text-[var(--crm-muted)]">{data.dateLabel || "Within"} {fmtDate(from, true)} – {fmtDate(to, true)}</div>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => setDrawer(true)} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#CFD3DA] bg-white px-4 text-[14px] font-semibold text-[#1D4380] hover:bg-slate-50"><Columns3 size={15} /> Edit columns</button>
@@ -91,16 +91,16 @@ export default function ReportPage() {
         <>
           {data.charts && data.charts.length > 0 && <div className="mb-5 grid gap-3 lg:grid-cols-2">{data.charts.map((c, i) => <ChartCard key={i} c={c} />)}</div>}
           {data.overview && <OverviewCard o={data.overview} />}
-          {data.note && <div className="mb-3 text-[13.5px] text-slate-500">{data.note}</div>}
+          {data.note && <div className="mb-3 text-[14px] text-[var(--crm-muted)]">{data.note}</div>}
           <div className="mb-3 flex flex-wrap items-center gap-2">
             {!data.noDates && (
               <FilterPill label={data.dateLabel || "Dates"} value={preset} onChange={(v) => { setPreset(v); if (R[v]) { setFrom(R[v][0]); setTo(R[v][1]); } }}
                 options={[...Object.keys(R), "Custom"].map((k) => ({ id: k, label: k }))} />
             )}
             {!data.noDates && preset === "Custom" && (
-              <span className="flex items-center gap-1.5 text-[13.5px]">
+              <span className="flex items-center gap-1.5 text-[14px]">
                 <input type="date" aria-label="From" value={from} onChange={(e) => setFrom(e.target.value)} className="h-10 rounded-lg border border-[#CFD3DA] px-3" />
-                <span className="text-slate-400">to</span>
+                <span className="text-[var(--crm-muted)]">to</span>
                 <input type="date" aria-label="To" value={to} onChange={(e) => setTo(e.target.value)} className="h-10 rounded-lg border border-[#CFD3DA] px-3" />
               </span>
             )}
@@ -114,7 +114,7 @@ export default function ReportPage() {
               return <FilterPill key={f.key} label={f.label} value={filters[f.key] || ""} onChange={(v) => { setFilters({ ...filters, [f.key]: v }); setPage(0); }} options={[{ id: "", label: "All" }, ...vals.map((v) => ({ id: v, label: v, count: data.rows.filter((r) => String(r[f.key] ?? "") === v).length }))]} />;
             })}
           </div>
-          <div className="mb-2 text-[14px] text-slate-500">{sorted.length} {sorted.length === 1 ? "result" : "results"}</div>
+          <div className="mb-2 text-[14px] text-[var(--crm-muted)]">{sorted.length} {sorted.length === 1 ? "result" : "results"}</div>
           <div className="overflow-x-auto rounded-lg border border-[var(--crm-line)] bg-white">
             <table className="w-full min-w-max text-[14px]">
               <thead>
@@ -123,8 +123,8 @@ export default function ReportPage() {
                     const num = ["money", "num", "pct", "hours"].includes(c.type || "");
                     const on = sort?.key === c.key;
                     return (
-                      <th key={c.key} className={`whitespace-nowrap px-3 py-2.5 text-[13px] font-bold text-slate-600 ${num ? "text-right" : ""}`}>
-                        <button onClick={() => setSort(on ? (sort!.dir === 1 ? { key: c.key, dir: -1 } : null) : { key: c.key, dir: 1 })} className="inline-flex items-center gap-1 hover:text-slate-900">
+                      <th key={c.key} className={`whitespace-nowrap px-3 py-2.5 text-[13px] font-bold text-[var(--crm-text)] ${num ? "text-right" : ""}`}>
+                        <button onClick={() => setSort(on ? (sort!.dir === 1 ? { key: c.key, dir: -1 } : null) : { key: c.key, dir: 1 })} className="inline-flex items-center gap-1 hover:text-[var(--crm-ink)]">
                           {c.label}{on && (sort!.dir === 1 ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
                         </button>
                       </th>
@@ -133,7 +133,7 @@ export default function ReportPage() {
                 </tr>
               </thead>
               <tbody>
-                {shown.length === 0 && <tr><td colSpan={cols.length || 1} className="px-3 py-10 text-center text-slate-500">No results for this range.</td></tr>}
+                {shown.length === 0 && <tr><td colSpan={cols.length || 1} className="px-3 py-10 text-center text-[var(--crm-muted)]">No results for this range.</td></tr>}
                 {shown.map((r, i) => (
                   <tr key={i} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
                     {cols.map((c) => {
@@ -156,7 +156,7 @@ export default function ReportPage() {
           {pages > 1 && (
             <div className="mt-3 flex items-center justify-end gap-2 text-[14px]">
               <button disabled={page === 0} onClick={() => setPage(page - 1)} className="rounded-lg border border-[#CFD3DA] bg-white px-3 py-1.5 font-semibold disabled:opacity-40">Previous</button>
-              <span className="text-slate-500">Page {page + 1} of {pages}</span>
+              <span className="text-[var(--crm-muted)]">Page {page + 1} of {pages}</span>
               <button disabled={page >= pages - 1} onClick={() => setPage(page + 1)} className="rounded-lg border border-[#CFD3DA] bg-white px-3 py-1.5 font-semibold disabled:opacity-40">Next</button>
             </div>
           )}
@@ -166,13 +166,13 @@ export default function ReportPage() {
         <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={() => setDrawer(false)}>
           <div className="flex h-full w-full max-w-sm flex-col bg-white shadow-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Edit columns">
             <div className="flex items-center justify-between border-b border-[var(--crm-line)] px-5 py-4"><h2 className="text-[18px] font-extrabold">Edit columns</h2><button aria-label="Close" onClick={() => setDrawer(false)}><X size={20} /></button></div>
-            <div className="flex items-center justify-between px-5 py-2.5 text-[13.5px] text-slate-500">
+            <div className="flex items-center justify-between px-5 py-2.5 text-[14px] text-[var(--crm-muted)]">
               <span>Hidden ({Object.values(hidden).filter(Boolean).length})</span>
               <button className="font-bold text-[#1D4380] hover:underline" onClick={() => setHide(Object.fromEntries(data.columns.map((c) => [c.key, false])))}>Show all</button>
             </div>
             <div className="flex-1 overflow-y-auto px-5 pb-5">
               {data.columns.map((c) => (
-                <label key={c.key} className="flex cursor-pointer items-center gap-3 border-b border-slate-100 py-2.5 text-[14.5px]">
+                <label key={c.key} className="flex cursor-pointer items-center gap-3 border-b border-slate-100 py-2.5 text-[14px]">
                   <input type="checkbox" className="h-4 w-4 accent-[#112E5B]" checked={!hidden[c.key]} onChange={(e) => setHide({ ...hidden, [c.key]: !e.target.checked })} />{c.label}
                 </label>
               ))}
@@ -193,13 +193,13 @@ function OverviewCard({ o }: { o: ROverview }) {
       <div className="mb-4 flex h-3 overflow-hidden rounded-full bg-slate-100">{o.buckets.map((b) => b.amount > 0 && <div key={b.label} style={{ width: `${(b.amount / all) * 100}%`, background: b.color }} />)}</div>
       <ul className="divide-y divide-slate-100">
         {o.buckets.map((b) => (
-          <li key={b.label} className="flex items-center gap-3 py-2 text-[14.5px]">
-            <span className="inline-flex min-w-[28px] justify-center rounded-full px-2 py-0.5 text-[12.5px] font-bold text-white" style={{ background: b.color }}>{b.count}</span>
-            <span className="flex-1 text-slate-700">{b.label}</span><span className="font-bold tabular-nums">{fmt$(b.amount)}</span>
+          <li key={b.label} className="flex items-center gap-3 py-2 text-[14px]">
+            <span className="inline-flex min-w-[28px] justify-center rounded-full px-2 py-0.5 text-[12px] font-bold text-white" style={{ background: b.color }}>{b.count}</span>
+            <span className="flex-1 text-[var(--crm-text)]">{b.label}</span><span className="font-bold tabular-nums">{fmt$(b.amount)}</span>
           </li>
         ))}
         <li className="flex items-center gap-3 py-2 text-[15px] font-extrabold">
-          <span className="inline-flex min-w-[28px] justify-center rounded-full bg-[#112E5B] px-2 py-0.5 text-[12.5px] text-white">{o.total.count}</span>
+          <span className="inline-flex min-w-[28px] justify-center rounded-full bg-[#112E5B] px-2 py-0.5 text-[12px] text-white">{o.total.count}</span>
           <span className="flex-1">{o.total.label}</span><span className="tabular-nums">{fmt$(o.total.amount)}</span>
         </li>
       </ul>
@@ -222,7 +222,7 @@ function ChartCard({ c }: { c: RChart }) {
         <div className="flex flex-wrap gap-4">
           {c.series.map((s) => {
             const [a, b] = (s.total || "").split("|");
-            return <div key={s.label} className="text-[13px]"><div className="flex items-center gap-1.5 text-slate-500"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />{s.label}</div>{a && <div className="text-[17px] font-extrabold">{a}{b && <span className="ml-1 text-[13px] font-semibold text-slate-500">({b})</span>}</div>}</div>;
+            return <div key={s.label} className="text-[13px]"><div className="flex items-center gap-1.5 text-[var(--crm-muted)]"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />{s.label}</div>{a && <div className="text-[17px] font-extrabold">{a}{b && <span className="ml-1 text-[13px] font-semibold text-[var(--crm-muted)]">({b})</span>}</div>}</div>;
           })}
         </div>
       </div>

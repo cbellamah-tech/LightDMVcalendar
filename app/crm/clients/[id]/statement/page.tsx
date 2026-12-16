@@ -26,29 +26,29 @@ export default function Statement() {
   return (
     <div>
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">
-        <Link href={`/crm/clients/${id}`} className="inline-flex items-center gap-1 text-[13.5px] font-semibold text-[#1D4380] hover:underline"><ChevronLeft size={15} /> Back to {c.name}</Link>
+        <Link href={`/crm/clients/${id}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-[#1D4380] hover:underline"><ChevronLeft size={15} /> Back to {c.name}</Link>
         <Btn kind="primary" onClick={() => window.print()}><Printer size={15} /> Print or save as PDF</Btn>
       </div>
       <div className="mx-auto max-w-3xl rounded-lg border border-[var(--crm-line)] bg-white p-4 sm:p-8 print:border-0 print:p-0">
         <div className="flex flex-wrap justify-between gap-6">
           <div>
             <div className="text-[20px] font-extrabold">{s.company.name}</div>
-            {!s.hideAddress && <div className="text-[13.5px] text-slate-600">{addr(s.company.address)}</div>}
-            <div className="text-[13.5px] text-slate-600">{[s.company.phone, s.company.email].filter(Boolean).join(" · ")}</div>
+            {!s.hideAddress && <div className="text-[14px] text-[var(--crm-text)]">{addr(s.company.address)}</div>}
+            <div className="text-[14px] text-[var(--crm-text)]">{[s.company.phone, s.company.email].filter(Boolean).join(" · ")}</div>
           </div>
           <div className="text-right">
             <div className="text-[24px] font-extrabold text-[#112E5B]">Statement</div>
-            <div className="text-[13.5px] text-slate-600">{fmtDate(boot!.today, true)}</div>
+            <div className="text-[14px] text-[var(--crm-text)]">{fmtDate(boot!.today, true)}</div>
           </div>
         </div>
         <div className="mt-6 flex flex-wrap justify-between gap-6 border-y border-slate-200 py-4">
-          <div><div className="text-[12px] font-bold uppercase tracking-wide text-slate-500">Statement for</div><div className="font-bold">{c.name}</div><div className="text-[13.5px] text-slate-600">{addr(c.billing?.street1 ? c.billing : c.properties?.[0])}</div><div className="text-[13.5px] text-slate-600">{c.email}</div></div>
-          <div className="text-right"><div className="text-[12px] font-bold uppercase tracking-wide text-slate-500">Balance due</div><div className="text-[26px] font-extrabold">{fmt$(d.balance)}</div></div>
+          <div><div className="text-[12px] font-bold uppercase tracking-wide text-[var(--crm-muted)]">Statement for</div><div className="font-bold">{c.name}</div><div className="text-[14px] text-[var(--crm-text)]">{addr(c.billing?.street1 ? c.billing : c.properties?.[0])}</div><div className="text-[14px] text-[var(--crm-text)]">{c.email}</div></div>
+          <div className="text-right"><div className="text-[12px] font-bold uppercase tracking-wide text-[var(--crm-muted)]">Balance due</div><div className="text-[26px] font-extrabold">{fmt$(d.balance)}</div></div>
         </div>
         <div className="mt-5 overflow-x-auto"><table className="w-full text-[14px]">
-          <thead><tr className="border-b border-slate-200 text-left text-[12.5px] font-bold uppercase tracking-wide text-slate-500"><th className="py-2">Date</th><th className="py-2">Details</th><th className="py-2 text-right">Charges</th><th className="py-2 text-right">Payments</th><th className="py-2 text-right">Balance</th></tr></thead>
+          <thead><tr className="border-b border-slate-200 text-left text-[12px] font-bold uppercase tracking-wide text-[var(--crm-muted)]"><th className="py-2">Date</th><th className="py-2">Details</th><th className="py-2 text-right">Charges</th><th className="py-2 text-right">Payments</th><th className="py-2 text-right">Balance</th></tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-slate-500">No invoices or payments yet.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-[var(--crm-muted)]">No invoices or payments yet.</td></tr>}
             {rows.map((l, i) => (
               <tr key={i} className="border-b border-slate-100">
                 <td className="whitespace-nowrap py-2 pr-3">{fmtDate(l.date, true)}</td>
@@ -60,8 +60,8 @@ export default function Statement() {
             ))}
           </tbody>
         </table></div>
-        {s.paymentInstructions && <div className="mt-6 whitespace-pre-line text-[13.5px] text-slate-600"><b>How to pay:</b> {s.paymentInstructions}</div>}
-        {s.work?.statementNote && <div className="mt-4 whitespace-pre-line border-t border-slate-200 pt-4 text-[12.5px] text-slate-500">{s.work.statementNote}</div>}
+        {s.paymentInstructions && <div className="mt-6 whitespace-pre-line text-[14px] text-[var(--crm-text)]"><b>How to pay:</b> {s.paymentInstructions}</div>}
+        {s.work?.statementNote && <div className="mt-4 whitespace-pre-line border-t border-slate-200 pt-4 text-[12px] text-[var(--crm-muted)]">{s.work.statementNote}</div>}
       </div>
     </div>
   );

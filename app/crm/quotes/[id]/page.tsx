@@ -81,13 +81,13 @@ export default function QuotePage() {
           <div className="mt-4 grid gap-6 md:grid-cols-2">
             <div className="space-y-3">
               <div className="rounded-lg border border-[var(--crm-line)] p-3">
-                <div className="mb-1.5 text-[13px] font-bold text-slate-700">Client</div>
+                <div className="mb-1.5 text-[13px] font-bold text-[var(--crm-text)]">Client</div>
                 <ClientPicker value={client?.id} onChange={(c) => { setClient(c); set({ propertyId: c?.properties?.[0]?.id }); }} />
-                {client && <div className="mt-2"><div className="mb-1 text-[13px] font-bold text-slate-700">Property address</div><PropertyPicker client={client} value={q.propertyId} onChange={(v) => set({ propertyId: v })} /></div>}
+                {client && <div className="mt-2"><div className="mb-1 text-[13px] font-bold text-[var(--crm-text)]">Property address</div><PropertyPicker client={client} value={q.propertyId} onChange={(v) => set({ propertyId: v })} /></div>}
               </div>
             </div>
             <div className="divide-y divide-[var(--crm-line)] border-y border-[var(--crm-line)] text-[14px]">
-              <Row k="Quote #">{q.num ? `#${q.num}` : <span className="text-slate-500">Set when saved</span>}</Row>
+              <Row k="Quote #">{q.num ? `#${q.num}` : <span className="text-[var(--crm-muted)]">Set when saved</span>}</Row>
               <Row k="Salesperson"><Select value={q.salespersonId} onValue={(v) => set({ salespersonId: v || undefined })} options={boot.members.filter((m) => m.active).map((m) => ({ id: m.id, label: m.name }))} placeholder="Nobody" /></Row>
               <Row k="Good until"><input type="date" className={inputCls} value={q.expiresAt ?? ""} onChange={(e) => set({ expiresAt: e.target.value || undefined })} /></Row>
             {liveFields(boot.settings.customFields, "quote").map((f) => <Row key={f.id} k={f.label}><CustomFieldInput f={f} value={q.custom?.[f.id]} onChange={(v) => set({ custom: { ...(q.custom ?? {}), [f.id]: v } })} /></Row>)}
@@ -103,7 +103,7 @@ export default function QuotePage() {
           <SubHead>Product / Service</SubHead>
           <LineItemsEditor quote items={q.items} onChange={(items) => set({ items })} showCost={owner} />
           <div className="mt-4"><TotalsEditor doc={q} onChange={set} deposit showCost={owner} /></div>
-          {t.deposit > 0 && <div className="mt-1 text-right text-[12.5px] text-slate-500">The client pays {fmt$(t.deposit)} to book when they approve.</div>}
+          {t.deposit > 0 && <div className="mt-1 text-right text-[12px] text-[var(--crm-muted)]">The client pays {fmt$(t.deposit)} to book when they approve.</div>}
 
           <SubHead>Client message</SubHead>
           <Textarea rows={3} value={q.message ?? ""} onValue={(v) => set({ message: v })} />
@@ -129,7 +129,7 @@ export default function QuotePage() {
   const collect = () => router.push(`/crm/payments/collect?client=${q.clientId}&quote=${q.id}`);
   return (
     <div>
-      <div className="crm-rec grid gap-5 print:hidden">
+      <div className="crm-rec crm-doc crm-full grid gap-5 print:hidden">
         <div className="min-w-0 space-y-5">
           {st === "changes" && q.changesNote && <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-[14px] text-rose-900"><b>The client asked for changes:</b> {q.changesNote}</div>}
           <RecordTop extra={<>{canSend && <Btn kind={st === "approved" ? "secondary" : "primary"} onClick={async () => { const r = await run(() => doAct("quote.send", { id: q.id })); if (r) { setDraft(r.draft); reload(); } }}>{st === "draft" ? "Send Quote" : "Resend"}</Btn>}
@@ -169,7 +169,7 @@ export default function QuotePage() {
           {(q.intro || q.introImage) && (
             <Section title="Introduction">
               <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
-                {q.intro && <p className="whitespace-pre-line text-[14px] text-slate-700">{q.intro}</p>}
+                {q.intro && <p className="whitespace-pre-line text-[14px] text-[var(--crm-text)]">{q.intro}</p>}
                 {q.introImage && <img src={q.introImage} alt="" className="max-h-56 rounded-lg border object-cover" />}
               </div>
             </Section>
@@ -186,16 +186,16 @@ export default function QuotePage() {
               t.deposit > 0 && ["Outstanding deposit", fmt$(Math.max(0, t.deposit - depositPaid)), "shade"],
             ]} />
           </Section>
-          {q.message && <Section title="Client message"><p className="whitespace-pre-line text-[14px] text-slate-700">{q.message}</p></Section>}
-          {q.contract && <Section title="Contract / Disclaimer"><p className="whitespace-pre-line text-[13.5px] text-slate-600">{q.contract}</p></Section>}
+          {q.message && <Section title="Client message"><p className="whitespace-pre-line text-[14px] text-[var(--crm-text)]">{q.message}</p></Section>}
+          {q.contract && <Section title="Contract / Disclaimer"><p className="whitespace-pre-line text-[14px] text-[var(--crm-text)]">{q.contract}</p></Section>}
         </div>
         <div className="space-y-5">
           <Section title="Client hub payments">
-            <p className="mb-2 text-[13px] text-slate-500">How the client can pay the deposit online.</p>
+            <p className="mb-2 text-[13px] text-[var(--crm-muted)]">How the client can pay the deposit online.</p>
             <Switch label="Card" checked={q.allowCard ?? s.payments.quoteCard} onChange={async (v) => { await run(() => saveRec("quotes", { id: q.id, allowCard: v })); reload(); }} />
             <Switch label="Bank payment (ACH)" checked={q.allowAch ?? s.payments.quoteAch} onChange={async (v) => { await run(() => saveRec("quotes", { id: q.id, allowAch: v })); reload(); }} />
           </Section>
-          {q.notes && <Section title="Internal notes"><p className="whitespace-pre-line text-[14px] text-slate-700">{q.notes}</p></Section>}
+          {q.notes && <Section title="Internal notes"><p className="whitespace-pre-line text-[14px] text-[var(--crm-text)]">{q.notes}</p></Section>}
           <NotesPanel items={data.activity} clientId={q.clientId} refCol="quotes" refId={q.id} onAdded={reload} />
           <HistoryPanel items={data.activity} />
         </div>
@@ -208,4 +208,4 @@ export default function QuotePage() {
   );
 }
 
-const Row = ({ k, children }: { k: string; children: React.ReactNode }) => <div className="grid grid-cols-[140px_1fr] items-center gap-3 py-2"><span className="font-semibold text-slate-700">{k}</span><div>{children}</div></div>;
+const Row = ({ k, children }: { k: string; children: React.ReactNode }) => <div className="grid grid-cols-[140px_1fr] items-center gap-3 py-2"><span className="font-semibold text-[var(--crm-text)]">{k}</span><div>{children}</div></div>;

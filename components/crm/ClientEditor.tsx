@@ -61,7 +61,7 @@ export function ClientEditor({ initial, onCancel, onSaved }: { initial?: Partial
           <div className="mt-5"><SubHead>Storage</SubHead><Float label="Bin number"><Input value={c.bin ?? ""} onValue={(v) => set({ bin: v })} placeholder="Where their lights are stored" /></Float></div>
           <SubHead>Tags</SubHead>
           <div className="flex flex-wrap items-center gap-1.5">
-            {(c.tags ?? []).map((t) => <span key={t} className="inline-flex items-center gap-1 rounded-full bg-[#E6ECF6] px-2.5 py-1 text-[13px] font-semibold text-[#0B1F3D]">{t}<button type="button" aria-label={`Remove ${t}`} onClick={() => set({ tags: (c.tags ?? []).filter((x) => x !== t) })} className="text-slate-500">×</button></span>)}
+            {(c.tags ?? []).map((t) => <span key={t} className="inline-flex items-center gap-1 rounded-full bg-[#E6ECF6] px-2.5 py-1 text-[13px] font-semibold text-[#0B1F3D]">{t}<button type="button" aria-label={`Remove ${t}`} onClick={() => set({ tags: (c.tags ?? []).filter((x) => x !== t) })} className="text-[var(--crm-muted)]">×</button></span>)}
             <input list="crm-tags" placeholder="Add tags +" className="w-40 rounded-full border border-dashed border-[#CFD3DA] px-3 py-1 text-[13px]" onKeyDown={(e) => { const v = (e.target as HTMLInputElement).value.trim(); if ((e.key === "Enter" || e.key === ",") && v) { e.preventDefault(); if (!(c.tags ?? []).includes(v)) set({ tags: [...(c.tags ?? []), v] }); (e.target as HTMLInputElement).value = ""; } }}
               onBlur={(e) => { const v = e.target.value.trim(); if (v && !(c.tags ?? []).includes(v)) set({ tags: [...(c.tags ?? []), v] }); e.target.value = ""; }} />
             <datalist id="crm-tags">{s.clientTags.map((t) => <option key={t} value={t} />)}</datalist>
@@ -125,7 +125,7 @@ export function ClientEditor({ initial, onCancel, onSaved }: { initial?: Partial
             </div>
           )}
           <div className="mt-3"><Btn small onClick={() => set({ properties: [...(c.properties ?? []), blankProp()] })}><Plus size={14} /> Add Another Address</Btn></div>
-          {s.taxRates.length > 0 && <p className="mt-4 text-[12.5px] text-slate-500">Tax on quotes and invoices uses your default rate ({s.taxRates.find((t) => t.isDefault)?.name ?? "none"}). Change rates in Settings.</p>}
+          {s.taxRates.length > 0 && <p className="mt-4 text-[12px] text-[var(--crm-muted)]">Tax on quotes and invoices uses your default rate ({s.taxRates.find((t) => t.isDefault)?.name ?? "none"}). Change rates in Settings.</p>}
         </div>
       </div>
     </FormPage>

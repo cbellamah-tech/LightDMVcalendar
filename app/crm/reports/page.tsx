@@ -24,7 +24,7 @@ export default function Page() {
                 {s.reports.map((r) => (
                   <Link key={r.id} href={`/crm/reports/${r.id}`} className="group block border-b border-slate-100 px-5 py-3.5 hover:bg-slate-50">
                     <div className="flex items-center gap-2 text-[15px] font-bold text-[#1D4380] group-hover:underline">{r.title}{r.isNew && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">New</span>}</div>
-                    <div className="mt-0.5 text-[13.5px] text-slate-500">{r.text}</div>
+                    <div className="mt-0.5 text-[14px] text-[var(--crm-muted)]">{r.text}</div>
                   </Link>
                 ))}
               </div>
@@ -38,7 +38,7 @@ export default function Page() {
               {[["pl", "Profit and loss", "Income, costs and net profit for any period"], ["bs", "Balance sheet", "What the business owns and owes on a date"], ["cashflow", "Cash in and out", "Money that came in and went out"], ["tb", "Trial balance", "Every account's debits and credits"], ["gl", "General ledger", "Every entry, account by account"], ["ap", "A/P aging", "Bills you still owe, by how late"], ["tax", "Sales tax liability", "Sales tax charged and owed"], ["vendors", "Expenses by vendor", "Where the money went"]].map(([id, t, d]) => (
                 <Link key={id} href={`/crm/books/reports?r=${id}`} className="group block border-b border-slate-100 px-5 py-3.5 hover:bg-slate-50">
                   <div className="text-[15px] font-bold text-[#1D4380] group-hover:underline">{t}</div>
-                  <div className="mt-0.5 text-[13.5px] text-slate-500">{d}</div>
+                  <div className="mt-0.5 text-[14px] text-[var(--crm-muted)]">{d}</div>
                 </Link>
               ))}
             </div>

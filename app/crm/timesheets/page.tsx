@@ -29,14 +29,14 @@ export default function Timesheets() {
       <Card pad={false} className="mb-5">
         <div className="overflow-x-auto">
           <table className="w-full text-[14px]">
-            <thead><tr className="border-b border-slate-200 text-[12px] uppercase text-slate-500"><th className="px-3 py-2 text-left">Person</th>{days.map((d) => <th key={d} className="px-3 py-2 text-right">{new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", day: "numeric" })}</th>)}<th className="px-3 py-2 text-right">Total</th><th className="px-3 py-2 text-right">Cost</th></tr></thead>
+            <thead><tr className="border-b border-slate-200 text-[12px] uppercase text-[var(--crm-muted)]"><th className="px-3 py-2 text-left">Person</th>{days.map((d) => <th key={d} className="px-3 py-2 text-right">{new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", day: "numeric" })}</th>)}<th className="px-3 py-2 text-right">Total</th><th className="px-3 py-2 text-right">Cost</th></tr></thead>
             <tbody>
               {grid.map(({ m, per }) => { const tot = per.reduce((a, b) => a + b, 0); return (
                 <tr key={m.id} className="border-b border-slate-100">
                   <td className="px-3 py-2"><span className="flex items-center gap-2"><Avatar m={m} />{m.name}</span></td>
                   {per.map((p, i) => <td key={i} className={`px-3 py-2 text-right tabular-nums ${p ? "" : "text-slate-300"}`}>{p ? hours(p) : "–"}</td>)}
                   <td className="px-3 py-2 text-right font-bold tabular-nums">{hours(tot)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-slate-500">{m.costRate ? fmt$((tot / 60) * m.costRate) : ""}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-[var(--crm-muted)]">{m.costRate ? fmt$((tot / 60) * m.costRate) : ""}</td>
                 </tr>); })}
             </tbody>
           </table>
@@ -46,7 +46,7 @@ export default function Timesheets() {
         <Table rows={rows} empty="No time this week." columns={[
           { key: "date", label: "Date", render: (x) => fmtDate(x.date) },
           { key: "memberId", label: "Who", render: (x) => boot!.members.find((m) => m.id === x.memberId)?.name },
-          { key: "job", label: "Job", render: (x) => (x.jobId ? <a className="crm-accent-text hover:underline" href={`/crm/jobs/${x.jobId}`}>#{x.jobNum} {x.jobTitle}</a> : <span className="text-slate-400">General</span>) },
+          { key: "job", label: "Job", render: (x) => (x.jobId ? <a className="crm-accent-text hover:underline" href={`/crm/jobs/${x.jobId}`}>#{x.jobNum} {x.jobTitle}</a> : <span className="text-[var(--crm-muted)]">General</span>) },
           { key: "span", label: "Clock", hideSm: true, render: (x) => (x.start ? `${new Date(x.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}–${x.end ? new Date(x.end).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "now"}` : "Entered") },
           { key: "minutes", label: "Time", align: "right", render: (x) => (x.start && !x.end ? <Pill tone="green">Clocked in</Pill> : hours(x.minutes)) },
           { key: "approved", label: "", render: (x) => (x.approved ? <Pill tone="green">Approved</Pill> : <Btn small kind="ghost" onClick={async () => { await run(() => saveRec("time", { ...x, jobNum: undefined, jobTitle: undefined, approved: true })); reload(); }}>Approve</Btn>) },

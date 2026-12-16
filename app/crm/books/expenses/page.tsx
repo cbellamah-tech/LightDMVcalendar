@@ -29,14 +29,14 @@ export default function Expenses() {
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <SearchBox value={q} onChange={setQ} placeholder="Search payee, category, memo" />
         <Chips value={range} onChange={setRange} options={[{ id: "month", label: "This month" }, { id: "year", label: "This year" }, { id: "all", label: "All" }]} />
-        <span className="ml-auto text-[14px] text-slate-600">Total <b>{fmt$(total)}</b></span>
+        <span className="ml-auto text-[14px] text-[var(--crm-text)]">Total <b>{fmt$(total)}</b></span>
       </div>
       <Table rows={rows} onRow={(e) => { setEdit(e); setOpen(true); }} initialSort={{ key: "date", dir: -1 }} empty="No expenses yet." columns={[
         { key: "date", label: "Date", render: (e) => fmtDate(e.date, true), sort: (e) => e.date },
         { key: "payee", label: "Payee", render: (e) => e.vendorName || "—", sort: (e) => e.vendorName },
         { key: "category", label: "Category", render: (e) => e.category, sort: (e) => e.category },
         { key: "from", label: "Paid from", render: (e) => e.paidFrom, hideSm: true },
-        { key: "memo", label: "Memo", render: (e) => <span className="text-slate-500">{e.memo}</span>, hideSm: true },
+        { key: "memo", label: "Memo", render: (e) => <span className="text-[var(--crm-muted)]">{e.memo}</span>, hideSm: true },
         { key: "total", label: "Amount", align: "right", render: (e) => fmt$(e.total), sort: (e) => e.total },
       ]} />
       <ExpenseForm open={open} initial={edit ?? undefined} onClose={() => setOpen(false)} onSaved={reload} />

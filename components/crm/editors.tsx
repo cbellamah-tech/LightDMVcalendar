@@ -32,7 +32,7 @@ export function ClientPicker({ value, onChange }: { value?: string; onChange: (c
   if (cur && !open) {
     return (
       <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white px-3 py-2">
-        <div className="min-w-0"><div className="truncate text-[14px] font-semibold text-slate-800">{cur.name}</div><div className="truncate text-[12.5px] text-slate-500">{cur.address || cur.email || cur.phone}</div></div>
+        <div className="min-w-0"><div className="truncate text-[14px] font-semibold text-[var(--crm-ink)]">{cur.name}</div><div className="truncate text-[12px] text-[var(--crm-muted)]">{cur.address || cur.email || cur.phone}</div></div>
         <Btn small kind="ghost" onClick={() => setOpen(true)}>Change</Btn>
       </div>
     );
@@ -45,7 +45,7 @@ export function ClientPicker({ value, onChange }: { value?: string; onChange: (c
           <button onClick={() => setAdding(true)} className="crm-accent-text flex w-full items-center gap-2 px-3.5 py-2 text-left text-[14px] font-semibold hover:bg-slate-50"><Plus size={15} /> New client{q ? `: ${q}` : ""}</button>
           {hits.map((c) => (
             <button key={c.id} onClick={() => { onChange(c); setOpen(false); setQ(""); }} className="block w-full px-3.5 py-2 text-left hover:bg-slate-50">
-              <div className="text-[14px] font-semibold text-slate-800">{c.name}</div><div className="text-[12px] text-slate-500">{c.address || c.email}</div>
+              <div className="text-[14px] font-semibold text-[var(--crm-ink)]">{c.name}</div><div className="text-[12px] text-[var(--crm-muted)]">{c.address || c.email}</div>
             </button>
           ))}
         </div>
@@ -58,7 +58,7 @@ export function ClientPicker({ value, onChange }: { value?: string; onChange: (c
 
 export function PropertyPicker({ client, value, onChange }: { client?: Client | null; value?: string; onChange: (id: string) => void }) {
   if (!client) return null;
-  if (!client.properties.length) return <div className="text-[13px] text-slate-500">No address on file for this client.</div>;
+  if (!client.properties.length) return <div className="text-[13px] text-[var(--crm-muted)]">No address on file for this client.</div>;
   return <Select value={value || client.properties[0]?.id} onValue={onChange} options={client.properties.map((p) => ({ id: p.id, label: addr(p) }))} />;
 }
 
@@ -86,7 +86,7 @@ export function ClientForm({ open, initial, onClose, onSaved }: { open: boolean;
         <Field label="Second phone"><Input type="tel" value={c.phone2 ?? ""} onValue={(v) => set({ phone2: v })} /></Field>
       </div>
       <div className="mt-5">
-        <div className="mb-2 flex items-center justify-between"><div className="text-[13px] font-bold uppercase tracking-wide text-slate-500">Properties (service addresses)</div>
+        <div className="mb-2 flex items-center justify-between"><div className="text-[13px] font-bold uppercase tracking-wide text-[var(--crm-muted)]">Properties (service addresses)</div>
           <Btn small kind="ghost" onClick={() => set({ properties: [...(c.properties ?? []), { id: "" } as Property] })}><Plus size={14} /> Add property</Btn></div>
         {(c.properties ?? []).map((p, i) => (
           <div key={i} className="mb-3 grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-6">
@@ -119,14 +119,14 @@ export function ClientForm({ open, initial, onClose, onSaved }: { open: boolean;
 export function MembersPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const { boot } = useBoot();
   const members = (boot?.members ?? []).filter((m) => m.active);
-  if (!members.length) return <div className="text-[13px] text-slate-500">Add your team in Settings to assign work.</div>;
+  if (!members.length) return <div className="text-[13px] text-[var(--crm-muted)]">Add your team in Settings to assign work.</div>;
   return (
     <div className="flex flex-wrap gap-1.5">
       {members.map((m) => {
         const on = value.includes(m.id);
         return (
           <button key={m.id} type="button" onClick={() => onChange(on ? value.filter((x) => x !== m.id) : [...value, m.id])}
-            className={`flex items-center gap-1.5 rounded-full border py-1 pl-1 pr-3 text-[13px] font-semibold ${on ? "crm-accent-border crm-accent-soft text-slate-800" : "border-slate-200 bg-white text-slate-500"}`}>
+            className={`flex items-center gap-1.5 rounded-full border py-1 pl-1 pr-3 text-[13px] font-semibold ${on ? "crm-accent-border crm-accent-soft text-[var(--crm-ink)]" : "border-slate-200 bg-white text-[var(--crm-muted)]"}`}>
             <Avatar m={m} size={22} />{m.name}
           </button>
         );
@@ -177,7 +177,7 @@ export function LineItemsEditor({ items, onChange, quote, showCost, serviceDates
               </div>
               <div className="col-span-2 sm:col-span-12"><textarea rows={2} placeholder="Description" className={inputCls} value={l.description ?? ""} onChange={(e) => set(i, { description: e.target.value })} /></div>
               {(showCost && (costOpen || l.unitCost != null)) || serviceDates || l.imageUrl || l.optional || l.taxable === false ? (
-                <div className="col-span-2 flex flex-wrap items-center gap-3 text-[13px] text-slate-600 sm:col-span-12">
+                <div className="col-span-2 flex flex-wrap items-center gap-3 text-[13px] text-[var(--crm-text)] sm:col-span-12">
                   {l.imageUrl && <span className="flex items-center gap-2"><img src={l.imageUrl} alt="" className="h-12 w-12 rounded-md border object-cover" /><button type="button" className="crm-link" onClick={() => set(i, { imageUrl: undefined })}>Remove image</button></span>}
                   {l.optional && <Pill tone={l.selected ? "green" : "purple"}>{l.selected ? "Optional, selected" : "Optional"}</Pill>}
                   {l.taxable === false && <Pill>Not taxable</Pill>}
@@ -201,10 +201,10 @@ function LineMenu({ items }: { items: ({ label: string; onClick: () => void; dan
   const [open, setOpen] = useState(false);
   return (
     <div className="relative">
-      <button type="button" aria-label="Line item options" onClick={() => setOpen((o) => !o)} onBlur={() => setTimeout(() => setOpen(false), 150)} className="h-full rounded-lg px-1.5 text-slate-500 hover:bg-slate-100"><MoreHorizontal size={18} /></button>
+      <button type="button" aria-label="Line item options" onClick={() => setOpen((o) => !o)} onBlur={() => setTimeout(() => setOpen(false), 150)} className="h-full rounded-lg px-1.5 text-[var(--crm-muted)] hover:bg-slate-100"><MoreHorizontal size={18} /></button>
       {open && (
         <div className="absolute right-0 z-30 mt-1 w-52 rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
-          {(items.filter(Boolean) as any[]).map((it) => <button key={it.label} type="button" onMouseDown={(e) => { e.preventDefault(); it.onClick(); setOpen(false); }} className={`block w-full px-3.5 py-2 text-left text-[14px] hover:bg-slate-50 ${it.danger ? "text-rose-600" : "text-slate-700"}`}>{it.label}</button>)}
+          {(items.filter(Boolean) as any[]).map((it) => <button key={it.label} type="button" onMouseDown={(e) => { e.preventDefault(); it.onClick(); setOpen(false); }} className={`block w-full px-3.5 py-2 text-left text-[14px] hover:bg-slate-50 ${it.danger ? "text-rose-600" : "text-[var(--crm-text)]"}`}>{it.label}</button>)}
         </div>
       )}
     </div>
@@ -223,9 +223,9 @@ export function TotalsEditor({ doc, onChange, deposit, showCost }: { doc: { item
   const line = "flex items-center justify-between gap-2 border-b border-[var(--crm-line)] py-2.5";
   return (
     <div className="ml-auto w-full max-w-md text-[14px]">
-      <div className={line}><span className="text-slate-700">Subtotal</span><span className="tabular-nums">{fmt$(t.subtotal)}</span></div>
+      <div className={line}><span className="text-[var(--crm-text)]">Subtotal</span><span className="tabular-nums">{fmt$(t.subtotal)}</span></div>
       <div className={line}>
-        <span className="text-slate-700">Discount</span>
+        <span className="text-[var(--crm-text)]">Discount</span>
         {!showD ? <button type="button" className="crm-link" onClick={() => setShowD(true)}>Add Discount</button> : (
           <span className="flex items-center gap-1">
             <NumInput className="!w-24 !py-1" value={d?.value ?? ""} onValue={(v) => onChange({ discount: v === "" || !v ? null : { kind: d?.kind ?? "pct", value: v } })} />
@@ -235,8 +235,8 @@ export function TotalsEditor({ doc, onChange, deposit, showCost }: { doc: { item
         )}
       </div>
       <div className={line}>
-        <span className="text-slate-700">Tax</span>
-        {!showT && !s.taxRates.length ? <span className="text-[13px] text-slate-400">Add tax rates in Settings</span> : !showT ? <button type="button" className="crm-link" onClick={() => { setShowT(true); if (!doc.taxRateId) onChange({ taxRateId: s.taxRates.find((x) => x.isDefault)?.id ?? s.taxRates[0]?.id ?? null }); }}>Add Tax</button> : (
+        <span className="text-[var(--crm-text)]">Tax</span>
+        {!showT && !s.taxRates.length ? <span className="text-[13px] text-[var(--crm-muted)]">Add tax rates in Settings</span> : !showT ? <button type="button" className="crm-link" onClick={() => { setShowT(true); if (!doc.taxRateId) onChange({ taxRateId: s.taxRates.find((x) => x.isDefault)?.id ?? s.taxRates[0]?.id ?? null }); }}>Add Tax</button> : (
           <span className="flex items-center gap-1">
             <select className="rounded-lg border border-[#CFD3DA] px-2 py-1 text-[13px]" value={doc.taxRateId ?? ""} onChange={(e) => onChange({ taxRateId: e.target.value || null })}>
               <option value="">No tax</option>{s.taxRates.map((r) => <option key={r.id} value={r.id}>{r.name.includes("%") ? r.name : `${r.name} (${r.rate}%)`}</option>)}
@@ -248,7 +248,7 @@ export function TotalsEditor({ doc, onChange, deposit, showCost }: { doc: { item
       <div className="flex justify-between border-b border-[var(--crm-line)] py-2.5 text-[17px] font-extrabold text-[var(--crm-ink)]"><span>Total</span><span className="tabular-nums">{fmt$(t.total)}</span></div>
       {deposit && (
         <div className={line}>
-          <span className="text-slate-700">Required deposit</span>
+          <span className="text-[var(--crm-text)]">Required deposit</span>
           {!showDep ? <button type="button" className="crm-link" onClick={() => { setShowDep(true); if (!dep && s.defaultDepositPct) onChange({ deposit: { kind: "pct", value: s.defaultDepositPct } }); }}>Add Required Deposit</button> : (
             <span className="flex items-center gap-1">
               <NumInput className="!w-24 !py-1" value={dep?.value ?? ""} onValue={(v) => onChange({ deposit: v === "" || !v ? null : { kind: dep?.kind ?? "pct", value: v } })} />
@@ -258,11 +258,11 @@ export function TotalsEditor({ doc, onChange, deposit, showCost }: { doc: { item
           )}
         </div>
       )}
-      {showCost && t.cost > 0 && <div className="flex justify-between py-2 text-[13px] text-slate-500"><span>Item cost · margin</span><span>{fmt$(t.cost)} · {t.subtotal ? Math.round(((t.subtotal - t.discount - t.cost) / (t.subtotal - t.discount || 1)) * 100) : 0}%</span></div>}
+      {showCost && t.cost > 0 && <div className="flex justify-between py-2 text-[13px] text-[var(--crm-muted)]"><span>Item cost · margin</span><span>{fmt$(t.cost)} · {t.subtotal ? Math.round(((t.subtotal - t.discount - t.cost) / (t.subtotal - t.discount || 1)) * 100) : 0}%</span></div>}
     </div>
   );
 }
-const Row = ({ label, value }: { label: string; value: ReactNode }) => <div className="flex justify-between"><span className="text-slate-600">{label}</span><span className="tabular-nums">{value}</span></div>;
+const Row = ({ label, value }: { label: string; value: ReactNode }) => <div className="flex justify-between"><span className="text-[var(--crm-text)]">{label}</span><span className="tabular-nums">{value}</span></div>;
 
 /* ---------- Send ---------- */
 
@@ -282,11 +282,11 @@ export function SendDialog({ draft, onClose, title = "Send to the client" }: { d
         <Field label="Message"><Textarea rows={9} value={d.body} onValue={(v) => setD({ ...d, body: v })} /></Field>
         <div className="flex flex-wrap gap-2">
           <a href={mailto} className="crm-accent-bg inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[14px] font-semibold text-white"><Mail size={15} /> Send by email</a>
-          {d.phone && <a href={sms} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-[14px] font-semibold text-slate-700"><MessageSquare size={15} /> Send by text</a>}
+          {d.phone && <a href={sms} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-[14px] font-semibold text-[var(--crm-text)]"><MessageSquare size={15} /> Send by text</a>}
           <Btn onClick={() => copy(d.link, "Link")}><Copy size={15} /> Copy link</Btn>
           <Btn onClick={() => copy(`${d.subject}\n\n${d.body}`, "Message")}><Copy size={15} /> Copy message</Btn>
         </div>
-        <p className="text-[12.5px] text-slate-500">The client opens the link to see it, approve or pay. It opens in your own email or text app, so it comes from you.</p>
+        <p className="text-[12px] text-[var(--crm-muted)]">The client opens the link to see it, approve or pay. It opens in your own email or text app, so it comes from you.</p>
       </div>
     </Modal>
   );
@@ -353,12 +353,12 @@ export function Activity({ items, clientId, refId, refCol, onAdded }: { items: {
         <Input placeholder="Add a note" value={note} onValue={setNote} onKeyDown={async (e) => { if (e.key === "Enter" && note.trim()) { await run(() => doAct("client.note", { text: note, clientId, ref: refId ? { col: refCol, id: refId } : undefined })); setNote(""); onAdded?.(); } }} />
         <Btn onClick={async () => { if (!note.trim()) return; await run(() => doAct("client.note", { text: note, clientId, ref: refId ? { col: refCol, id: refId } : undefined })); setNote(""); onAdded?.(); }}>Add</Btn>
       </div>
-      {!items.length ? <div className="text-[13.5px] text-slate-500">Nothing yet.</div> : (
+      {!items.length ? <div className="text-[14px] text-[var(--crm-muted)]">Nothing yet.</div> : (
         <ul className="space-y-2.5">
           {items.map((a) => (
-            <li key={a.id} className="text-[13.5px]">
-              <div className={a.kind === "note" ? "rounded-lg bg-amber-50 px-3 py-2 text-slate-800" : "text-slate-700"}>{a.text}</div>
-              <div className="mt-0.5 text-[12px] text-slate-400">{fmtWhen(a.at)}{a.who ? ` · ${a.who}` : ""}</div>
+            <li key={a.id} className="text-[14px]">
+              <div className={a.kind === "note" ? "rounded-lg bg-amber-50 px-3 py-2 text-[var(--crm-ink)]" : "text-[var(--crm-text)]"}>{a.text}</div>
+              <div className="mt-0.5 text-[12px] text-[var(--crm-muted)]">{fmtWhen(a.at)}{a.who ? ` · ${a.who}` : ""}</div>
             </li>
           ))}
         </ul>
@@ -379,48 +379,48 @@ export function DocPreview({ kind, doc, client, company, totals, taxRates, extra
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           {company.logoUrl ? <img src={company.logoUrl} alt="" className="mb-2 h-12 object-contain" /> : null}
-          <div className="text-[18px] font-extrabold text-slate-900">{company.name}</div>
-          <div className="text-[13px] text-slate-500">{[company.phone, company.email, company.website].filter(Boolean).join(" · ")}</div>
+          <div className="text-[18px] font-extrabold text-[var(--crm-ink)]">{company.name}</div>
+          <div className="text-[13px] text-[var(--crm-muted)]">{[company.phone, company.email, company.website].filter(Boolean).join(" · ")}</div>
         </div>
         <div className="text-right">
           <div className="crm-accent-text text-[22px] font-extrabold" style={{ color: company.color }}>{kind} #{doc.num}</div>
           {kind === "Invoice" ? (<>
-            {doc.issueDate && <div className="text-[13px] text-slate-600">Issued {fmtDate(doc.issueDate, true)}</div>}
-            {doc.dueDate && <div className="text-[13px] text-slate-600">Due {fmtDate(doc.dueDate, true)}</div>}
+            {doc.issueDate && <div className="text-[13px] text-[var(--crm-text)]">Issued {fmtDate(doc.issueDate, true)}</div>}
+            {doc.dueDate && <div className="text-[13px] text-[var(--crm-text)]">Due {fmtDate(doc.dueDate, true)}</div>}
           </>) : (<>
-            <div className="text-[13px] text-slate-600">{fmtDate((doc.sentAt || doc.createdAt || "").slice(0, 10), true)}</div>
-            {doc.expiresAt && <div className="text-[13px] text-slate-600">Good until {fmtDate(doc.expiresAt, true)}</div>}
+            <div className="text-[13px] text-[var(--crm-text)]">{fmtDate((doc.sentAt || doc.createdAt || "").slice(0, 10), true)}</div>
+            {doc.expiresAt && <div className="text-[13px] text-[var(--crm-text)]">Good until {fmtDate(doc.expiresAt, true)}</div>}
           </>)}
         </div>
       </div>
       {client && (
         <div className="mt-6 text-[14px]">
-          <div className="text-[12px] font-bold uppercase tracking-wide text-slate-400">For</div>
-          <div className="font-semibold text-slate-800">{client.name}</div>
-          {client.address && <div className="text-slate-600">{client.address}</div>}
-          <div className="text-slate-500">{[client.email, client.phone].filter(Boolean).join(" · ")}</div>
+          <div className="text-[12px] font-bold uppercase tracking-wide text-[var(--crm-muted)]">For</div>
+          <div className="font-semibold text-[var(--crm-ink)]">{client.name}</div>
+          {client.address && <div className="text-[var(--crm-text)]">{client.address}</div>}
+          <div className="text-[var(--crm-muted)]">{[client.email, client.phone].filter(Boolean).join(" · ")}</div>
         </div>
       )}
-      <div className="mt-5 text-[16px] font-bold text-slate-800">{doc.title || doc.subject}</div>
+      <div className="mt-5 text-[16px] font-bold text-[var(--crm-ink)]">{doc.title || doc.subject}</div>
       {(doc.intro || doc.introImage) && (
         <div className="mt-3 grid gap-4 sm:grid-cols-[1fr_auto]">
-          {doc.intro && <p className="whitespace-pre-line text-[14px] text-slate-700">{doc.intro}</p>}
+          {doc.intro && <p className="whitespace-pre-line text-[14px] text-[var(--crm-text)]">{doc.intro}</p>}
           {doc.introImage && <img src={doc.introImage} alt="" className="max-h-56 rounded-lg border border-slate-200 object-cover" />}
         </div>
       )}
-      {doc.message && <p className="mt-2 whitespace-pre-line text-[14px] text-slate-600">{doc.message}</p>}
+      {doc.message && <p className="mt-2 whitespace-pre-line text-[14px] text-[var(--crm-text)]">{doc.message}</p>}
       {kind === "Invoice" && doc.show?.lateStamp && totals.balance > 0 && doc.dueDate && doc.dueDate < new Date().toISOString().slice(0, 10) && <div className="mt-3 inline-block -rotate-3 rounded border-2 border-rose-600 px-3 py-1 text-[18px] font-extrabold uppercase tracking-wider text-rose-600">Past due</div>}
       <table className="mt-5 w-full text-[14px]">
-        <thead><tr className="border-b-2 border-slate-200 text-left text-[12px] uppercase tracking-wide text-slate-500"><th className="py-2">Item</th>{kind === "Invoice" && doc.items.some((l: LineItem) => l.serviceDate) && <th className="py-2">Date</th>}{show(doc, "qty") && <th className="py-2 text-right">Qty</th>}{show(doc, "unitPrice") && <th className="py-2 text-right">Unit price</th>}{show(doc, "lineTotals") && <th className="py-2 text-right">Total</th>}</tr></thead>
+        <thead><tr className="border-b-2 border-slate-200 text-left text-[12px] uppercase tracking-wide text-[var(--crm-muted)]"><th className="py-2">Item</th>{kind === "Invoice" && doc.items.some((l: LineItem) => l.serviceDate) && <th className="py-2">Date</th>}{show(doc, "qty") && <th className="py-2 text-right">Qty</th>}{show(doc, "unitPrice") && <th className="py-2 text-right">Unit price</th>}{show(doc, "lineTotals") && <th className="py-2 text-right">Total</th>}</tr></thead>
         <tbody>
           {doc.items.map((l: LineItem) => (
-            <tr key={l.id} className={`border-b border-slate-100 ${l.optional && !l.selected ? "text-slate-400" : ""}`}>
+            <tr key={l.id} className={`border-b border-slate-100 ${l.optional && !l.selected ? "text-[var(--crm-muted)]" : ""}`}>
               <td className="py-2.5 pr-3 align-top">
                 <div className="font-semibold">{l.name}{l.optional && <span className="ml-2 rounded bg-violet-100 px-1.5 py-0.5 text-[11px] font-bold text-violet-700">Optional{l.selected ? ", added" : ""}</span>}</div>
-                {l.description && <div className="whitespace-pre-line text-[13px] text-slate-500">{l.description}</div>}
+                {l.description && <div className="whitespace-pre-line text-[13px] text-[var(--crm-muted)]">{l.description}</div>}
                 {l.imageUrl && <img src={l.imageUrl} alt="" className="mt-2 max-h-48 rounded-lg border border-slate-200" />}
               </td>
-              {kind === "Invoice" && doc.items.some((x: LineItem) => x.serviceDate) && <td className="py-2.5 pr-3 align-top text-slate-600">{l.serviceDate ? fmtDate(l.serviceDate, true) : ""}</td>}
+              {kind === "Invoice" && doc.items.some((x: LineItem) => x.serviceDate) && <td className="py-2.5 pr-3 align-top text-[var(--crm-text)]">{l.serviceDate ? fmtDate(l.serviceDate, true) : ""}</td>}
               {show(doc, "qty") && <td className="py-2.5 text-right align-top tabular-nums">{l.qty}</td>}
               {show(doc, "unitPrice") && <td className="py-2.5 text-right align-top tabular-nums">{fmt$(l.unitPrice)}</td>}
               {show(doc, "lineTotals") && <td className="py-2.5 text-right align-top font-semibold tabular-nums">{fmt$(lineTotal(l))}</td>}
@@ -437,12 +437,12 @@ export function DocPreview({ kind, doc, client, company, totals, taxRates, extra
         {kind === "Invoice" && totals.paid > 0 && <><Row label="Paid" value={`-${fmt$(totals.paid)}`} /><div className="flex justify-between text-[16px] font-extrabold"><span>Balance due</span><span className="tabular-nums">{fmt$(totals.balance)}</span></div></>}
       </div>
       {payments && payments.length > 0 && (
-        <div className="mt-5 text-[13px] text-slate-600">
-          <div className="font-bold text-slate-700">Payments</div>
+        <div className="mt-5 text-[13px] text-[var(--crm-text)]">
+          <div className="font-bold text-[var(--crm-text)]">Payments</div>
           {payments.map((p, i) => <div key={i}>{fmtDate(p.date, true)} · {fmt$(p.amount)} · {p.method}</div>)}
         </div>
       )}
-      {doc.contract && <div className="mt-6 border-t border-slate-200 pt-4"><div className="text-[13px] font-bold text-slate-700">Contract / Disclaimer</div><p className="mt-1 whitespace-pre-line text-[12.5px] text-slate-600">{doc.contract}</p></div>}
+      {doc.contract && <div className="mt-6 border-t border-slate-200 pt-4"><div className="text-[13px] font-bold text-[var(--crm-text)]">Contract / Disclaimer</div><p className="mt-1 whitespace-pre-line text-[12px] text-[var(--crm-text)]">{doc.contract}</p></div>}
       {extra}
     </div>
   );

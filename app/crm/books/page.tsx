@@ -33,11 +33,11 @@ export default function BooksHome() {
           <ul className="space-y-2">
             {d.banks.map((b: any) => { const I = icon(b.sub); return (
               <li key={b.id}><Link href={b.sub === "undeposited" ? "/crm/books/accounts/" + b.id : `/crm/books/banking?account=${b.id}`} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-slate-50">
-                <I size={18} className="text-slate-400" /><span className="flex-1 text-[14px]">{b.name}</span><b className="tabular-nums">{fmt$(b.balance)}</b></Link></li>
+                <I size={18} className="text-[var(--crm-muted)]" /><span className="flex-1 text-[14px]">{b.name}</span><b className="tabular-nums">{fmt$(b.balance)}</b></Link></li>
             ); })}
           </ul>
           {d.undeposited > 0 && <div className="mt-3 rounded-lg bg-amber-50 p-3 text-[13px] text-amber-900">{fmt$(d.undeposited)} in client payments isn&apos;t deposited yet. <button className="font-semibold underline" onClick={() => setDlg("deposit")}>Make a deposit</button></div>}
-          {d.salesTax > 0 && <div className="mt-3 rounded-lg bg-slate-50 p-3 text-[13px] text-slate-700">Sales tax collected and not paid yet: <b>{fmt$(d.salesTax)}</b>. <button className="font-semibold underline" onClick={() => setDlg("tax")}>Record a payment</button></div>}
+          {d.salesTax > 0 && <div className="mt-3 rounded-lg bg-slate-50 p-3 text-[13px] text-[var(--crm-text)]">Sales tax collected and not paid yet: <b>{fmt$(d.salesTax)}</b>. <button className="font-semibold underline" onClick={() => setDlg("tax")}>Record a payment</button></div>}
         </Card>
         <Card title="Income and expenses, last 6 months" className="lg:col-span-2">
           <div className="flex h-48 items-end gap-3">
@@ -47,15 +47,15 @@ export default function BooksHome() {
                   <div className="crm-accent-bg w-1/3 rounded-t" style={{ height: `${(m.income / max) * 100}%` }} title={`Income ${fmt$(m.income)}`} />
                   <div className="w-1/3 rounded-t bg-slate-300" style={{ height: `${(m.expenses / max) * 100}%` }} title={`Expenses ${fmt$(m.expenses)}`} />
                 </div>
-                <span className="text-[12px] text-slate-500">{m.label}</span>
+                <span className="text-[12px] text-[var(--crm-muted)]">{m.label}</span>
               </Link>
             ))}
           </div>
-          <div className="mt-2 flex gap-4 text-[12px] text-slate-500"><span className="flex items-center gap-1"><i className="crm-accent-bg inline-block h-2.5 w-2.5 rounded-sm" />Income</span><span className="flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-slate-300" />Expenses</span></div>
+          <div className="mt-2 flex gap-4 text-[12px] text-[var(--crm-muted)]"><span className="flex items-center gap-1"><i className="crm-accent-bg inline-block h-2.5 w-2.5 rounded-sm" />Income</span><span className="flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-slate-300" />Expenses</span></div>
         </Card>
       </div>
       <Card title="Where the money went this year" className="mt-5">
-        {!d.topExp.length ? <div className="text-[14px] text-slate-500">No expenses yet.</div> : (
+        {!d.topExp.length ? <div className="text-[14px] text-[var(--crm-muted)]">No expenses yet.</div> : (
           <ul className="space-y-2">{d.topExp.map((e: any) => (
             <li key={e.name} className="text-[14px]"><div className="flex justify-between"><span>{e.name}</span><b className="tabular-nums">{fmt$(e.amount)}</b></div>
               <div className="mt-1 h-1.5 rounded bg-slate-100"><div className="crm-accent-bg h-1.5 rounded" style={{ width: `${(e.amount / d.topExp[0].amount) * 100}%` }} /></div></li>

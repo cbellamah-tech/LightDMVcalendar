@@ -36,7 +36,7 @@ export default function RequestsPage() {
     <div>
       <ListHead title="Requests" actions={<>
         <Btn kind="primary" href="/crm/requests/new">New Request</Btn>
-        <MoreBtn items={[
+        <MoreBtn label="More Actions" items={[
           { label: "Open the online request form", href: "/book" },
           { label: "Export to CSV", onClick: () => downloadCsv("requests.csv", [["Request", "Client", "Title", "Property", "Requested", "Status", "Source"], ...rows.map((r) => [r.num, r.clientName, r.title, r.address, r.createdAt.slice(0, 10), r.view.label, r.source])]) },
         ]} />
@@ -59,10 +59,10 @@ export default function RequestsPage() {
         search={<SearchBox value={q} onChange={setQ} placeholder="Search requests…" />} />
       <div>
         <Table rows={rows} href={(r) => `/crm/requests/${r.id}`} empty="No requests match." initialSort={{ key: "createdAt", dir: -1 }} columns={[
-          { key: "clientName", label: "Client", render: (r) => <span className="font-semibold text-slate-900">{r.clientName}</span> },
-          { key: "title", label: "Title", render: (r) => <div><div>{r.title}</div>{r.source && <div className="text-[12px] text-slate-500">{r.source}</div>}</div> },
-          { key: "address", label: "Property", hideSm: true, render: (r) => <span className="text-slate-600">{r.address}</span> },
-          { key: "contact", label: "Contact", hideSm: true, render: (r) => <span className="text-[13px] text-slate-600">{r.clientPhone || r.clientEmail}</span> },
+          { key: "clientName", label: "Client", render: (r) => <b className="font-bold">{r.clientName}</b> },
+          { key: "title", label: "Title", render: (r) => <div><div>{r.title}</div>{r.source && <div className="text-[12px] text-[var(--crm-muted)]">{r.source}</div>}</div> },
+          { key: "address", label: "Property", hideSm: true, render: (r) => <span>{r.address}</span> },
+          { key: "contact", label: "Contact", hideSm: true, render: (r) => <span className="text-[13px] text-[var(--crm-text)]">{r.clientPhone || r.clientEmail}</span> },
           { key: "createdAt", label: "Requested", render: (r) => fmtDate(r.createdAt.slice(0, 10)) },
           { key: "status", label: "Status", sort: (r) => r.view.label, render: (r) => <StatusPill v={r.view} /> },
         ]} />

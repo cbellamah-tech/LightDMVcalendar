@@ -44,9 +44,9 @@ export default function RequestPage() {
         <Float label="Title"><Input value={r.title} onValue={(v) => set({ title: v })} aria-label="Request title" /></Float>
         <div className="mt-4 grid gap-6 md:grid-cols-2">
           <div className="rounded-lg border border-[var(--crm-line)] p-3">
-            <div className="mb-1.5 text-[13px] font-bold text-slate-700">Client</div>
+            <div className="mb-1.5 text-[13px] font-bold text-[var(--crm-text)]">Client</div>
             <ClientPicker value={client?.id} onChange={(c) => { setClient(c); set({ propertyId: c?.properties?.[0]?.id }); }} />
-            {client && <div className="mt-2"><div className="mb-1 text-[13px] font-bold text-slate-700">Property address</div><PropertyPicker client={client} value={r.propertyId} onChange={(v) => set({ propertyId: v })} /></div>}
+            {client && <div className="mt-2"><div className="mb-1 text-[13px] font-bold text-[var(--crm-text)]">Property address</div><PropertyPicker client={client} value={r.propertyId} onChange={(v) => set({ propertyId: v })} /></div>}
           </div>
           <div className="divide-y divide-[var(--crm-line)] border-y border-[var(--crm-line)] text-[14px]">
             <Row k="Requested on">{fmtDate((r.createdAt || new Date().toISOString()).slice(0, 10), true)}</Row>
@@ -62,9 +62,9 @@ export default function RequestPage() {
           <Float label="Another day that works"><input type="date" className={inputCls} value={r.altDate ?? ""} onChange={(e) => set({ altDate: e.target.value })} /></Float>
         </div>
         <div className="mt-2 flex flex-wrap gap-4">{["morning", "afternoon", "evening", "any"].map((t) => <Toggle key={t} checked={(r.preferredTimes ?? []).includes(t)} onChange={(v) => set({ preferredTimes: v ? [...(r.preferredTimes ?? []), t] : r.preferredTimes.filter((x: string) => x !== t) })} label={t === "any" ? "Any time" : t[0].toUpperCase() + t.slice(1)} />)}</div>
-        <div className="mt-4"><div className="mb-1 flex items-center justify-between text-[13px] font-bold text-slate-700"><span>Images</span><span className="font-normal text-slate-500">{(r.images ?? []).length}/10</span></div>
+        <div className="mt-4"><div className="mb-1 flex items-center justify-between text-[13px] font-bold text-[var(--crm-text)]"><span>Images</span><span className="font-normal text-[var(--crm-muted)]">{(r.images ?? []).length}/10</span></div>
           <div className="flex flex-wrap gap-2">{(r.images ?? []).map((u: string, i: number) => <span key={i} className="relative"><img src={u} alt="" className="h-20 w-20 rounded-md border object-cover" /><button type="button" aria-label="Remove image" className="absolute -right-1.5 -top-1.5 rounded-full bg-white px-1.5 text-[12px] font-bold text-rose-600 shadow" onClick={() => set({ images: r.images.filter((_: string, k: number) => k !== i) })}>×</button></span>)}
-            <button type="button" onClick={addImage} className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-[#CFD3DA] text-[12px] text-slate-500 hover:bg-slate-50"><ImagePlus size={18} />Add images</button>
+            <button type="button" onClick={addImage} className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-[#CFD3DA] text-[12px] text-[var(--crm-muted)] hover:bg-slate-50"><ImagePlus size={18} />Add images</button>
           </div>
         </div>
         <SubHead>On-site assessment</SubHead>
@@ -88,7 +88,7 @@ export default function RequestPage() {
   const toJob = async () => { const x = await run(() => doAct("request.toJob", { id: r.id })); if (x) router.push(`/crm/jobs/${x.id}?edit=1`); };
   return (
     <div>
-      <div className="crm-rec grid gap-5">
+      <div className="crm-rec crm-doc grid gap-5">
         <div className="min-w-0 space-y-5">
           <RecordTop extra={<>{!a && !r.quoteId && !r.jobId && <Btn kind="primary" onClick={() => setAssess({ start: `${boot.today}T09:00`, end: `${boot.today}T10:00`, assignees: [] })}>Schedule Assessment</Btn>}
           {!r.quoteId && <Btn kind={a ? "primary" : "secondary"} onClick={toQuote}>Convert to Quote</Btn>}
@@ -112,16 +112,16 @@ export default function RequestPage() {
               ["Converted to", r.quoteId || r.jobId ? <span>{r.quoteId && <a className="crm-link mr-2" href={`/crm/quotes/${r.quoteId}`}>Quote</a>}{r.jobId && <a className="crm-link" href={`/crm/jobs/${r.jobId}`}>Job</a>}</span> : undefined],
             ]} />
           <Section title="Overview">
-            <div className="text-[13px] font-bold text-slate-700">{r.title}</div>
-            <p className="mt-1 whitespace-pre-line text-[14px] text-slate-700">{r.details || <span className="text-slate-500">No service details.</span>}</p>
+            <div className="text-[13px] font-bold text-[var(--crm-text)]">{r.title}</div>
+            <p className="mt-1 whitespace-pre-line text-[14px] text-[var(--crm-text)]">{r.details || <span className="text-[var(--crm-muted)]">No service details.</span>}</p>
             {(r.preferredDate || r.altDate || (r.preferredTimes ?? []).length > 0) && (
               <div className="mt-3 grid gap-2 text-[14px] sm:grid-cols-3">
-                {r.preferredDate && <div><div className="font-bold text-slate-700">Preferred day</div>{fmtDate(r.preferredDate, true)}</div>}
-                {r.altDate && <div><div className="font-bold text-slate-700">Another day</div>{fmtDate(r.altDate, true)}</div>}
-                {(r.preferredTimes ?? []).length > 0 && <div><div className="font-bold text-slate-700">Times</div>{r.preferredTimes.join(", ")}</div>}
+                {r.preferredDate && <div><div className="font-bold text-[var(--crm-text)]">Preferred day</div>{fmtDate(r.preferredDate, true)}</div>}
+                {r.altDate && <div><div className="font-bold text-[var(--crm-text)]">Another day</div>{fmtDate(r.altDate, true)}</div>}
+                {(r.preferredTimes ?? []).length > 0 && <div><div className="font-bold text-[var(--crm-text)]">Times</div>{r.preferredTimes.join(", ")}</div>}
               </div>
             )}
-            <div className="mt-4 text-[13px] font-bold text-slate-700">Images</div>
+            <div className="mt-4 text-[13px] font-bold text-[var(--crm-text)]">Images</div>
             {(r.images ?? []).length ? <div className="mt-1 flex flex-wrap gap-2">{r.images.map((u: string, i: number) => <a key={i} href={u} target="_blank" rel="noreferrer"><img src={u} alt="" className="h-24 w-24 rounded-md border object-cover" /></a>)}</div> : <div className="mt-1"><Dashed icon={<ImagePlus size={18} />} text="Share images of the work to be done" onClick={() => setEditing(true)} /></div>}
           </Section>
           <Section title="On-site assessment" actions={a ? <Btn small onClick={() => setAssess({ ...a })}>Edit</Btn> : undefined}>
@@ -130,7 +130,7 @@ export default function RequestPage() {
                 <ClipboardCheck className={a.completedAt ? "text-emerald-600" : "text-[#C25E0A]"} />
                 <div className="min-w-0 flex-1">
                   <div className="font-bold">{fmtDate(a.start.slice(0, 10), true)} · {a.start.slice(11, 16)}{a.end ? `–${a.end.slice(11, 16)}` : ""}</div>
-                  <div className="text-slate-600">{a.completedAt ? "Completed" : "Scheduled"}{a.notes ? ` · ${a.notes}` : ""}</div>
+                  <div className="text-[var(--crm-text)]">{a.completedAt ? "Completed" : "Scheduled"}{a.notes ? ` · ${a.notes}` : ""}</div>
                 </div>
                 <span className="flex -space-x-1.5">{a.assignees.map((x: string) => <Avatar key={x} m={boot.members.find((m) => m.id === x)} />)}</span>
                 <Btn small onClick={async () => { await run(() => doAct("request.completeAssessment", { id: r.id, undo: !!a.completedAt })); reload(); }}>{a.completedAt ? "Mark not done" : "Mark complete"}</Btn>
@@ -138,11 +138,11 @@ export default function RequestPage() {
             )}
           </Section>
           <Section title="Product / Service" pad={(r.items ?? []).length === 0} actions={<Btn small onClick={() => setEditing(true)}>{(r.items ?? []).length ? "Edit" : "Add Line Item"}</Btn>}>
-            {(r.items ?? []).length ? <><LinesView items={r.items} /><TotalsView rows={[["Subtotal", `$${t.subtotal.toFixed(2)}`], ["Total", `$${t.total.toFixed(2)}`, "bold"]]} /></> : <p className="text-[14px] text-slate-500">Keep everything on track by adding the products and services they asked about. They carry over when you convert to a quote.</p>}
+            {(r.items ?? []).length ? <><LinesView items={r.items} /><TotalsView rows={[["Subtotal", `$${t.subtotal.toFixed(2)}`], ["Total", `$${t.total.toFixed(2)}`, "bold"]]} /></> : <p className="text-[14px] text-[var(--crm-muted)]">Keep everything on track by adding the products and services they asked about. They carry over when you convert to a quote.</p>}
           </Section>
         </div>
         <div className="space-y-5">
-          {r.notes && <Section title="Internal notes"><p className="whitespace-pre-line text-[14px] text-slate-700">{r.notes}</p></Section>}
+          {r.notes && <Section title="Internal notes"><p className="whitespace-pre-line text-[14px] text-[var(--crm-text)]">{r.notes}</p></Section>}
           <NotesPanel items={data.activity} clientId={r.clientId} refCol="requests" refId={r.id} onAdded={reload} />
           <HistoryPanel items={data.activity} />
         </div>
@@ -160,10 +160,10 @@ function AssessFields({ a, onChange }: { a: any; onChange: (a: any) => void }) {
       <Float label="Date"><input type="date" className={inputCls} value={a.start.slice(0, 10)} onChange={(e) => onChange({ ...a, start: `${e.target.value}T${a.start.slice(11, 16) || "09:00"}`, end: a.end ? `${e.target.value}T${a.end.slice(11, 16)}` : undefined })} /></Float>
       <Float label="Start time"><input type="time" className={inputCls} value={a.start.slice(11, 16)} onChange={(e) => onChange({ ...a, start: `${a.start.slice(0, 10)}T${e.target.value}` })} /></Float>
       <Float label="End time"><input type="time" className={inputCls} value={a.end?.slice(11, 16) ?? ""} onChange={(e) => onChange({ ...a, end: `${a.start.slice(0, 10)}T${e.target.value}` })} /></Float>
-      <div className="sm:col-span-3"><div className="mb-1 text-[13px] font-bold text-slate-700">Assign</div><MembersPicker value={a.assignees ?? []} onChange={(v) => onChange({ ...a, assignees: v })} /></div>
+      <div className="sm:col-span-3"><div className="mb-1 text-[13px] font-bold text-[var(--crm-text)]">Assign</div><MembersPicker value={a.assignees ?? []} onChange={(v) => onChange({ ...a, assignees: v })} /></div>
       <Textarea className="sm:col-span-3" rows={2} placeholder="Instructions for the assessment" value={a.notes ?? ""} onValue={(v) => onChange({ ...a, notes: v })} />
     </div>
   );
 }
 
-const Row = ({ k, children }: { k: string; children: React.ReactNode }) => <div className="grid grid-cols-[140px_1fr] items-center gap-3 py-2"><span className="font-semibold text-slate-700">{k}</span><div>{children}</div></div>;
+const Row = ({ k, children }: { k: string; children: React.ReactNode }) => <div className="grid grid-cols-[140px_1fr] items-center gap-3 py-2"><span className="font-semibold text-[var(--crm-text)]">{k}</span><div>{children}</div></div>;

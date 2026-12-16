@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { ChevronDown, CreditCard, FileText, Inbox, MoreHorizontal, Pencil, Receipt, Users, Wrench } from "lucide-react";
+import { ChevronDown, CreditCard, FileText, Inbox, MoreHorizontal, Pencil, Plus, Receipt, Users, Wrench } from "lucide-react";
 import { Btn, doAct, DOT, fmt$, fmtWhen, Pill, run } from "./ui";
 import { NotebookPen } from "lucide-react";
 import { menuIcon } from "./menuIcon";
@@ -32,7 +32,7 @@ export function KindIcon({ kind, size = 34, plain }: { kind: Kind; size?: number
 /** The page's title row on list pages: big title, the main button, and "More Actions". */
 export function ListHead({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div className="mb-8 flex flex-wrap items-start justify-between gap-3">
       <h1 className="text-[28px] font-black leading-[1.08] sm:text-[36px]">{title}</h1>
       <div className="flex flex-wrap items-center gap-2">{actions}</div>
     </div>
@@ -42,13 +42,13 @@ export function ListHead({ title, actions }: { title: string; actions?: ReactNod
 /** "Overview" card listing statuses with colored dots, next to a few figure cards. */
 export function Overview({ statuses, cards }: { statuses: { label: string; tone: string; count: number; href?: string; onClick?: () => void }[]; cards?: ReactNode }) {
   return (
-    <div className="mb-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,411px))]">
-      <div className="rounded-lg border border-[var(--crm-line)] bg-white p-4">
-        <div className="mb-2 text-[16px] font-bold text-[var(--crm-ink)]">Overview</div>
-        <ul className="space-y-1.5">
+    <div className="crm-ov mb-8 grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,340px)_repeat(3,minmax(0,446px))]">
+      <div className="min-h-[152px] rounded-lg border border-[var(--crm-line)] bg-white p-4">
+        <div className="mb-2.5 text-[16px] font-bold leading-[21px] text-[var(--crm-ink)]">Overview</div>
+        <ul className="space-y-1">
           {statuses.map((s) => (
             <li key={s.label}>
-              <button onClick={s.onClick} className="flex w-full items-center gap-2 text-left text-[14px] text-slate-700 hover:text-slate-950">
+              <button onClick={s.onClick} className="flex w-full items-center gap-2 text-left text-[12px] leading-[14px] text-[var(--crm-text)] hover:underline">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: DOT[s.tone] || s.tone }} />
                 <span className="flex-1">{s.label} ({s.count})</span>
               </button>
@@ -64,10 +64,10 @@ export function Overview({ statuses, cards }: { statuses: { label: string; tone:
 /** A figure card: title, sub-label, big number and an optional trend or note. */
 export function FigureCard({ title, sub, value, note, href }: { title: string; sub?: string; value: ReactNode; note?: ReactNode; href?: string }) {
   const body = (
-    <div className="h-full rounded-lg border border-[var(--crm-line)] bg-white p-4 transition hover:border-slate-300">
-      <div className="text-[16px] font-bold leading-5 text-[var(--crm-ink)]">{title}</div>
-      {sub && <div className="text-[12px] text-[var(--crm-muted)]">{sub}</div>}
-      <div className="mt-4 flex flex-wrap items-center gap-2"><span className="text-[24px] font-bold leading-7 text-[var(--crm-ink)]">{value}</span>{note && <span className="text-[12px] text-[var(--crm-muted)]">{note}</span>}</div>
+    <div className="crm-fig h-full min-h-[125px] rounded-lg border border-[var(--crm-line)] bg-white px-4 pb-4 pt-[21px] transition hover:border-[#B8BFC3]">
+      <div className="text-[16px] font-bold leading-[21px] text-[var(--crm-ink)]">{title}</div>
+      {sub && <div className="crm-fig-sub mt-2 text-[12px] leading-[14px] text-[var(--crm-muted)]">{sub}</div>}
+      <div className="crm-fig-row mt-4 flex flex-wrap items-center gap-2"><span className="crm-fig-v text-[24px] font-bold leading-[27px] text-[var(--crm-ink)]">{value}</span>{note && <span className="text-[12px] text-[var(--crm-muted)]">{note}</span>}</div>
     </div>
   );
   return href ? <Link href={href} className="block">{body}</Link> : body;
@@ -76,7 +76,7 @@ export function FigureCard({ title, sub, value, note, href }: { title: string; s
 export function Trend({ pct }: { pct: number | null }) {
   if (pct == null || !isFinite(pct)) return null;
   const up = pct >= 0;
-  return <span className={`ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-bold ${up ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>{up ? "↑" : "↓"} {Math.abs(Math.round(pct))}%</span>;
+  return <span className={`ml-2 inline-flex h-6 items-center rounded-2xl px-2.5 text-[12px] font-normal leading-3 ${up ? "bg-[#E7F0E5] text-[#1A430F]" : "bg-[#FAECEA] text-[#7A0C00]"}`}>{up ? "↑" : "↓"} {Math.abs(Math.round(pct))}%</span>;
 }
 
 /** "Status | All ▾" filter pill with a dropdown. */
@@ -92,14 +92,14 @@ export function FilterPill({ label, value, options, onChange }: { label: string;
   const cur = options.find((o) => o.id === value);
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen((o) => !o)} className={`inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-[14px] ${value && value !== options[0]?.id ? "border-transparent bg-[#DCDAD5] text-[var(--crm-ink)]" : "border-[var(--crm-line)] bg-white text-[var(--crm-ink)]"} hover:border-slate-400`}>
-        <span>{label}</span><span className="text-slate-400">|</span><span>{cur?.label ?? "All"}</span><ChevronDown size={14} className="text-slate-500" />
+      <button onClick={() => setOpen((o) => !o)} aria-label={cur ? `${label} | ${cur.label}` : label} className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-[20px] border border-[var(--crm-line)] px-4 text-[14px] leading-[18px] text-[var(--crm-ink)] ${cur && !/^all\s/i.test(cur.label) ? "bg-[#DCDAD5]" : "bg-white"} hover:border-[#B8BFC3]`}>
+        <span className="font-medium">{label}</span>{cur && !/^all\s/i.test(cur.label) ? <><span className="h-4 w-px bg-[var(--crm-ink)]/40" /><span>{cur.label}</span></> : <Plus size={16} />}
       </button>
       {open && (
         <div className="absolute left-0 z-40 mt-1 max-h-80 min-w-[210px] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
           {options.map((o) => (
-            <button key={o.id} onClick={() => { onChange(o.id); setOpen(false); }} className={`flex w-full items-center justify-between gap-4 px-3.5 py-2 text-left text-[14px] hover:bg-slate-50 ${o.id === value ? "font-bold text-[#0B1F3D]" : "text-slate-700"}`}>
-              <span>{o.label}</span>{o.count != null && <span className="text-[12px] text-slate-400">{o.count}</span>}
+            <button key={o.id} onClick={() => { onChange(o.id); setOpen(false); }} className={`flex w-full items-center justify-between gap-4 px-3.5 py-2 text-left text-[14px] hover:bg-slate-50 ${o.id === value ? "font-bold text-[#0B1F3D]" : "text-[var(--crm-text)]"}`}>
+              <span>{o.label}</span>{o.count != null && <span className="text-[12px] text-[var(--crm-muted)]">{o.count}</span>}
             </button>
           ))}
         </div>
@@ -111,9 +111,9 @@ export function FilterPill({ label, value, options, onChange }: { label: string;
 /** "All quotes (12 results)" heading over a list, with filters on the left and search on the right. */
 export function ListBar({ title, count, filters, search }: { title: string; count: number; filters?: ReactNode; search?: ReactNode }) {
   return (
-    <div className="mb-3">
-      <div className="mb-4 flex items-baseline gap-2"><h2 className="text-[20px] font-bold leading-6">{title}</h2><span className="text-[14px] text-[var(--crm-muted)]">({count} {count === 1 ? "result" : "results"})</span></div>
-      <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap items-center gap-2">{filters}</div>{search && <div className="w-full sm:w-72">{search}</div>}</div>
+    <div className="mb-7">
+      <div className="mb-[18px] flex items-baseline gap-2"><h2 className="text-[20px] font-bold leading-6">{title}</h2><span className="text-[14px] leading-[18px] text-[var(--crm-muted)]">({count} {count === 1 ? "result" : "results"})</span></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap items-center gap-2">{filters}</div>{search && <div className="w-full sm:w-[224px]">{search}</div>}</div>
     </div>
   );
 }
@@ -121,16 +121,16 @@ export function ListBar({ title, count, filters, search }: { title: string; coun
 /** The top of a record page: colored top edge, icon and status, big title, client on the left, facts on the right. */
 export function RecordTop({ kind, status, title, left, facts, children, extra, onEdit }: { kind: Kind; status?: ReactNode; title: ReactNode; left?: ReactNode; facts?: [ReactNode, ReactNode][]; children?: ReactNode; extra?: ReactNode; onEdit?: () => void }) {
   return (
-    <section className="-mx-4 border-b border-[var(--crm-line)] bg-white px-4 pb-6 sm:-mx-6 sm:px-6">
+    <section className="crm-rectop -mx-4 border-b border-[var(--crm-line)] bg-white px-4 pb-8 sm:-mx-6 sm:px-6">
       {/* Jobber marks the record type with a colored line along the top edge of the page. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] lg:rounded-t-lg" style={{ background: KIND[kind].color }} aria-hidden />
-      <div className="mb-3 flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2"><KindIcon kind={kind} size={24} plain /><div className="flex flex-wrap items-center gap-2">{status}</div>{extra && <div className="ml-auto flex flex-wrap items-center gap-2 print:hidden">{extra}</div>}</div>
+      <div className="mb-[17px] flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2"><KindIcon kind={kind} size={24} plain /><div className="flex flex-wrap items-center gap-2">{status}</div>{extra && <div className="ml-auto flex flex-wrap items-center gap-2 print:hidden">{extra}</div>}</div>
       <div className="flex items-start gap-3">
         <h1 className="min-w-0 flex-1 text-[28px] font-black leading-[1.08] sm:text-[36px]">{title}</h1>
         {onEdit && <button onClick={onEdit} title="Edit" aria-label="Edit" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[var(--crm-text)] hover:bg-[#EEECE7] print:hidden"><Pencil size={18} /></button>}
       </div>
       {(left || facts) && (
-        <div className="mt-4 grid gap-6 md:grid-cols-2">
+        <div className="mt-4 grid gap-2 md:grid-cols-2">
           <div className="min-w-0">{left}</div>
           {facts && <Facts rows={facts} />}
         </div>
@@ -143,9 +143,9 @@ export function RecordTop({ kind, status, title, left, facts, children, extra, o
 export function Facts({ rows }: { rows: [ReactNode, ReactNode][] }) {
   const shown = rows.filter(([, v]) => v !== undefined && v !== null && v !== "" && v !== false);
   return (
-    <dl className="self-start border-t border-[var(--crm-line)] text-[14px]">
+    <dl className="self-start divide-y divide-[var(--crm-line)] text-[14px] leading-[17px]">
       {shown.map(([k, v], i) => (
-        <div key={i} className="grid grid-cols-[minmax(120px,40%)_1fr] gap-3 border-b border-[var(--crm-line)] py-2.5"><dt className="text-[var(--crm-muted)]">{k}</dt><dd className="min-w-0 text-[var(--crm-text)]">{v}</dd></div>
+        <div key={i} className="grid grid-cols-[minmax(120px,35%)_1fr] gap-2 py-[15px]"><dt className="text-[var(--crm-muted)]">{k}</dt><dd className="min-w-0 text-[var(--crm-text)]">{v}</dd></div>
       ))}
     </dl>
   );
@@ -155,12 +155,12 @@ export function Facts({ rows }: { rows: [ReactNode, ReactNode][] }) {
 export function ClientBlock({ client, address, title = "Property address" }: { client: { id: string; name: string; phone?: string; email?: string } | null; address?: string; title?: string }) {
   if (!client) return null;
   return (
-    <div className="rounded-lg border border-[var(--crm-line)] p-4 text-[14px]">
-      <Link href={`/crm/clients/${client.id}`} className="text-[16px] font-bold text-[var(--crm-ink)] hover:underline">{client.name}</Link>
-      <div className="mt-3 grid gap-4 sm:grid-cols-2">
-        {address && <div><div className="mb-0.5 text-[var(--crm-muted)]">{title}</div><a className="text-[var(--crm-text)] hover:underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}>{address}</a></div>}
+    <div className="rounded-lg border border-[var(--crm-line)] p-6 text-[14px] leading-[18px]">
+      <Link href={`/crm/clients/${client.id}`} className="text-[16px] font-bold leading-[21px] text-[var(--crm-ink)] hover:underline">{client.name}</Link>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        {address && <div><div className="mb-1 text-[var(--crm-muted)]">{title}</div><a className="text-[var(--crm-text)] hover:underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}>{address}</a></div>}
         {(client.phone || client.email) && (
-          <div><div className="mb-0.5 text-[var(--crm-muted)]">Contact details</div>
+          <div><div className="mb-1 text-[var(--crm-muted)]">Contact details</div>
             {client.phone && <a className="block text-[#1D4380] underline" href={`tel:${client.phone}`}>{client.phone}</a>}
             {client.email && <a className="block break-all text-[#1D4380] underline" href={`mailto:${client.email}`}>{client.email}</a>}
           </div>
@@ -173,9 +173,9 @@ export function ClientBlock({ client, address, title = "Property address" }: { c
 /** A titled section on a record page. */
 export function Section({ title, actions, children, className = "", pad = true, id }: { title: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; pad?: boolean; id?: string }) {
   return (
-    <section id={id} className={`rounded-lg border border-[var(--crm-line)] bg-white ${className}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 pt-4 sm:px-6 sm:pt-6"><h2 className="text-[20px] font-bold leading-6">{title}</h2><div className="flex items-center gap-2">{actions}</div></div>
-      <div className={pad ? "px-4 pb-4 sm:px-6 sm:pb-6" : "pb-1"}>{children}</div>
+    <section id={id} className={`crm-sec rounded-lg border border-[var(--crm-line)] bg-white ${className}`}>
+      <div className="crm-sec-h flex min-h-[72px] flex-wrap items-center justify-between gap-2 p-4"><h2 className="text-[20px] font-bold leading-6">{title}</h2><div className="flex items-center gap-2">{actions}</div></div>
+      <div className={pad ? "crm-sec-b px-4 pb-4" : ""}>{children}</div>
     </section>
   );
 }
@@ -183,8 +183,8 @@ export function Section({ title, actions, children, className = "", pad = true, 
 /** Dashed empty state with an icon, like "Leave an internal note for yourself or a team member". */
 export function Dashed({ icon, text, action, onClick }: { icon?: ReactNode; text: ReactNode; action?: ReactNode; onClick?: () => void }) {
   return (
-    <div onClick={onClick} className={`flex flex-col items-center gap-2 rounded-lg border border-dashed border-[#CFD3DA] px-4 py-7 text-center text-[14px] text-slate-600 ${onClick ? "cursor-pointer hover:bg-slate-50" : ""}`}>
-      {icon && <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F2F2EE] text-slate-600">{icon}</span>}
+    <div onClick={onClick} className={`flex flex-col items-center gap-2 rounded-lg border border-dashed border-[#CFD3DA] px-4 py-7 text-center text-[14px] text-[var(--crm-text)] ${onClick ? "cursor-pointer hover:bg-slate-50" : ""}`}>
+      {icon && <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F2F2EE] text-[var(--crm-text)]">{icon}</span>}
       <div>{text}</div>
       {action}
     </div>
@@ -192,7 +192,7 @@ export function Dashed({ icon, text, action, onClick }: { icon?: ReactNode; text
 }
 
 /** "··· More" button with a menu. */
-export function MoreBtn({ items, icon }: { icon?: boolean; items: ({ label: string; onClick?: () => any; href?: string; danger?: boolean; icon?: ReactNode; divider?: boolean } | null | false | undefined)[] }) {
+export function MoreBtn({ items, icon, label = "More" }: { icon?: boolean; label?: string; items: ({ label: string; onClick?: () => any; href?: string; danger?: boolean; icon?: ReactNode; divider?: boolean } | null | false | undefined)[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -203,7 +203,7 @@ export function MoreBtn({ items, icon }: { icon?: boolean; items: ({ label: stri
   }, [open]);
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen((o) => !o)} aria-label="More actions" className={icon ? "rounded-md p-1.5 text-slate-500 hover:bg-slate-100" : `inline-flex h-10 items-center gap-1.5 rounded-lg border border-[var(--crm-line)] bg-white px-4 text-[14px] font-semibold text-[var(--crm-accent)] hover:bg-[#F7F6F3] ${open ? "bg-[#F7F6F3]" : ""}`}><MoreHorizontal size={18} />{!icon && " More"}</button>
+      <button onClick={() => setOpen((o) => !o)} aria-label="More actions" className={icon ? "rounded-md p-1.5 text-[var(--crm-muted)] hover:bg-slate-100" : `inline-flex h-10 items-center gap-1.5 rounded-lg border border-[var(--crm-line)] bg-white px-4 text-[14px] font-semibold text-[var(--crm-accent)] hover:bg-[#F7F6F3] ${open ? "bg-[#F7F6F3]" : ""}`}><MoreHorizontal size={18} />{!icon && ` ${label}`}</button>
       {open && (
         <div className="absolute right-0 z-40 mt-1 max-h-[70vh] min-w-[200px] overflow-y-auto rounded-lg border border-[var(--crm-line)] bg-white p-2 shadow-[0_1px_4px_rgba(0,0,0,.1),0_4px_12px_rgba(0,0,0,.1)]">
           {(items.filter(Boolean) as any[]).map((it, i) => it.divider ? (
@@ -219,39 +219,48 @@ export function MoreBtn({ items, icon }: { icon?: boolean; items: ({ label: stri
   );
 }
 
+/** Square 40px outline button with an icon, like Jobber's card actions. */
+export const IconBtn = ({ label, onClick, href, children }: { label: string; onClick?: () => void; href?: string; children: ReactNode }) => {
+  const cls = "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--crm-line)] bg-white text-[var(--crm-accent)] hover:bg-[#F7F6F3]";
+  return href ? <Link href={href} title={label} aria-label={label} className={cls}>{children}</Link> : <button type="button" onClick={onClick} title={label} aria-label={label} className={cls}>{children}</button>;
+};
+
+/** A plain tag chip, like Jobber's client tags. */
+export const Tag = ({ children }: { children: ReactNode }) => <span className="inline-flex h-6 items-center whitespace-nowrap rounded-2xl bg-[#EEF1F2] px-2.5 text-[12px] leading-3 text-[var(--crm-ink)]">{children}</span>;
+
 /** Read-only line items as the office sees them: name and description, quantity, unit price, total. */
 export function LinesView({ items, showCost, serviceDates, footer }: { items: any[]; showCost?: boolean; serviceDates?: boolean; footer?: ReactNode }) {
-  if (!items.length) return <div className="px-5 pb-4 text-[14px] text-slate-500">No line items.</div>;
+  if (!items.length) return <div className="px-6 pb-6 text-[14px] text-[var(--crm-muted)]">No line items.</div>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-[14px]">
-        <thead><tr className="border-b border-[var(--crm-line)] text-left text-[13px] text-slate-600">
-          <th className="px-5 py-2 font-semibold">Product / Service</th>
-          {serviceDates && <th className="px-3 py-2 font-semibold">Service date</th>}
-          <th className="px-3 py-2 text-right font-semibold">Qty.</th>
-          {showCost && <th className="px-3 py-2 text-right font-semibold">Unit cost</th>}
-          <th className="px-3 py-2 text-right font-semibold">Unit price</th>
-          <th className="px-5 py-2 text-right font-semibold">Total</th>
+        <thead><tr className="border-b border-[var(--crm-line)] text-left text-[14px] leading-[21px] text-[var(--crm-text)]">
+          <th className="px-6 pb-2 pt-0 font-bold">Line Item</th>
+          {serviceDates && <th className="px-2 pb-2 pt-0 font-bold">Service Date</th>}
+          <th className="w-[196px] px-2 pb-2 pt-0 text-right font-bold">Quantity</th>
+          {showCost && <th className="w-[196px] px-2 pb-2 pt-0 text-right font-bold">Unit Cost</th>}
+          <th className="w-[196px] px-2 pb-2 pt-0 text-right font-bold">Unit Price</th>
+          <th className="w-[196px] pb-2 pl-2 pr-6 pt-0 text-right font-bold">Total</th>
         </tr></thead>
         <tbody>
           {items.map((l) => {
             const off = l.optional && !l.selected;
             return (
               <tr key={l.id} className="border-b border-[var(--crm-line)] last:border-0">
-                <td className="px-5 py-3 align-top">
+                <td className="px-6 py-6 align-top leading-[18px]">
                   <div className="flex gap-3">
-                    {l.imageUrl && <img src={l.imageUrl} alt="" className="h-16 w-16 shrink-0 rounded-md border border-slate-200 object-cover" />}
+                    {l.imageUrl && <img src={l.imageUrl} alt="" className="h-14 w-14 shrink-0 rounded-lg bg-[#DCDAD5] object-cover" />}
                     <div className="min-w-0">
-                      <div className={`font-bold ${off ? "text-slate-500" : "text-slate-900"}`}>{l.name}{l.optional && <span className="ml-2 align-middle"><Pill tone={l.selected ? "green" : "gray"}>{l.selected ? "Optional, selected" : "Optional"}</Pill></span>}</div>
-                      {l.description && <div className="mt-0.5 whitespace-pre-line text-[13.5px] text-slate-600">{l.description}</div>}
+                      <div className={`font-bold ${off ? "text-[var(--crm-muted)]" : "text-[var(--crm-ink)]"}`}>{l.name}{l.optional && <span className="ml-2 align-middle"><Pill tone={l.selected ? "green" : "gray"}>{l.selected ? "Optional, selected" : "Optional"}</Pill></span>}</div>
+                      {l.description && <div className="mt-4 whitespace-pre-line text-[14px] leading-[18px] text-[var(--crm-text)]">{l.description}</div>}
                     </div>
                   </div>
                 </td>
-                {serviceDates && <td className="px-3 py-3 align-top text-slate-700">{l.serviceDate || ""}</td>}
-                <td className="px-3 py-3 text-right align-top tabular-nums">{l.qty}</td>
-                {showCost && <td className="px-3 py-3 text-right align-top tabular-nums text-slate-500">{l.unitCost != null ? fmt$(l.unitCost) : ""}</td>}
-                <td className="px-3 py-3 text-right align-top tabular-nums">{fmt$(l.unitPrice)}</td>
-                <td className={`px-5 py-3 text-right align-top font-semibold tabular-nums ${off ? "text-slate-400 line-through" : ""}`}>{fmt$(lineTotal(l))}</td>
+                {serviceDates && <td className="px-2 py-6 align-top text-[var(--crm-text)]">{l.serviceDate || ""}</td>}
+                <td className="px-2 py-6 text-right align-top tabular-nums">{l.qty}</td>
+                {showCost && <td className="px-2 py-6 text-right align-top tabular-nums text-[var(--crm-muted)]">{l.unitCost != null ? fmt$(l.unitCost) : ""}</td>}
+                <td className="px-2 py-6 text-right align-top tabular-nums">{fmt$(l.unitPrice)}</td>
+                <td className={`py-6 pl-2 pr-6 text-right align-top tabular-nums ${off ? "text-[var(--crm-muted)] line-through" : ""}`}>{fmt$(lineTotal(l))}</td>
               </tr>
             );
           })}
@@ -268,7 +277,7 @@ export function TotalsView({ rows }: { rows: ([ReactNode, ReactNode, ("bold" | "
     <div className="border-t border-[var(--crm-line)] px-5 py-3">
       <div className="ml-auto max-w-sm text-[14px]">
         {(rows.filter(Boolean) as [ReactNode, ReactNode, string?][]).map(([k, v, s], i) => (
-          <div key={i} className={`flex justify-between gap-4 border-b border-[var(--crm-line)] py-2 last:border-0 ${s === "bold" ? "text-[16px] font-extrabold text-[var(--crm-ink)]" : s === "shade" ? "-mx-3 rounded-md border-0 bg-[#F2F2EE] px-3 font-bold" : s === "muted" ? "text-slate-500" : ""}`}><span>{k}</span><span className="tabular-nums">{v}</span></div>
+          <div key={i} className={`flex justify-between gap-4 border-b border-[var(--crm-line)] py-2 last:border-0 ${s === "bold" ? "text-[16px] font-extrabold text-[var(--crm-ink)]" : s === "shade" ? "-mx-3 rounded-md border-0 bg-[#F2F2EE] px-3 font-bold" : s === "muted" ? "text-[var(--crm-muted)]" : ""}`}><span>{k}</span><span className="tabular-nums">{v}</span></div>
         ))}
       </div>
     </div>
@@ -351,7 +360,7 @@ export function NotesPanel({ items, clientId, refCol, refId, onAdded, title = "N
       ) : !notes.length ? <Dashed icon={<NotebookPen size={18} />} text="Leave an internal note for yourself or a team member" onClick={() => setOpen(true)} /> : null}
       {notes.length > 0 && (
         <ul className="mt-3 space-y-3">
-          {notes.map((n) => <li key={n.id} className="rounded-lg bg-[#FFF8E6] px-3 py-2 text-[14px]"><div className="whitespace-pre-line text-slate-800">{n.text}</div><div className="mt-1 text-[12px] text-slate-500">{n.who ? `${n.who} · ` : ""}{fmtWhen(n.at)}</div></li>)}
+          {notes.map((n) => <li key={n.id} className="rounded-lg bg-[#FFF8E6] px-3 py-2 text-[14px]"><div className="whitespace-pre-line text-[var(--crm-ink)]">{n.text}</div><div className="mt-1 text-[12px] text-[var(--crm-muted)]">{n.who ? `${n.who} · ` : ""}{fmtWhen(n.at)}</div></li>)}
         </ul>
       )}
     </Section>
@@ -365,7 +374,7 @@ export function HistoryPanel({ items }: { items: { id: string; at: string; who?:
   return (
     <Section title="History">
       <ul className="space-y-2.5">
-        {rows.slice(0, 25).map((a) => <li key={a.id} className="text-[13.5px]"><div className="text-slate-800">{a.text}</div><div className="text-[12px] text-slate-500">{fmtWhen(a.at)}{a.who ? ` · ${a.who}` : ""}</div></li>)}
+        {rows.slice(0, 25).map((a) => <li key={a.id} className="text-[14px]"><div className="text-[var(--crm-ink)]">{a.text}</div><div className="text-[12px] text-[var(--crm-muted)]">{fmtWhen(a.at)}{a.who ? ` · ${a.who}` : ""}</div></li>)}
       </ul>
     </Section>
   );
@@ -375,7 +384,7 @@ export function HistoryPanel({ items }: { items: { id: string; at: string; who?:
 export function Switch({ label, checked, onChange, sub }: { label: ReactNode; checked: boolean; onChange: (v: boolean) => void; sub?: ReactNode }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-3 py-1.5 text-[14px]">
-      <span><span className="font-semibold text-slate-800">{label}</span>{sub && <span className="block text-[12.5px] text-slate-500">{sub}</span>}</span>
+      <span><span className="font-semibold text-[var(--crm-ink)]">{label}</span>{sub && <span className="block text-[12px] text-[var(--crm-muted)]">{sub}</span>}</span>
       <span className={`relative h-6 w-11 shrink-0 rounded-full transition ${checked ? "bg-[var(--crm-accent)]" : "bg-slate-300"}`}>
         <input type="checkbox" className="sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
         <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${checked ? "left-[22px]" : "left-0.5"}`} />

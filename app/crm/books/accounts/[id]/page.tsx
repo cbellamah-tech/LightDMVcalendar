@@ -22,13 +22,13 @@ export default function Register({ params }: { params: { id: string } }) {
       <PageHead back={{ href: "/crm/books/accounts", label: "Chart of accounts" }} title={a?.name ?? "Account"} sub={a ? `Balance ${fmt$(data.closing)} on ${to}` : ""}
         actions={bank ? <Btn href={`/crm/books/banking?account=${params.id}`}>Banking</Btn> : null} />
       <div className="mb-4 flex flex-wrap items-end gap-2">
-        <Input type="date" className="!w-40" value={from} onValue={setFrom} /><span className="pb-2 text-slate-400">to</span><Input type="date" className="!w-40" value={to} onValue={setTo} />
+        <Input type="date" className="!w-40" value={from} onValue={setFrom} /><span className="pb-2 text-[var(--crm-muted)]">to</span><Input type="date" className="!w-40" value={to} onValue={setTo} />
         <Btn small kind="ghost" onClick={() => setFrom("1900-01-01")}>All time</Btn>
       </div>
       <ErrorBox error={error} />
       {!data ? (!error && <Loading />) : (
         <Card pad>
-          {!data.rows.length ? <div className="py-4 text-[14px] text-slate-500">Nothing in this period. Starting balance {fmt$(data.opening)}.</div> : <LedgerTable rows={data.rows} opening={data.opening} kinds={data.kinds} />}
+          {!data.rows.length ? <div className="py-4 text-[14px] text-[var(--crm-muted)]">Nothing in this period. Starting balance {fmt$(data.opening)}.</div> : <LedgerTable rows={data.rows} opening={data.opening} kinds={data.kinds} />}
         </Card>
       )}
     </div>

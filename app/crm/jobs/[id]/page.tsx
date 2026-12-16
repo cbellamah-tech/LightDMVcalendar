@@ -63,12 +63,12 @@ export default function JobPage() {
         <Float label="Title"><Input value={j.title} onValue={(v) => set({ title: v })} aria-label="Job title" /></Float>
         <div className="mt-4 grid gap-6 md:grid-cols-2">
           <div className="rounded-lg border border-[var(--crm-line)] p-3">
-            <div className="mb-1.5 text-[13px] font-bold text-slate-700">Client</div>
+            <div className="mb-1.5 text-[13px] font-bold text-[var(--crm-text)]">Client</div>
             <ClientPicker value={client?.id} onChange={(c) => { setClient(c); set({ propertyId: c?.properties?.[0]?.id }); }} />
-            {client && <div className="mt-2"><div className="mb-1 text-[13px] font-bold text-slate-700">Property address</div><PropertyPicker client={client} value={j.propertyId} onChange={(v) => set({ propertyId: v })} /></div>}
+            {client && <div className="mt-2"><div className="mb-1 text-[13px] font-bold text-[var(--crm-text)]">Property address</div><PropertyPicker client={client} value={j.propertyId} onChange={(v) => set({ propertyId: v })} /></div>}
           </div>
           <div className="divide-y divide-[var(--crm-line)] border-y border-[var(--crm-line)] text-[14px]">
-            <Row k="Job #">{j.num ? `#${j.num}` : <span className="text-slate-500">Set when saved</span>}</Row>
+            <Row k="Job #">{j.num ? `#${j.num}` : <span className="text-[var(--crm-muted)]">Set when saved</span>}</Row>
             <Row k="Salesperson"><Select value={j.salespersonId} onValue={(v) => set({ salespersonId: v || undefined })} options={boot.members.filter((m) => m.active).map((m) => ({ id: m.id, label: m.name }))} placeholder="Nobody" /></Row>
             {liveFields(boot.settings.customFields, "job").map((f) => <Row key={f.id} k={f.label}><CustomFieldInput f={f} value={j.custom?.[f.id]} onChange={(v) => set({ custom: { ...(j.custom ?? {}), [f.id]: v } })} /></Row>)}
           </div>
@@ -76,11 +76,11 @@ export default function JobPage() {
 
         <div className="mt-6 rounded-lg border border-[var(--crm-line)] p-4">
           <div className="mb-3 flex flex-wrap items-center gap-3">
-            <span className="text-[12px] font-bold uppercase tracking-wide text-slate-500">Schedule</span>
-            <div className="flex rounded-lg border border-[#CFD3DA] p-0.5 text-[13.5px] font-bold">
-              {[["one_off", "One-off"], ["recurring", "Recurring"]].map(([k, l]) => <button key={k} type="button" onClick={() => set({ kind: k, recurrence: k === "recurring" ? rec : null })} className={`rounded-md px-3.5 py-1 ${j.kind === k ? "bg-[#E1F1E6] text-[#1E5B32]" : "text-slate-500"}`}>{l}</button>)}
+            <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--crm-muted)]">Schedule</span>
+            <div className="flex rounded-lg border border-[#CFD3DA] p-0.5 text-[14px] font-bold">
+              {[["one_off", "One-off"], ["recurring", "Recurring"]].map(([k, l]) => <button key={k} type="button" onClick={() => set({ kind: k, recurrence: k === "recurring" ? rec : null })} className={`rounded-md px-3.5 py-1 ${j.kind === k ? "bg-[#E1F1E6] text-[#1E5B32]" : "text-[var(--crm-muted)]"}`}>{l}</button>)}
             </div>
-            <span className="text-[13px] text-slate-500">{j.kind === "recurring" ? "Visits repeat on a schedule" : `${later ? 0 : 1 + extra.length} visit${!later && extra.length === 0 ? "" : "s"}`}</span>
+            <span className="text-[13px] text-[var(--crm-muted)]">{j.kind === "recurring" ? "Visits repeat on a schedule" : `${later ? 0 : 1 + extra.length} visit${!later && extra.length === 0 ? "" : "s"}`}</span>
           </div>
           <div className="rounded-lg border border-[var(--crm-line)] p-3">
             <div className="grid gap-3 sm:grid-cols-4">
@@ -102,7 +102,7 @@ export default function JobPage() {
                 {rec.freq === "weekly" && <div className="flex flex-wrap gap-1.5 sm:col-span-4">{DAYS.map((d, i) => { const on = (rec.weekdays ?? []).includes(i); return <button type="button" key={d} onClick={() => set({ recurrence: { ...rec, weekdays: on ? rec.weekdays.filter((x: number) => x !== i) : [...(rec.weekdays ?? []), i] } })} className={`h-9 w-11 rounded-lg border text-[13px] font-semibold ${on ? "crm-accent-bg border-transparent text-white" : "border-slate-200 bg-white"}`}>{d}</button>; })}</div>}
               </div>
             )}
-            <div className="mt-3"><div className="mb-1 text-[13px] font-bold text-slate-700">Assign</div><MembersPicker value={j.assignees} onChange={(v) => set({ assignees: v })} /></div>
+            <div className="mt-3"><div className="mb-1 text-[13px] font-bold text-[var(--crm-text)]">Assign</div><MembersPicker value={j.assignees} onChange={(v) => set({ assignees: v })} /></div>
             <div className="mt-3"><Textarea rows={2} placeholder="Visit instructions" value={j.instructions ?? ""} onValue={(v) => set({ instructions: v })} /></div>
           </div>
           {j.kind === "one_off" && extra.map((v, i) => (
@@ -158,7 +158,7 @@ export default function JobPage() {
   const close = async (invoice: boolean) => { const r = await run(() => doAct("job.close", { id: j.id, invoice }), invoice ? "Job closed, invoice drafted" : "Job closed"); if (r?.id) router.push(`/crm/invoices/${r.id}?edit=1`); else reload(); };
   return (
     <div>
-      <div className="crm-rec grid gap-5">
+      <div className="crm-rec crm-doc grid gap-5">
         <div className="min-w-0 space-y-5">
           <RecordTop extra={<>{j.status === "active" && <Btn kind="primary" onClick={() => close(j.billing !== "none" && b.toInvoice > 0)}>{j.billing !== "none" && b.toInvoice > 0 ? "Close Job and Invoice" : "Close Job"}</Btn>}
           {b.toInvoice > 0 && j.status !== "active" && <Btn kind="primary" onClick={async () => { const r = await run(() => doAct("invoice.fromJob", { jobId: j.id })); if (r) router.push(`/crm/invoices/${r.id}?edit=1`); }}>Create Invoice</Btn>}
@@ -194,8 +194,8 @@ export default function JobPage() {
               ["From quote", data.quote ? <a className="crm-link" href={`/crm/quotes/${data.quote.id}`}>Quote #{data.quote.num}</a> : undefined],
               ["From request", j.requestId ? <a className="crm-link" href={`/crm/requests/${j.requestId}`}>View request</a> : undefined],
             ]}>
-            {prop?.notes && <div className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-[13.5px] text-amber-900"><b>Property notes:</b> {prop.notes}</div>}
-            {j.instructions && <div className="mt-3 rounded-lg bg-[#F7F7F4] px-3 py-2 text-[13.5px] text-slate-700"><b>Instructions:</b> {j.instructions}</div>}
+            {prop?.notes && <div className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-[14px] text-amber-900"><b>Property notes:</b> {prop.notes}</div>}
+            {j.instructions && <div className="mt-3 rounded-lg bg-[#F7F7F4] px-3 py-2 text-[14px] text-[var(--crm-text)]"><b>Instructions:</b> {j.instructions}</div>}
           </RecordTop>
 
           <Section title="Product / Service" pad={false} actions={<Btn small onClick={() => setEditing(true)}>Edit</Btn>}>
@@ -211,12 +211,12 @@ export default function JobPage() {
             {!data.visits.length ? <div className="px-5 pb-5"><Dashed text="Not scheduled yet." action={<Btn small onClick={() => setEditing(true)}>Schedule it</Btn>} /></div> : (
               <Table rows={data.visits} columns={[
                 { key: "done", label: "", render: (v: any) => <button aria-label={v.completedAt ? "Mark not done" : "Mark done"} onClick={async () => { await run(() => doAct("visit.complete", { id: v.id, undo: !!v.completedAt })); reload(); }}>{v.completedAt ? <CheckCircle2 size={22} className="text-emerald-600" /> : <Circle size={22} className="text-slate-300" />}</button> },
-                { key: "date", label: "Date and time", render: (v: any) => <div><div className="font-semibold">{fmtDate(v.date, true)}</div><div className="text-[12.5px] text-slate-500">{timeRange(v.startTime, v.endTime)}</div></div> },
-                { key: "title", label: "Title and instructions", hideSm: true, render: (v: any) => <div><div>{v.title}</div>{(v.instructions || v.notes) && <div className="text-[12.5px] text-slate-500">{v.notes || v.instructions}</div>}</div> },
+                { key: "date", label: "Date and time", render: (v: any) => <div><div className="font-semibold">{fmtDate(v.date, true)}</div><div className="text-[12px] text-[var(--crm-muted)]">{timeRange(v.startTime, v.endTime)}</div></div> },
+                { key: "title", label: "Title and instructions", hideSm: true, render: (v: any) => <div><div>{v.title}</div>{(v.instructions || v.notes) && <div className="text-[12px] text-[var(--crm-muted)]">{v.notes || v.instructions}</div>}</div> },
                 { key: "status", label: "Status", render: (v: any) => v.completedAt ? <Pill tone="green">Completed</Pill> : v.date < boot.today ? <Pill tone="red">Late</Pill> : v.date === boot.today ? <Pill tone="blue">Today</Pill> : <Pill tone="teal">Upcoming</Pill> },
                 { key: "assigned", label: "Assigned", hideSm: true, render: (v: any) => <Assignees ids={v.assignees} members={boot.members} /> },
                 { key: "x", label: "", render: (v: any) => <span className="flex gap-1">
-                  {!v.completedAt && <button aria-label="Edit visit" className="rounded p-1 text-slate-500 hover:bg-slate-100" onClick={() => setVisit({ ...v })}><Pencil size={15} /></button>}
+                  {!v.completedAt && <button aria-label="Edit visit" className="rounded p-1 text-[var(--crm-muted)] hover:bg-slate-100" onClick={() => setVisit({ ...v })}><Pencil size={15} /></button>}
                   {v.manual && !v.completedAt && <button aria-label="Delete visit" className="rounded p-1 text-rose-500 hover:bg-rose-50" onClick={async () => { if (confirm("Delete this visit?")) { await run(() => delRec("visits", v.id)); reload(); } }}><Trash2 size={15} /></button>}
                 </span> },
               ]} />
@@ -266,18 +266,18 @@ export default function JobPage() {
         <div className="space-y-5">
           {c && (
             <Section title="Profitability">
-              <div className="text-[13px] text-slate-500">Total price</div>
+              <div className="text-[13px] text-[var(--crm-muted)]">Total price</div>
               <div className="crm-display text-[24px] font-extrabold text-[var(--crm-ink)]">{fmt$(c.revenue)}</div>
               <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-slate-100">
                 {[["#9F2849", c.lineCost], ["#C25E0A", c.labor], ["#1F5FAD", c.expenses], ["#2E7D46", Math.max(0, c.profit)]].map(([col, v], i) => <div key={i} style={{ width: `${c.revenue ? (Number(v) / Math.max(c.revenue, c.cost)) * 100 : 0}%`, background: col as string }} />)}
               </div>
-              <div className="mt-3 space-y-1 text-[13.5px]">
-                {[["#9F2849", "Line item cost", c.lineCost], ["#C25E0A", `Labor (${c.hours}h)`, c.labor], ["#1F5FAD", "Expenses", c.expenses]].map(([col, l, v]) => <div key={l as string} className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: col as string }} /><span className="flex-1 text-slate-600">{l}</span><span className="tabular-nums">{fmt$(Number(v))}</span></div>)}
+              <div className="mt-3 space-y-1 text-[14px]">
+                {[["#9F2849", "Line item cost", c.lineCost], ["#C25E0A", `Labor (${c.hours}h)`, c.labor], ["#1F5FAD", "Expenses", c.expenses]].map(([col, l, v]) => <div key={l as string} className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: col as string }} /><span className="flex-1 text-[var(--crm-text)]">{l}</span><span className="tabular-nums">{fmt$(Number(v))}</span></div>)}
                 <div className="flex items-center gap-2 border-t border-[var(--crm-line)] pt-1.5 font-bold"><span className="h-2.5 w-2.5 rounded-full bg-[#2E7D46]" /><span className="flex-1">Profit</span><span className={`tabular-nums ${c.profit < 0 ? "text-rose-600" : "text-emerald-700"}`}>{fmt$(c.profit)} ({c.margin}%)</span></div>
               </div>
             </Section>
           )}
-          {j.notes && <Section title="Internal notes"><p className="whitespace-pre-line text-[14px] text-slate-700">{j.notes}</p></Section>}
+          {j.notes && <Section title="Internal notes"><p className="whitespace-pre-line text-[14px] text-[var(--crm-text)]">{j.notes}</p></Section>}
           <NotesPanel items={data.activity} clientId={j.clientId} refCol="jobs" refId={j.id} onAdded={reload} />
           <HistoryPanel items={data.activity} />
         </div>
@@ -293,7 +293,7 @@ export default function JobPage() {
           <Float label="Date"><input type="date" className={inputCls} value={visit.date} onChange={(e) => setVisit({ ...visit, date: e.target.value })} /></Float>
           <Float label="Start"><input type="time" className={inputCls} value={visit.startTime ?? ""} onChange={(e) => setVisit({ ...visit, startTime: e.target.value })} /></Float>
           <Float label="End"><input type="time" className={inputCls} value={visit.endTime ?? ""} onChange={(e) => setVisit({ ...visit, endTime: e.target.value })} /></Float>
-          <div className="sm:col-span-3"><div className="mb-1 text-[13px] font-bold text-slate-700">Assign</div><MembersPicker value={visit.assignees ?? []} onChange={(v) => setVisit({ ...visit, assignees: v })} /></div>
+          <div className="sm:col-span-3"><div className="mb-1 text-[13px] font-bold text-[var(--crm-text)]">Assign</div><MembersPicker value={visit.assignees ?? []} onChange={(v) => setVisit({ ...visit, assignees: v })} /></div>
           {visit.isNew && <Textarea className="sm:col-span-3" rows={2} placeholder="Visit instructions" value={visit.instructions ?? ""} onValue={(v) => setVisit({ ...visit, instructions: v })} />}
         </div>}
       </Modal>
@@ -303,4 +303,4 @@ export default function JobPage() {
   );
 }
 
-const Row = ({ k, children }: { k: string; children: React.ReactNode }) => <div className="grid grid-cols-[140px_1fr] items-center gap-3 py-2"><span className="font-semibold text-slate-700">{k}</span><div>{children}</div></div>;
+const Row = ({ k, children }: { k: string; children: React.ReactNode }) => <div className="grid grid-cols-[140px_1fr] items-center gap-3 py-2"><span className="font-semibold text-[var(--crm-text)]">{k}</span><div>{children}</div></div>;

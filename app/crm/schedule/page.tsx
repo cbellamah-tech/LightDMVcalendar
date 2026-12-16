@@ -53,7 +53,7 @@ export default function SchedulePage() {
     const m = memberOf(it.assignees[0]);
     return (
       <button draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", JSON.stringify({ id: it.id }))} onClick={() => setOpen(it)}
-        className={`block w-full rounded-md border-l-4 px-2 py-1 text-left text-[12px] leading-tight shadow-sm transition hover:brightness-95 ${it.done ? "bg-slate-100 text-slate-400 line-through" : it.late ? "bg-rose-50 text-rose-800" : it.type === "assessment" ? "bg-sky-50 text-sky-900" : it.kind === "task" ? "bg-amber-50 text-amber-900" : "bg-white text-slate-800"}`}
+        className={`block w-full rounded-md border-l-4 px-2 py-1 text-left text-[12px] leading-tight shadow-sm transition hover:brightness-95 ${it.done ? "bg-slate-100 text-[var(--crm-muted)] line-through" : it.late ? "bg-rose-50 text-rose-800" : it.type === "assessment" ? "bg-sky-50 text-sky-900" : it.kind === "task" ? "bg-amber-50 text-amber-900" : "bg-white text-[var(--crm-ink)]"}`}
         style={{ borderLeftColor: m?.color || "#94A3B8" }}>
         <div className="font-semibold">{it.startTime ? `${timeRange(it.startTime)} ` : ""}{it.clientName || it.title}</div>
         {!compact && <div className="truncate opacity-75">{it.clientName ? it.title : ""}</div>}
@@ -78,18 +78,18 @@ export default function SchedulePage() {
       </>} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Btn small onClick={() => setDate(boot!.today)}>Today</Btn>
-        <button onClick={() => step(-1)} className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100" aria-label="Previous"><ChevronLeft size={18} /></button>
-        <button onClick={() => step(1)} className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100" aria-label="Next"><ChevronRight size={18} /></button>
+        <button onClick={() => step(-1)} className="rounded-md p-1.5 text-[var(--crm-text)] hover:bg-slate-100" aria-label="Previous"><ChevronLeft size={18} /></button>
+        <button onClick={() => step(1)} className="rounded-md p-1.5 text-[var(--crm-text)] hover:bg-slate-100" aria-label="Next"><ChevronRight size={18} /></button>
         <h2 className="px-1 text-[20px] font-extrabold text-[var(--crm-ink)]">{title}</h2>
         <div className="ml-auto inline-flex overflow-hidden rounded-lg border border-[#CFD3DA]">
-          {(["month", "week", "day", "list"] as const).map((m) => <button key={m} onClick={() => setMode(m)} className={`px-3.5 py-1.5 text-[13.5px] font-semibold capitalize ${mode === m ? "bg-[#112E5B] text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`}>{m}</button>)}
+          {(["month", "week", "day", "list"] as const).map((m) => <button key={m} onClick={() => setMode(m)} className={`px-3.5 py-1.5 text-[14px] font-semibold capitalize ${mode === m ? "bg-[#112E5B] text-white" : "bg-white text-[var(--crm-text)] hover:bg-slate-50"}`}>{m}</button>)}
         </div>
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <FilterPill label="Type" value={typeF} onChange={setTypeF} options={[{ id: "all", label: "All" }, { id: "visit", label: "Visits" }, { id: "assessment", label: "Assessments" }, { id: "task", label: "Tasks" }, { id: "event", label: "Events" }]} />
         <FilterPill label="Team" value={who || "all"} onChange={(v) => setWho(v === "all" ? "" : v)} options={[{ id: "all", label: "Everyone" }, { id: "none", label: "Unassigned" }, ...boot!.members.filter((m) => m.active).map((m) => ({ id: m.id, label: m.name }))]} />
         <FilterPill label="Status" value={statusF} onChange={setStatusF} options={[{ id: "all", label: "All" }, { id: "open", label: "Not done" }, { id: "late", label: "Overdue" }, { id: "done", label: "Completed" }]} />
-        <span className="ml-auto hidden text-[13px] text-slate-500 md:inline">Drag a visit to move it. Double-click a day to add a task.</span>
+        <span className="ml-auto hidden text-[13px] text-[var(--crm-muted)] md:inline">Drag a visit to move it. Double-click a day to add a task.</span>
       </div>
       {!data ? <Loading /> : (
         <div className="grid gap-5 xl:grid-cols-[1fr_260px]">
@@ -98,28 +98,28 @@ export default function SchedulePage() {
               <Card pad={false}>
                 {days.map((d) => { const its = items.filter((i) => i.date === d); if (!its.length && mode === "list") return null; return (
                   <div key={d} className="border-b border-slate-100 last:border-0" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const { id } = JSON.parse(e.dataTransfer.getData("text/plain") || "{}"); const it = items.find((x) => x.id === id); if (it) move(it, d); }}>
-                    <div className={`px-4 py-2 text-[13px] font-bold ${d === boot!.today ? "crm-accent-text" : "text-slate-500"}`}>{new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" })}</div>
-                    {!its.length ? <div className="px-4 pb-3 text-[13px] text-slate-400">Nothing scheduled.</div> : its.map((it) => (
+                    <div className={`px-4 py-2 text-[13px] font-bold ${d === boot!.today ? "crm-accent-text" : "text-[var(--crm-muted)]"}`}>{new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" })}</div>
+                    {!its.length ? <div className="px-4 pb-3 text-[13px] text-[var(--crm-muted)]">Nothing scheduled.</div> : its.map((it) => (
                       <button key={it.id} onClick={() => setOpen(it)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50">
-                        <span className="w-24 shrink-0 text-[13px] text-slate-500">{timeRange(it.startTime, it.endTime)}</span>
-                        <span className="min-w-0 flex-1"><span className={`block truncate text-[14px] font-semibold ${it.done ? "text-slate-400 line-through" : "text-slate-800"}`}>{it.clientName || it.title}</span><span className="block truncate text-[12.5px] text-slate-500">{it.clientName ? it.title : ""}{it.address ? ` · ${it.address}` : ""}</span></span>
+                        <span className="w-24 shrink-0 text-[13px] text-[var(--crm-muted)]">{timeRange(it.startTime, it.endTime)}</span>
+                        <span className="min-w-0 flex-1"><span className={`block truncate text-[14px] font-semibold ${it.done ? "text-[var(--crm-muted)] line-through" : "text-[var(--crm-ink)]"}`}>{it.clientName || it.title}</span><span className="block truncate text-[12px] text-[var(--crm-muted)]">{it.clientName ? it.title : ""}{it.address ? ` · ${it.address}` : ""}</span></span>
                         {it.late && <Pill tone="red">Late</Pill>}{it.type === "assessment" && <Pill tone="blue">Assessment</Pill>}{it.kind === "task" && <Pill tone="amber">Task</Pill>}
                         <span className="flex -space-x-1.5">{it.assignees.map((a) => <Avatar key={a} m={memberOf(a)} />)}</span>
                       </button>
                     ))}
                   </div>); })}
-                {mode === "list" && !items.length && <div className="p-8 text-center text-slate-500">Nothing in the next 30 days.</div>}
+                {mode === "list" && !items.length && <div className="p-8 text-center text-[var(--crm-muted)]">Nothing in the next 30 days.</div>}
               </Card>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <div className="grid min-w-[760px] grid-cols-7 border-l border-t border-slate-200">
-                  {(weekStartDay() === 1 ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]).map((d) => <div key={d} className="border-b border-r border-slate-200 bg-slate-50 px-2 py-1.5 text-[12px] font-bold uppercase text-slate-500">{d}</div>)}
+                  {(weekStartDay() === 1 ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]).map((d) => <div key={d} className="border-b border-r border-slate-200 bg-slate-50 px-2 py-1.5 text-[12px] font-bold uppercase text-[var(--crm-muted)]">{d}</div>)}
                   {days.map((d) => (
                     <DayCell key={d} d={d} tall={mode === "week"}>
-                      <div className="mb-1 flex items-center justify-between"><span className={`text-[12.5px] font-bold ${d === boot!.today ? "flex h-6 w-6 items-center justify-center rounded-full bg-[#112E5B] text-white" : "text-slate-600"}`}>{Number(d.slice(8))}</span>{items.filter((i) => i.date === d).length > 0 && <span className="text-[11.5px] text-slate-500">{items.filter((i) => i.date === d).length} {items.filter((i) => i.date === d).length === 1 ? "visit" : "visits"}</span>}</div>
+                      <div className="mb-1 flex items-center justify-between"><span className={`text-[12px] font-bold ${d === boot!.today ? "flex h-6 w-6 items-center justify-center rounded-full bg-[#112E5B] text-white" : "text-[var(--crm-text)]"}`}>{Number(d.slice(8))}</span>{items.filter((i) => i.date === d).length > 0 && <span className="text-[11.5px] text-[var(--crm-muted)]">{items.filter((i) => i.date === d).length} {items.filter((i) => i.date === d).length === 1 ? "visit" : "visits"}</span>}</div>
                       <div className="space-y-1">
                         {items.filter((i) => i.date === d).slice(0, mode === "month" ? 4 : 50).map((it) => <Chip key={it.id} it={it} compact={mode === "month"} />)}
-                        {mode === "month" && items.filter((i) => i.date === d).length > 4 && <button onClick={() => { setDate(d); setMode("day"); }} className="text-[11.5px] font-semibold text-slate-500">+{items.filter((i) => i.date === d).length - 4} more</button>}
+                        {mode === "month" && items.filter((i) => i.date === d).length > 4 && <button onClick={() => { setDate(d); setMode("day"); }} className="text-[11.5px] font-semibold text-[var(--crm-muted)]">+{items.filter((i) => i.date === d).length - 4} more</button>}
                       </div>
                     </DayCell>
                   ))}
@@ -129,12 +129,12 @@ export default function SchedulePage() {
           </div>
           <div className="space-y-4">
             <Card title={`Unscheduled jobs (${data.unscheduled.length})`} pad={false}>
-              {!data.unscheduled.length ? <div className="p-4 text-[13px] text-slate-500">Every active job has a date.</div> : (
-                <ul className="divide-y divide-slate-100">{data.unscheduled.map((j: any) => <li key={j.id}><Link href={`/crm/jobs/${j.id}`} className="block px-4 py-2 hover:bg-slate-50"><div className="text-[13.5px] font-semibold text-slate-800">#{j.num} {j.clientName}</div><div className="text-[12px] text-slate-500">{j.title}</div></Link></li>)}</ul>
+              {!data.unscheduled.length ? <div className="p-4 text-[13px] text-[var(--crm-muted)]">Every active job has a date.</div> : (
+                <ul className="divide-y divide-slate-100">{data.unscheduled.map((j: any) => <li key={j.id}><Link href={`/crm/jobs/${j.id}`} className="block px-4 py-2 hover:bg-slate-50"><div className="text-[14px] font-semibold text-[var(--crm-ink)]">#{j.num} {j.clientName}</div><div className="text-[12px] text-[var(--crm-muted)]">{j.title}</div></Link></li>)}</ul>
               )}
             </Card>
             <Card title="Team">
-              <ul className="space-y-1.5">{boot!.members.filter((m) => m.active).map((m) => <li key={m.id} className="flex items-center gap-2 text-[13.5px]"><Avatar m={m} size={20} />{m.name}<span className="ml-auto text-[12px] text-slate-400">{items.filter((i) => i.assignees.includes(m.id)).length}</span></li>)}</ul>
+              <ul className="space-y-1.5">{boot!.members.filter((m) => m.active).map((m) => <li key={m.id} className="flex items-center gap-2 text-[14px]"><Avatar m={m} size={20} />{m.name}<span className="ml-auto text-[12px] text-[var(--crm-muted)]">{items.filter((i) => i.assignees.includes(m.id)).length}</span></li>)}</ul>
             </Card>
           </div>
         </div>
@@ -152,10 +152,10 @@ export default function SchedulePage() {
         {open && (
           <div className="space-y-3">
             <div>
-              <div className="text-[16px] font-bold text-slate-900">{open.clientName || open.title}</div>
-              {open.clientName && <div className="text-[14px] text-slate-600">{open.title}</div>}
-              {open.address && <a target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(open.address)}`} className="mt-1 flex items-center gap-1 text-[13.5px] text-slate-600 hover:underline"><MapPin size={14} />{open.address}</a>}
-              {open.instructions && <div className="mt-2 rounded-lg bg-slate-50 p-2 text-[13px] text-slate-700">{open.instructions}</div>}
+              <div className="text-[16px] font-bold text-[var(--crm-ink)]">{open.clientName || open.title}</div>
+              {open.clientName && <div className="text-[14px] text-[var(--crm-text)]">{open.title}</div>}
+              {open.address && <a target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(open.address)}`} className="mt-1 flex items-center gap-1 text-[14px] text-[var(--crm-text)] hover:underline"><MapPin size={14} />{open.address}</a>}
+              {open.instructions && <div className="mt-2 rounded-lg bg-slate-50 p-2 text-[13px] text-[var(--crm-text)]">{open.instructions}</div>}
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Date"><Input type="date" value={open.date} onValue={(v) => setOpen({ ...open, date: v })} /></Field>

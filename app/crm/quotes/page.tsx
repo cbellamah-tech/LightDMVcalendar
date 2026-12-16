@@ -43,7 +43,7 @@ export default function QuotesPage() {
     <div>
       <ListHead title="Quotes" actions={<>
         <Btn kind="primary" href="/crm/quotes/new">New Quote</Btn>
-        <MoreBtn items={[
+        <MoreBtn label="More Actions" items={[
           { label: "Templates", onClick: () => setTpl(true) },
           { label: "Export to CSV", onClick: () => downloadCsv("quotes.csv", [["Quote", "Client", "Title", "Property", "Created", "Status", "Total"], ...rows.map((x) => [x.num, x.clientName, x.title, x.address, x.createdAt.slice(0, 10), x.view.label, x.total])]) },
         ]} />
@@ -67,12 +67,12 @@ export default function QuotesPage() {
         search={<SearchBox value={q} onChange={setQ} placeholder="Search quotes…" />} />
       <div>
         <Table rows={rows} href={(x) => `/crm/quotes/${x.id}`} empty="No quotes match." initialSort={{ key: "num", dir: -1 }} columns={[
-          { key: "clientName", label: "Client", render: (x) => <span className="font-semibold text-slate-900">{x.clientName}</span> },
-          { key: "num", label: "Quote number", sort: (x) => x.num, render: (x) => <div><div className="font-semibold">#{x.num}</div><div className="text-[13px] text-slate-500">{x.title}</div></div> },
-          { key: "address", label: "Property", hideSm: true, render: (x) => <span className="text-slate-600">{x.address}</span> },
+          { key: "clientName", label: "Client", render: (x) => <b className="font-bold">{x.clientName}</b> },
+          { key: "num", label: "Quote number", sort: (x) => x.num, render: (x) => <div className="leading-[18px]"><div>#{x.num}</div><div>{x.title}</div></div> },
+          { key: "address", label: "Property", hideSm: true, render: (x) => <span>{x.address}</span> },
           { key: "createdAt", label: "Created", hideSm: true, render: (x) => fmtDate(x.createdAt.slice(0, 10)) },
           { key: "status", label: "Status", sort: (x) => x.view.label, render: (x) => <StatusPill v={x.view} /> },
-          { key: "total", label: "Total", align: "right", sort: (x) => x.total, render: (x) => fmt$(x.total) },
+          { key: "total", label: "Total", align: "right", sort: (x) => x.total, render: (x) => <b className="font-bold">{fmt$(x.total)}</b> },
         ]} />
       </div>
       <TemplatesDrawer open={tpl} onClose={() => setTpl(false)} />
