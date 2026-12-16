@@ -69,7 +69,7 @@ export default function JobsPage() {
           {f === "requires_invoicing" && sel.size > 0 && <Btn kind="primary" small onClick={async () => { const r = await run(() => doAct("invoice.batch", { jobIds: [...sel] }), `${sel.size} draft invoices made`); if (r) { setSel(new Set()); reload(); } }}>Create {sel.size} invoices</Btn>}
         </>}
         search={<SearchBox value={q} onChange={setQ} placeholder="Search jobs…" />} />
-      <div className="rounded-lg border border-[var(--crm-line)]">
+      <div>
         <Table rows={rows} href={(j) => `/crm/jobs/${j.id}`} selectable={f === "requires_invoicing" ? { selected: sel, onChange: setSel } : undefined} empty="No jobs match." initialSort={{ key: "num", dir: -1 }} columns={[
           { key: "clientName", label: "Client", render: (j) => <span className="font-semibold text-slate-900">{j.clientName}</span> },
           { key: "num", label: "Job number", sort: (j) => j.num, render: (j) => <div><div className="font-semibold">#{j.num}</div><div className="text-[13px] text-slate-500">{j.title}</div></div> },

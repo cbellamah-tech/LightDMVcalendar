@@ -57,7 +57,7 @@ export default function InvoicesPage() {
           {sel.size > 0 && <Btn small onClick={sendMany}>Mark {sel.size} as sent</Btn>}
         </>}
         search={<SearchBox value={q} onChange={setQ} placeholder="Search invoices…" />} />
-      <div className="rounded-lg border border-[var(--crm-line)]">
+      <div>
         <Table rows={rows} href={(i) => `/crm/invoices/${i.id}`} empty="No invoices match." initialSort={{ key: "num", dir: -1 }}
           selectable={f === "draft" ? { selected: sel, onChange: setSel } : undefined} columns={[
           { key: "clientName", label: "Client", render: (i) => <span className="font-semibold text-slate-900">{i.clientName}</span> },

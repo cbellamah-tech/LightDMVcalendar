@@ -31,7 +31,7 @@ export function KindIcon({ kind, size = 34 }: { kind: Kind; size?: number }) {
 export function ListHead({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-[30px] font-extrabold leading-tight sm:text-[34px]">{title}</h1>
+      <h1 className="text-[28px] font-black leading-[1.08] sm:text-[36px]">{title}</h1>
       <div className="flex flex-wrap items-center gap-2">{actions}</div>
     </div>
   );
@@ -63,10 +63,9 @@ export function Overview({ statuses, cards }: { statuses: { label: string; tone:
 export function FigureCard({ title, sub, value, note, href }: { title: string; sub?: string; value: ReactNode; note?: ReactNode; href?: string }) {
   const body = (
     <div className="h-full rounded-lg border border-[var(--crm-line)] bg-white p-4 transition hover:border-slate-300">
-      <div className="text-[15px] font-extrabold text-[var(--crm-ink)]">{title}</div>
-      {sub && <div className="text-[13px] text-slate-500">{sub}</div>}
-      <div className="crm-display mt-2 text-[26px] font-extrabold text-[var(--crm-ink)]">{value}</div>
-      {note && <div className="mt-1 text-[13px] text-slate-500">{note}</div>}
+      <div className="text-[16px] font-bold leading-5 text-[var(--crm-ink)]">{title}</div>
+      {sub && <div className="text-[12px] text-[var(--crm-muted)]">{sub}</div>}
+      <div className="mt-4 flex flex-wrap items-center gap-2"><span className="text-[24px] font-bold leading-7 text-[var(--crm-ink)]">{value}</span>{note && <span className="text-[12px] text-[var(--crm-muted)]">{note}</span>}</div>
     </div>
   );
   return href ? <Link href={href} className="block">{body}</Link> : body;
@@ -91,8 +90,8 @@ export function FilterPill({ label, value, options, onChange }: { label: string;
   const cur = options.find((o) => o.id === value);
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen((o) => !o)} className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13.5px] font-semibold ${value && value !== options[0]?.id ? "border-[#1D4380] bg-[#E6ECF6] text-[#0B1F3D]" : "border-[#CFD3DA] bg-[#F4F4F0] text-slate-700"} hover:border-slate-400`}>
-        <span className="text-slate-500">{label}</span><span className="text-slate-300">|</span><span>{cur?.label ?? "All"}</span><ChevronDown size={14} className="text-slate-500" />
+      <button onClick={() => setOpen((o) => !o)} className={`inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-[14px] ${value && value !== options[0]?.id ? "border-transparent bg-[#DCDAD5] text-[var(--crm-ink)]" : "border-[var(--crm-line)] bg-white text-[var(--crm-ink)]"} hover:border-slate-400`}>
+        <span>{label}</span><span className="text-slate-400">|</span><span>{cur?.label ?? "All"}</span><ChevronDown size={14} className="text-slate-500" />
       </button>
       {open && (
         <div className="absolute left-0 z-40 mt-1 max-h-80 min-w-[210px] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
@@ -111,7 +110,7 @@ export function FilterPill({ label, value, options, onChange }: { label: string;
 export function ListBar({ title, count, filters, search }: { title: string; count: number; filters?: ReactNode; search?: ReactNode }) {
   return (
     <div className="mb-3">
-      <div className="mb-3 flex items-baseline gap-2"><h2 className="text-[20px] font-extrabold">{title}</h2><span className="text-[14px] text-slate-500">({count} {count === 1 ? "result" : "results"})</span></div>
+      <div className="mb-4 flex items-baseline gap-2"><h2 className="text-[20px] font-bold leading-6">{title}</h2><span className="text-[14px] text-[var(--crm-muted)]">({count} {count === 1 ? "result" : "results"})</span></div>
       <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap items-center gap-2">{filters}</div>{search && <div className="w-full sm:w-72">{search}</div>}</div>
     </div>
   );
@@ -120,10 +119,11 @@ export function ListBar({ title, count, filters, search }: { title: string; coun
 /** The top of a record page: colored top edge, icon and status, big title, client on the left, facts on the right. */
 export function RecordTop({ kind, status, title, left, facts, children, extra }: { kind: Kind; status?: ReactNode; title: ReactNode; left?: ReactNode; facts?: [ReactNode, ReactNode][]; children?: ReactNode; extra?: ReactNode }) {
   return (
-    <section className="rounded-lg border border-[var(--crm-line)] bg-white" style={{ borderTop: `5px solid ${KIND[kind].color}` }}>
-      <div className="p-5 sm:p-6">
-        <div className="mb-3 flex items-center gap-3"><KindIcon kind={kind} />{status}{extra && <div className="ml-auto">{extra}</div>}</div>
-        <h1 className="text-[26px] font-extrabold leading-tight sm:text-[30px]">{title}</h1>
+    <section className="border-b border-[var(--crm-line)] bg-white pb-6">
+      <div className="mb-5 h-1 rounded-full" style={{ background: KIND[kind].color }} />
+      <div>
+        <div className="mb-3 flex items-center gap-3"><KindIcon kind={kind} size={28} />{status}{extra && <div className="ml-auto">{extra}</div>}</div>
+        <h1 className="text-[28px] font-black leading-[1.08] sm:text-[36px]">{title}</h1>
         {(left || facts) && (
           <div className="mt-4 grid gap-6 md:grid-cols-2">
             <div className="min-w-0">{left}</div>
@@ -141,7 +141,7 @@ export function Facts({ rows }: { rows: [ReactNode, ReactNode][] }) {
   return (
     <dl className="self-start border-t border-[var(--crm-line)] text-[14px]">
       {shown.map(([k, v], i) => (
-        <div key={i} className="grid grid-cols-[minmax(120px,40%)_1fr] gap-3 border-b border-[var(--crm-line)] py-2.5"><dt className="font-semibold text-slate-700">{k}</dt><dd className="min-w-0 text-slate-900">{v}</dd></div>
+        <div key={i} className="grid grid-cols-[minmax(120px,40%)_1fr] gap-3 border-b border-[var(--crm-line)] py-2.5"><dt className="text-[var(--crm-muted)]">{k}</dt><dd className="min-w-0 text-[var(--crm-text)]">{v}</dd></div>
       ))}
     </dl>
   );
@@ -151,14 +151,14 @@ export function Facts({ rows }: { rows: [ReactNode, ReactNode][] }) {
 export function ClientBlock({ client, address, title = "Property address" }: { client: { id: string; name: string; phone?: string; email?: string } | null; address?: string; title?: string }) {
   if (!client) return null;
   return (
-    <div className="text-[14px]">
-      <Link href={`/crm/clients/${client.id}`} className="crm-link text-[17px]">{client.name}</Link>
+    <div className="rounded-lg border border-[var(--crm-line)] p-4 text-[14px]">
+      <Link href={`/crm/clients/${client.id}`} className="text-[16px] font-bold text-[var(--crm-ink)] hover:underline">{client.name}</Link>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
-        {address && <div><div className="mb-0.5 font-bold text-slate-800">{title}</div><a className="text-slate-700 hover:underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}>{address}</a></div>}
+        {address && <div><div className="mb-0.5 text-[var(--crm-muted)]">{title}</div><a className="text-[var(--crm-text)] hover:underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}>{address}</a></div>}
         {(client.phone || client.email) && (
-          <div><div className="mb-0.5 font-bold text-slate-800">Contact details</div>
-            {client.phone && <a className="block text-slate-700 hover:underline" href={`tel:${client.phone}`}>{client.phone}</a>}
-            {client.email && <a className="block break-all text-slate-700 hover:underline" href={`mailto:${client.email}`}>{client.email}</a>}
+          <div><div className="mb-0.5 text-[var(--crm-muted)]">Contact details</div>
+            {client.phone && <a className="block text-[#1D4380] underline" href={`tel:${client.phone}`}>{client.phone}</a>}
+            {client.email && <a className="block break-all text-[#1D4380] underline" href={`mailto:${client.email}`}>{client.email}</a>}
           </div>
         )}
       </div>
@@ -170,8 +170,8 @@ export function ClientBlock({ client, address, title = "Property address" }: { c
 export function Section({ title, actions, children, className = "", pad = true, id }: { title: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; pad?: boolean; id?: string }) {
   return (
     <section id={id} className={`rounded-lg border border-[var(--crm-line)] bg-white ${className}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-2 pt-4"><h2 className="text-[20px] font-extrabold">{title}</h2><div className="flex items-center gap-2">{actions}</div></div>
-      <div className={pad ? "px-5 pb-5" : "pb-1"}>{children}</div>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 pt-4 sm:px-6 sm:pt-6"><h2 className="text-[20px] font-bold leading-6">{title}</h2><div className="flex items-center gap-2">{actions}</div></div>
+      <div className={pad ? "px-4 pb-4 sm:px-6 sm:pb-6" : "pb-1"}>{children}</div>
     </section>
   );
 }

@@ -61,7 +61,7 @@ export default function SettingsPage() {
         <div key={g.group}>
           <div className="mb-1.5 px-3 text-[11.5px] font-extrabold uppercase tracking-wider text-slate-500">{g.group}</div>
           {g.items.map((i) => (
-            <button key={i.id} onClick={() => go(i.id)} className={`block w-full rounded-lg px-3 py-2 text-left text-[14.5px] ${tab === i.id ? "bg-[#E6ECF6] font-bold text-[#0B1F3D]" : "text-slate-700 hover:bg-white"}`}>{i.label}</button>
+            <button key={i.id} onClick={() => go(i.id)} className={`flex h-10 w-full items-center rounded-lg px-3 text-left text-[14px] ${tab === i.id ? "bg-[#E6ECF6] font-bold text-[#0B1F3D]" : "text-slate-700 hover:bg-white"}`}>{i.label}</button>
           ))}
         </div>
       ))}
@@ -70,12 +70,12 @@ export default function SettingsPage() {
   return (
     <div className="lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8">
       <aside className={`${tab ? "hidden lg:block" : ""} lg:sticky lg:top-4 lg:self-start`}>
-        <h1 className="mb-5 px-3 text-[30px] font-extrabold leading-tight lg:text-[24px]">Settings</h1>
+        <h1 className="mb-5 px-3 text-[28px] font-black leading-[1.08] sm:text-[36px]">Settings</h1>
         {menu}
       </aside>
       <div className={`${tab ? "" : "hidden lg:block"} min-w-0`}>
         {tab && <button onClick={() => go("")} className="mb-2 inline-flex items-center gap-1 text-[13.5px] font-semibold text-[#1D4380] lg:hidden"><ChevronLeft size={15} /> Settings</button>}
-        <h2 className="mb-5 text-[26px] font-extrabold leading-tight">{label || "Company Settings"}</h2>
+        <h2 className="mb-5 text-[24px] font-bold leading-tight">{label || "Company Settings"}</h2>
         {(tab === "company" || !tab) && <CompanySettings {...P} />}
         {tab === "products" && <><p className="mb-3 text-[14px] text-slate-600">Everything you sell, used to fill in quotes, jobs and invoices. The full list with costs and markup is on the <Link className="crm-link" href="/crm/pricebook">Products &amp; Services</Link> page.</p><ItemsSettings /></>}
         {tab === "fields" && <CustomFieldsSettings {...P} />}

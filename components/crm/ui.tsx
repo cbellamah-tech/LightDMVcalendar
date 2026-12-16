@@ -100,7 +100,7 @@ export const DOT: Record<string, string> = { gray: "#94A3B8", blue: "#0284C7", a
 /** Status pill: tinted, with a colored dot, like every status in the app. */
 export function Pill({ tone = "gray", children }: { tone?: string; children: ReactNode }) {
   const [bg, dot] = TONES[tone] ?? TONES.gray;
-  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-[3px] text-[12px] font-semibold text-slate-800 ${bg}`}><span className={`h-2 w-2 rounded-full ${dot}`} />{children}</span>;
+  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap h-6 rounded-full pl-2 pr-2.5 text-[12px] font-medium text-slate-800 ${bg}`}><span className={`h-2 w-2 rounded-full ${dot}`} />{children}</span>;
 }
 export const StatusPill = ({ v }: { v?: { label: string; tone: string } }) => (v ? <Pill tone={v.tone}>{v.label}</Pill> : null);
 
@@ -108,12 +108,12 @@ export function Card({ title, actions, children, className = "", pad = true }: {
   return (
     <section className={`crm-card rounded-lg border border-[var(--crm-line)] bg-white ${className}`}>
       {(title || actions) && (
-        <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
-          <h2 className="text-[18px] font-extrabold">{title}</h2>
+        <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-4 sm:px-6 sm:pt-6">
+          <h2 className="text-[20px] font-bold leading-6">{title}</h2>
           <div className="flex items-center gap-2">{actions}</div>
         </div>
       )}
-      <div className={pad ? "px-5 pb-5 pt-3" : "pt-2"}>{children}</div>
+      <div className={pad ? "px-4 pb-4 pt-3 sm:px-6 sm:pb-6" : "pt-2"}>{children}</div>
     </section>
   );
 }
@@ -124,7 +124,7 @@ export function PageHead({ title, sub, actions, back }: { title: ReactNode; sub?
       {back && <Link href={back.href} className="mb-2 inline-flex items-center gap-1 text-[13.5px] font-semibold text-slate-500 hover:text-slate-800">← Back to {back.label}</Link>}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-extrabold leading-tight sm:text-[32px]">{title}</h1>
+          <h1 className="text-[28px] font-black leading-[1.08] sm:text-[36px]">{title}</h1>
           {sub && <div className="mt-1 text-[14px] text-slate-500">{sub}</div>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2 print:hidden">{actions}</div>}
@@ -136,7 +136,7 @@ export function PageHead({ title, sub, actions, back }: { title: ReactNode; sub?
 type BtnProps = { children: ReactNode; onClick?: () => any; href?: string; kind?: "primary" | "secondary" | "ghost" | "danger"; small?: boolean; disabled?: boolean; type?: "button" | "submit"; title?: string; className?: string };
 export function Btn({ children, onClick, href, kind = "secondary", small, disabled, type = "button", title, className = "" }: BtnProps) {
   const [busy, setBusy] = useState(false);
-  const cls = `inline-flex items-center justify-center gap-1.5 rounded-lg font-bold transition whitespace-nowrap disabled:opacity-50 ${small ? "px-3 py-1.5 text-[13px]" : "px-4 py-2 text-[14px]"} ${
+  const cls = `inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition whitespace-nowrap disabled:opacity-50 ${small ? "h-8 px-3 text-[13px]" : "h-10 px-4 text-[14px]"} ${
     kind === "primary" ? "crm-accent-bg text-white hover:brightness-125" :
     kind === "danger" ? "bg-rose-600 text-white hover:bg-rose-700" :
     kind === "ghost" ? "text-[#1D4380] hover:bg-slate-100" :
@@ -194,10 +194,10 @@ export function Table<T extends { id?: string }>({ rows, columns, href, onRow, e
     <div className="overflow-x-auto">
       <table className="w-full text-[14px]">
         <thead>
-          <tr className="border-b border-[var(--crm-line)] bg-[#F7F7F4] text-left text-[13px] text-slate-600">
+          <tr className="border-b border-[var(--crm-line)] text-left text-[14px] text-[var(--crm-text)]">
             {sel && <th className="w-8 px-3 py-2"><input type="checkbox" checked={sel.selected.size === rows.length} onChange={(e) => sel.onChange(new Set(e.target.checked ? rows.map((r) => r.id!) : []))} /></th>}
             {columns.map((c) => (
-              <th key={c.key} className={`px-4 py-2.5 font-semibold ${c.align === "right" ? "text-right" : ""} ${c.hideSm ? "hidden md:table-cell" : ""}`}>
+              <th key={c.key} className={`whitespace-nowrap px-4 py-3 font-normal ${c.align === "right" ? "text-right" : ""} ${c.hideSm ? "hidden md:table-cell" : ""}`}>
                 <button className="inline-flex items-center gap-0.5 hover:text-slate-800" onClick={() => setSort((s) => ({ key: c.key, dir: s?.key === c.key ? (-s.dir as 1 | -1) : 1 }))}>
                   {c.label}{sort?.key === c.key && (sort.dir === 1 ? <ChevronUp size={12} /> : <ChevronDown size={12} />)}
                 </button>
@@ -209,11 +209,11 @@ export function Table<T extends { id?: string }>({ rows, columns, href, onRow, e
           {sorted.slice(0, limit).map((r, i) => {
             const link = href?.(r);
             return (
-              <tr key={r.id ?? i} className={`border-b border-slate-100 last:border-0 ${link || onRow ? "cursor-pointer hover:bg-slate-50" : ""}`}
+              <tr key={r.id ?? i} className={`border-b border-[var(--crm-line)] last:border-0 ${link || onRow ? "cursor-pointer hover:bg-slate-50" : ""}`}
                 onClick={(e) => { if ((e.target as HTMLElement).closest("a,button,input,select,label")) return; if (onRow) onRow(r); else if (link) window.location.assign(link); }}>
                 {sel && <td className="px-3 py-2.5"><input type="checkbox" checked={sel.selected.has(r.id!)} onChange={(e) => { const s = new Set(sel.selected); e.target.checked ? s.add(r.id!) : s.delete(r.id!); sel.onChange(s); }} /></td>}
                 {columns.map((c) => (
-                  <td key={c.key} className={`px-4 py-3 align-top ${c.align === "right" ? "text-right tabular-nums" : ""} ${c.hideSm ? "hidden md:table-cell" : ""} ${c.className ?? ""}`}>
+                  <td key={c.key} className={`px-4 py-3 align-middle ${c.align === "right" ? "text-right tabular-nums" : ""} ${c.hideSm ? "hidden md:table-cell" : ""} ${c.className ?? ""}`}>
                     {c.render ? c.render(r) : String((r as any)[c.key] ?? "")}
                   </td>
                 ))}
@@ -252,7 +252,7 @@ export function SearchBox({ value, onChange, placeholder = "Search" }: { value: 
 
 /* ---------- Forms ---------- */
 
-export const inputCls = "w-full rounded-lg border border-[#CFD3DA] bg-white px-3 py-2 text-[14px] disabled:bg-slate-50";
+export const inputCls = "w-full rounded-lg border border-[#CFD3DA] bg-white px-4 py-[13px] text-[14px] leading-5 disabled:bg-slate-50";
 export function Field({ label, children, hint, className = "" }: { label: string; children: ReactNode; hint?: ReactNode; className?: string }) {
   return (
     <label className={`block ${className}`}>

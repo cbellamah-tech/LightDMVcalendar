@@ -77,12 +77,12 @@ export default function ReportPage() {
       <Link href="/crm/reports" className="mb-2 inline-flex items-center gap-1 text-[13.5px] font-semibold text-[#1D4380] hover:underline"><ChevronLeft size={15} /> Back to Reports</Link>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[30px] font-extrabold leading-tight sm:text-[34px]">{data?.title || def.title}</h1>
+          <h1 className="text-[28px] font-black leading-[1.08] sm:text-[36px]">{data?.title || def.title}</h1>
           {data && !data.noDates && <div className="mt-1 text-[14px] text-slate-500">{data.dateLabel || "Within"} {fmtDate(from, true)} – {fmtDate(to, true)}</div>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => setDrawer(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#CFD3DA] bg-white px-3.5 py-2 text-[14px] font-bold text-[#0B1F3D] hover:bg-slate-50"><Columns3 size={15} /> Edit columns</button>
-          <button onClick={exportCsv} className="inline-flex items-center gap-1.5 rounded-lg bg-[#112E5B] px-3.5 py-2 text-[14px] font-bold text-white hover:bg-[#0B1F3D]"><Download size={15} /> Export</button>
+          <button onClick={() => setDrawer(true)} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#CFD3DA] bg-white px-4 text-[14px] font-semibold text-[#1D4380] hover:bg-slate-50"><Columns3 size={15} /> Edit columns</button>
+          <button onClick={exportCsv} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#112E5B] px-4 text-[14px] font-semibold text-white hover:bg-[#0B1F3D]"><Download size={15} /> Export</button>
         </div>
       </div>
       <ErrorBox error={error} />
@@ -99,14 +99,14 @@ export default function ReportPage() {
             )}
             {!data.noDates && preset === "Custom" && (
               <span className="flex items-center gap-1.5 text-[13.5px]">
-                <input type="date" aria-label="From" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border border-[#CFD3DA] px-2 py-1.5" />
+                <input type="date" aria-label="From" value={from} onChange={(e) => setFrom(e.target.value)} className="h-10 rounded-lg border border-[#CFD3DA] px-3" />
                 <span className="text-slate-400">to</span>
-                <input type="date" aria-label="To" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-lg border border-[#CFD3DA] px-2 py-1.5" />
+                <input type="date" aria-label="To" value={to} onChange={(e) => setTo(e.target.value)} className="h-10 rounded-lg border border-[#CFD3DA] px-3" />
               </span>
             )}
             {data.options?.basis && (
-              <div className="inline-flex overflow-hidden rounded-full border border-[#CFD3DA] text-[13.5px] font-semibold">
-                {["accrual", "cash"].map((b) => <button key={b} onClick={() => setBasis(b)} className={`px-3.5 py-1.5 ${basis === b ? "bg-[#112E5B] text-white" : "bg-[#F4F4F0] text-slate-700"}`}>{b === "accrual" ? "Accrual" : "Cash"}</button>)}
+              <div className="inline-flex h-10 overflow-hidden rounded-full border border-[var(--crm-line)] text-[14px]">
+                {["accrual", "cash"].map((b) => <button key={b} onClick={() => setBasis(b)} className={`px-4 ${basis === b ? "bg-[#DCDAD5] text-[var(--crm-ink)]" : "bg-white text-[var(--crm-ink)]"}`}>{b === "accrual" ? "Accrual" : "Cash"}</button>)}
               </div>
             )}
             {(data.filters ?? []).map((f) => {

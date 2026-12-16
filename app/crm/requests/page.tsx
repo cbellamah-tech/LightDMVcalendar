@@ -57,7 +57,7 @@ export default function RequestsPage() {
           <FilterPill label="Date" value={date} onChange={setDate} options={DATE_OPTS} />
         </>}
         search={<SearchBox value={q} onChange={setQ} placeholder="Search requests…" />} />
-      <div className="rounded-lg border border-[var(--crm-line)]">
+      <div>
         <Table rows={rows} href={(r) => `/crm/requests/${r.id}`} empty="No requests match." initialSort={{ key: "createdAt", dir: -1 }} columns={[
           { key: "clientName", label: "Client", render: (r) => <span className="font-semibold text-slate-900">{r.clientName}</span> },
           { key: "title", label: "Title", render: (r) => <div><div>{r.title}</div>{r.source && <div className="text-[12px] text-slate-500">{r.source}</div>}</div> },

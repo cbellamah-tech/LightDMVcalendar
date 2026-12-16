@@ -298,8 +298,13 @@ export async function tableReport(id: string, q: Record<string, string>, owner: 
         columns: [C("source", "Lead source"), C("leads", "New clients", "num", { total: true }), C("converted", "Became active", "num", { total: true }), C("rate", "Conversion rate", "pct"), C("revenue", "Revenue ($)", "money", { total: true })], rows };
     }
     case "client_communications": {
+      const commHref = (a: any) => {
+        if (!a.ref) return `/crm/clients/${a.clientId}`;
+        if (a.ref.col === "payments") { const inv = d.payments.find((p: any) => p.id === a.ref.id)?.invoiceId; return inv ? `/crm/invoices/${inv}` : `/crm/clients/${a.clientId}`; }
+        return ["quotes", "jobs", "invoices", "requests", "clients"].includes(a.ref.col) ? `/crm/${a.ref.col}/${a.ref.id}` : `/crm/clients/${a.clientId}`;
+      };
       const KIND: Record<string, string> = { sent: "Sent", reminder: "Reminder", approved: "Client approved", changes: "Client asked for changes", payment: "Payment receipt", refund: "Refund", viewed: "Client viewed" };
-      const rows = d.activity.filter((a) => KIND[a.kind] && inRange(a.at, from, to) && a.clientId).map((a) => ({ _href: a.ref ? `/crm/${a.ref.col}/${a.ref.id}` : `/crm/clients/${a.clientId}`, at: a.at.slice(0, 10), client: cn(a.clientId), type: KIND[a.kind], text: a.text, who: a.who || "" }))
+      const rows = d.activity.filter((a) => KIND[a.kind] && inRange(a.at, from, to) && a.clientId).map((a) => ({ _href: commHref(a), at: a.at.slice(0, 10), client: cn(a.clientId), type: KIND[a.kind], text: a.text, who: a.who || "" }))
         .sort((a, b) => b.at.localeCompare(a.at));
       return { id, title: "Client communications", dateLabel: "Sent within", filters: [{ key: "type", label: "Type" }], columns: [C("at", "Date", "date"), C("client", "Client"), C("type", "Type"), C("text", "Message", undefined, { link: "_href" }), C("who", "By")], rows };
     }

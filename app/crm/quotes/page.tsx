@@ -65,7 +65,7 @@ export default function QuotesPage() {
           <FilterPill label="Salesperson" value={sales} onChange={setSales} options={[{ id: "all", label: "All" }, ...boot.members.map((m) => ({ id: m.id, label: m.name })), { id: "none", label: "Nobody" }]} />
         </>}
         search={<SearchBox value={q} onChange={setQ} placeholder="Search quotes…" />} />
-      <div className="rounded-lg border border-[var(--crm-line)]">
+      <div>
         <Table rows={rows} href={(x) => `/crm/quotes/${x.id}`} empty="No quotes match." initialSort={{ key: "num", dir: -1 }} columns={[
           { key: "clientName", label: "Client", render: (x) => <span className="font-semibold text-slate-900">{x.clientName}</span> },
           { key: "num", label: "Quote number", sort: (x) => x.num, render: (x) => <div><div className="font-semibold">#{x.num}</div><div className="text-[13px] text-slate-500">{x.title}</div></div> },

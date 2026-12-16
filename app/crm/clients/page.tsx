@@ -28,7 +28,7 @@ export default function ClientsPage() {
   const prev = ago(today, 60);
   const recent = data.filter((c) => c.createdAt.slice(0, 10) >= since);
   const before = data.filter((c) => c.createdAt.slice(0, 10) >= prev && c.createdAt.slice(0, 10) < since);
-  const trend = (a: number, b: number) => (b ? <span className={a >= b ? "text-emerald-700" : "text-rose-600"}>{a >= b ? "↑" : "↓"} {Math.round(Math.abs(a - b) / b * 100)}%</span> : null);
+  const trend = (a: number, b: number) => (b ? <span className={`inline-flex h-6 items-center rounded-full px-2 text-[12px] ${a >= b ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>{a >= b ? "↑" : "↓"} {Math.round(Math.abs(a - b) / b * 100)}%</span> : null);
   const owing = data.filter((c) => c.balance > 0.004);
   return (
     <div>
@@ -51,7 +51,7 @@ export default function ClientsPage() {
           <FilterPill label="Status" value={f} onChange={(v) => { setF(v); router.replace(`/crm/clients?f=${v}`); }} options={[{ id: "all", label: "Leads and Active" }, { id: "leads", label: "Leads" }, { id: "active", label: "Active" }, { id: "owing", label: "Owe money" }, { id: "archived", label: "Archived" }]} />
         </>}
         search={<SearchBox value={q} onChange={setQ} placeholder="Search clients..." />} />
-      <div className="rounded-lg border border-[var(--crm-line)] bg-white">
+      <div>
         <Table rows={rows} href={(c) => `/crm/clients/${c.id}`} empty="No clients match." columns={[
           { key: "name", label: "Name", render: (c) => <div><div className="font-semibold text-slate-900">{c.name}</div>{c.companyName && !c.useCompany && <div className="text-[12.5px] text-slate-500">{c.companyName}</div>}</div> },
           { key: "address", label: "Address", hideSm: true, render: (c) => <span className="text-slate-600">{c.propertyCount > 1 ? `${c.propertyCount} properties` : c.address}</span> },

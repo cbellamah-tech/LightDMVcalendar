@@ -70,14 +70,17 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .leaflet-container { isolation: isolate; z-index: 0; }
 
 /* CRM: the business's own accent color, set on the CRM frame from Settings > Company. */
-.crm-root { --crm-accent: #112E5B; --crm-ink: #0B1F3D; --crm-shell: #F2F2EE; --crm-line: #E2E2DC; color: #1F2A3A; }
-.crm-root h1, .crm-root h2, .crm-root .crm-display { font-family: var(--font-display), var(--font-body), system-ui, sans-serif; color: var(--crm-ink); letter-spacing: -0.01em; }
+.crm-root { --crm-accent: #112E5B; --crm-ink: #0B1F3D; --crm-shell: #F2F2EE; --crm-line: #DADFE2; --crm-text: #233D48; --crm-muted: #49646F; color: var(--crm-text); }
+.crm-root main { font-size: 14px; line-height: 1.5; }
+.crm-root h2, .crm-root h3, .crm-root .font-extrabold { font-family: var(--font-body), system-ui, sans-serif; }
+.crm-root h1, .crm-root .crm-display, .crm-root h1.font-extrabold { font-family: var(--font-display), var(--font-body), system-ui, sans-serif; color: var(--crm-ink); letter-spacing: -0.01em; }
+.crm-root h2, .crm-root h3 { color: var(--crm-ink); }
 .crm-root a.crm-link, .crm-root .crm-link { color: #1D4380; font-weight: 600; }
 .crm-root a.crm-link:hover, .crm-root .crm-link:hover { text-decoration: underline; }
 .crm-root input:focus, .crm-root select:focus, .crm-root textarea:focus { outline: none; border-color: #1D4380; box-shadow: 0 0 0 3px rgba(29,67,128,.15); }
 .crm-float { position: relative; }
-.crm-float > span { position: absolute; left: 12px; top: 6px; font-size: 11px; color: #64748B; pointer-events: none; }
-.crm-float > input, .crm-float > select, .crm-float > textarea { padding-top: 20px !important; }
+.crm-float > span { position: absolute; left: 16px; top: 6px; font-size: 12px; color: #64748B; pointer-events: none; }
+.crm-float > input, .crm-float > select, .crm-float > textarea { padding-top: 21px !important; padding-bottom: 5px !important; }
 .crm-accent-bg { background: var(--crm-accent); }
 .crm-accent-text { color: var(--crm-accent); }
 .crm-accent-border { border-color: var(--crm-accent); }

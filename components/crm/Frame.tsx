@@ -50,7 +50,8 @@ function Inner({ children }: { children: ReactNode }) {
   const [mini, setMini] = useState(false);
   const [booksOpen, setBooksOpen] = useState(path.startsWith("/crm/books"));
   useEffect(() => setOpen(false), [path]);
-  useEffect(() => { setMini(localStorage.getItem("crm:mini") === "1"); }, []);
+  // Like the icon rail on narrower computer screens: collapsed below 1200px wide unless the person chose otherwise.
+  useEffect(() => { const v = localStorage.getItem("crm:mini"); setMini(v ? v === "1" : window.innerWidth < 1200); }, []);
   useEffect(() => { if (path.startsWith("/crm/books")) setBooksOpen(true); }, [path]);
   // Old installs kept a green default; the business color is Light DMV navy unless someone picked another.
   const raw = boot?.settings.company.color;
@@ -58,7 +59,7 @@ function Inner({ children }: { children: ReactNode }) {
   const worker = boot && !boot.me.office;
   const isActive = (n: NavItem) => (n.exact ? path === n.href : path === n.href || path.startsWith(n.href + "/"));
   const nav = (m: boolean) => (
-    <nav className="flex-1 overflow-y-auto px-2.5 pb-4">
+    <nav className={`flex-1 overflow-y-auto pb-4 ${m ? "px-2" : "px-2.5"}`}>
       {worker ? (
         <NavLink n={{ href: "/crm/work", label: "My work", icon: HardHat }} on={path === "/crm/work"} mini={m} />
       ) : (
@@ -88,8 +89,8 @@ function Inner({ children }: { children: ReactNode }) {
     </nav>
   );
   return (
-    <div className="crm-root min-h-screen bg-[var(--crm-shell)]" style={{ ["--crm-accent" as any]: color, ["--crm-side" as any]: mini ? "68px" : "240px" }}>
-      <header className="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-2 bg-[var(--crm-shell)] px-3 lg:px-4">
+    <div className="crm-root min-h-screen bg-[var(--crm-shell)]" style={{ ["--crm-accent" as any]: color, ["--crm-side" as any]: mini ? "56px" : "220px" }}>
+      <header className="fixed inset-x-0 top-0 z-30 flex h-[60px] items-center gap-2 bg-[var(--crm-shell)] px-3 lg:px-4">
         <button className="rounded-lg p-2 text-slate-600 hover:bg-black/5 lg:hidden" aria-label="Menu" onClick={() => setOpen(true)}><MenuIcon size={20} /></button>
         <Brand name={boot?.settings.company.name} logo={boot?.settings.company.logoUrl} />
         <div className="ml-auto flex items-center gap-1.5">
@@ -99,7 +100,7 @@ function Inner({ children }: { children: ReactNode }) {
           <span title={boot?.me.name} className="crm-accent-bg ml-1 hidden h-8 w-8 items-center justify-center rounded-full text-[13px] font-bold text-white sm:flex">{(boot?.me.name || "?").split(/\s+/).map((x) => x[0]).slice(0, 2).join("").toUpperCase()}</span>
         </div>
       </header>
-      <aside className={`fixed bottom-0 left-0 top-14 z-20 hidden flex-col bg-[var(--crm-shell)] pt-1 lg:flex ${mini ? "w-[68px]" : "w-60"}`}>
+      <aside className={`fixed bottom-0 left-0 top-[60px] z-20 hidden flex-col bg-[var(--crm-shell)] pt-1 lg:flex ${mini ? "w-14" : "w-[220px]"}`}>
         {nav(mini)}
         <button onClick={() => { localStorage.setItem("crm:mini", mini ? "0" : "1"); setMini(!mini); }} className="m-2.5 flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] text-slate-500 hover:bg-black/[.04]" title={mini ? "Expand" : "Collapse"}>
           {mini ? <ChevronsRight size={17} /> : <><ChevronsLeft size={17} /> Collapse</>}
@@ -109,15 +110,15 @@ function Inner({ children }: { children: ReactNode }) {
         <div className="fixed inset-0 z-50 lg:hidden" onClick={() => setOpen(false)}>
           <div className="absolute inset-0 bg-slate-900/40" />
           <aside className="absolute inset-y-0 left-0 flex w-72 flex-col bg-[var(--crm-shell)] shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex h-14 items-center justify-between pl-1 pr-3"><Brand name={boot?.settings.company.name} logo={boot?.settings.company.logoUrl} /><button onClick={() => setOpen(false)} className="p-2" aria-label="Close menu"><X size={18} /></button></div>
+            <div className="flex h-[60px] items-center justify-between pl-1 pr-3"><Brand name={boot?.settings.company.name} logo={boot?.settings.company.logoUrl} /><button onClick={() => setOpen(false)} className="p-2" aria-label="Close menu"><X size={18} /></button></div>
             {nav(false)}
             {boot?.me.office && <div className="px-2.5 pb-4"><NavLink n={{ href: "/crm/settings", label: "Settings", icon: Settings }} on={path.startsWith("/crm/settings")} /></div>}
           </aside>
         </div>
       )}
-      <div className={`pt-14 ${mini ? "lg:pl-[68px]" : "lg:pl-60"}`}>
-        <main className="min-h-[calc(100vh-3.5rem)] border-[var(--crm-line)] bg-white lg:rounded-tl-2xl lg:border-l lg:border-t">
-          <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:px-9 lg:py-8">{boot ? children : <div className="p-8 text-slate-500">Loading…</div>}</div>
+      <div className={`pt-[60px] ${mini ? "lg:pl-14" : "lg:pl-[220px]"}`}>
+        <main className="min-h-[calc(100vh-60px)] border-[var(--crm-line)] bg-white lg:rounded-tl-lg lg:border-l lg:border-t">
+          <div className="mx-auto max-w-[1440px] px-4 py-4 sm:p-6">{boot ? children : <div className="p-8 text-slate-500">Loading…</div>}</div>
         </main>
       </div>
     </div>
@@ -138,7 +139,7 @@ function Brand({ name, logo }: { name?: string; logo?: string }) {
 function NavLink({ n, on, count, mini, sub }: { n: NavItem; on: boolean; count?: number; mini?: boolean; sub?: boolean }) {
   const Icon = n.icon;
   return (
-    <Link href={n.href} title={n.label} className={`relative flex items-center gap-3 rounded-lg px-3 ${sub ? "py-[5px] text-[13.5px]" : "py-[7px] text-[14.5px]"} font-semibold transition ${on ? "bg-white text-[var(--crm-ink)] shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "text-[#2B3A4F] hover:bg-black/[.04]"}`}>
+    <Link href={n.href} title={n.label} className={`relative flex items-center gap-3 rounded-lg px-3 ${sub ? "h-8 text-[13.5px]" : "h-10 text-[14px]"} font-semibold transition ${on ? "bg-white text-[var(--crm-ink)] shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "text-[#2B3A4F] hover:bg-black/[.04]"}`}>
       {!sub && <Icon size={18} className={`shrink-0 ${on ? "text-[var(--crm-accent)]" : "text-slate-500"}`} />}
       {!mini && <span className="flex-1">{n.label}</span>}
       {!!count && (mini ? <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-rose-600" /> : <span className="rounded-full bg-rose-600 px-1.5 text-[11px] font-bold text-white">{count}</span>)}
@@ -173,7 +174,7 @@ function CreateMenu({ compact, mini }: { compact?: boolean; mini?: boolean }) {
         </button>
       )}
       {open && (
-        <div className={`z-50 w-[300px] rounded-xl border border-slate-200 bg-white p-3 shadow-2xl ${compact ? "absolute right-0 mt-2" : "fixed left-[calc(var(--side,240px)+8px)] top-[66px]"}`} style={compact ? undefined : { ["--side" as any]: mini ? "68px" : "240px" }}>
+        <div className={`z-50 w-[300px] rounded-xl border border-slate-200 bg-white p-3 shadow-2xl ${compact ? "absolute right-0 mt-2" : "fixed left-[calc(var(--side,240px)+8px)] top-[68px]"}`} style={compact ? undefined : { ["--side" as any]: mini ? "56px" : "220px" }}>
           <div className="grid grid-cols-3 gap-2">
             {big.map(([k, href]) => {
               const K = KIND[k];
@@ -222,7 +223,7 @@ function GlobalSearch() {
       <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
       <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => { if (e.key === "ArrowDown") setHi((h) => Math.min(h + 1, res.length - 1)); if (e.key === "ArrowUp") setHi((h) => Math.max(h - 1, 0)); if (e.key === "Enter" && res[hi]) go(res[hi].href); if (e.key === "Escape") input.current?.blur(); }}
-        placeholder="Press / to search" aria-label="Search" className="w-full rounded-lg border border-transparent bg-[#E5E5DF] py-2 pl-9 pr-3 text-[14px] placeholder:text-slate-500 focus:border-[#CFD3DA] focus:bg-white" />
+        placeholder="Press / to search" aria-label="Search" className="w-full h-10 rounded-lg border border-transparent bg-[#DCDAD5] pl-9 pr-3 text-[14px] placeholder:text-slate-500 focus:border-[#CFD3DA] focus:bg-white" />
       {open && res.length > 0 && (
         <div className="absolute right-0 z-50 mt-1 max-h-[60vh] w-[min(420px,90vw)] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
           {res.map((r, i) => (

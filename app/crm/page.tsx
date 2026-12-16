@@ -29,7 +29,7 @@ export default function CrmHome() {
     <div>
       <div className="mb-6">
         <div className="text-[14px] font-semibold text-slate-500">{new Date(d.today + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" })}</div>
-        <h1 className="text-[30px] font-extrabold sm:text-[34px]">Good {hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}, {boot?.me.name.split(" ")[0] ?? ""}</h1>
+        <h1 className="text-[28px] font-black leading-[1.08] sm:text-[36px]">Good {hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}, {boot?.me.name.split(" ")[0] ?? ""}</h1>
       </div>
 
       {empty && (
