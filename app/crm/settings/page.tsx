@@ -57,26 +57,26 @@ export default function SettingsPage() {
   const label = NAV.flatMap((g) => g.items).find((i) => i.id === tab)?.label;
   const P: Part = { s, set, SaveBar };
   const menu = (
-    <nav className="space-y-5" aria-label="Settings">
+    <nav aria-label="Settings">
       {nav.map((g) => (
-        <div key={g.group}>
-          <div className="mb-1.5 px-3 text-[11.5px] font-extrabold uppercase tracking-wider text-[var(--crm-muted)]">{g.group}</div>
-          {g.items.map((i) => (
-            <button key={i.id} onClick={() => go(i.id)} className={`flex h-10 w-full items-center rounded-lg px-3 text-left text-[14px] ${tab === i.id ? "bg-[#E6ECF6] font-bold text-[#0B1F3D]" : "text-[var(--crm-text)] hover:bg-white"}`}>{i.label}</button>
-          ))}
+        <div key={g.group} className="pt-5">
+          <h6 className="mb-4 px-4 text-[12px] font-bold uppercase leading-4 text-[var(--crm-ink)]">{g.group}</h6>
+          <ul>{g.items.map((i) => (
+            <li key={i.id}><button onClick={() => go(i.id)} className={`block w-full px-4 py-1 text-left text-[14px] leading-[16.8px] transition-colors hover:bg-[#EEECE7] ${tab === i.id || (!tab && i.id === "company") ? "font-bold text-[var(--crm-accent)]" : "text-[var(--crm-text)]"}`}>{i.label}</button></li>
+          ))}</ul>
         </div>
       ))}
     </nav>
   );
   return (
-    <div className="lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8">
-      <aside className={`${tab ? "hidden lg:block" : ""} lg:sticky lg:top-4 lg:self-start`}>
-        <h1 className="mb-5 px-3 text-[28px] font-black leading-[1.08] sm:text-[36px]">Settings</h1>
+    <div className="crm-settings lg:-m-6 lg:grid lg:min-h-[calc(100vh-60px)] lg:grid-cols-[180px_minmax(0,1fr)]">
+      <aside className={`${tab ? "hidden lg:block" : ""} lg:sticky lg:top-[60px] lg:self-start lg:pb-6 lg:pt-8`}>
+        <h3 className="px-4 text-[20px] font-bold leading-6 text-[var(--crm-ink)]">Settings</h3>
         {menu}
       </aside>
-      <div className={`${tab ? "" : "hidden lg:block"} min-w-0`}>
+      <div className={`${tab ? "" : "hidden lg:block"} mx-auto w-full min-w-0 max-w-[968px] lg:px-8 lg:py-8`}>
         {tab && <button onClick={() => go("")} className="mb-2 inline-flex items-center gap-1 text-[14px] font-semibold text-[#1D4380] lg:hidden"><ChevronLeft size={15} /> Settings</button>}
-        <h2 className="mb-5 text-[24px] font-bold leading-tight">{label || "Company Settings"}</h2>
+        <h1 className="crm-h1 mb-6 text-[36px] font-black leading-10 text-[var(--crm-ink)]">{label === "Company Settings" || !label ? "Company settings" : label}</h1>
         {(tab === "company" || !tab) && <CompanySettings {...P} />}
         {tab === "products" && <><p className="mb-3 text-[14px] text-[var(--crm-text)]">Everything you sell, used to fill in quotes, jobs and invoices. The full list with costs and markup is on the <Link className="crm-link" href="/crm/pricebook">Products &amp; Services</Link> page.</p><ItemsSettings /></>}
         {tab === "fields" && <CustomFieldsSettings {...P} />}
@@ -111,14 +111,14 @@ function CompanySettings({ s, set, SaveBar }: Part) {
   return (
     <div className="space-y-5">
       <Card title="Company details">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3">
           <Field label="Company name"><Input value={c.name} onValue={(v) => setC({ name: v })} /></Field>
           <Field label="Phone number"><Input value={c.phone ?? ""} onValue={(v) => setC({ phone: v })} /></Field>
           <Field label="Website URL"><Input value={c.website ?? ""} onValue={(v) => setC({ website: v })} /></Field>
           <Field label="Email address"><Input value={c.email ?? ""} onValue={(v) => setC({ email: v })} /></Field>
-          <Field label="Street 1" className="sm:col-span-2"><Input value={c.address?.street1 ?? ""} onValue={(v) => setC({ address: { ...c.address, street1: v } })} /></Field>
-          <Field label="Street 2" className="sm:col-span-2"><Input value={c.address?.street2 ?? ""} onValue={(v) => setC({ address: { ...c.address, street2: v } })} /></Field>
-          <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+          <Field label="Street 1"><Input value={c.address?.street1 ?? ""} onValue={(v) => setC({ address: { ...c.address, street1: v } })} /></Field>
+          <Field label="Street 2"><Input value={c.address?.street2 ?? ""} onValue={(v) => setC({ address: { ...c.address, street2: v } })} /></Field>
+          <div className="grid gap-3 sm:grid-cols-3">
             <Field label="City"><Input value={c.address?.city ?? ""} onValue={(v) => setC({ address: { ...c.address, city: v } })} /></Field>
             <Field label="State"><Input value={c.address?.state ?? ""} onValue={(v) => setC({ address: { ...c.address, state: v } })} /></Field>
             <Field label="Zip code"><Input value={c.address?.zip ?? ""} onValue={(v) => setC({ address: { ...c.address, zip: v } })} /></Field>
@@ -487,7 +487,7 @@ function MessageSettings({ s, set, SaveBar }: Part) {
               <Field label="Email subject"><Input value={draft.subject} onValue={(v) => setDraft({ ...draft, subject: v })} aria-label="Email subject" /></Field>
               <Field label="Email message"><Textarea rows={9} value={draft.body} onValue={(v) => setDraft({ ...draft, body: v })} aria-label="Email message" /></Field>
               {(def.sms !== undefined || draft.sms) && <Field label="Text message"><Textarea rows={3} value={draft.sms} onValue={(v) => setDraft({ ...draft, sms: v })} /></Field>}
-              <div className="text-[12px] text-[var(--crm-muted)]">Variables: {MESSAGE_VARS.map((v) => <button key={v} type="button" className="mr-1 mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11.5px] text-[var(--crm-text)] hover:bg-slate-200" onClick={() => setDraft({ ...draft, body: `${draft.body}{${v}}` })}>{`{${v}}`}</button>)}</div>
+              <div className="text-[12px] text-[var(--crm-muted)]">Variables: {MESSAGE_VARS.map((v) => <button key={v} type="button" className="mr-1 mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11.5px] text-[var(--crm-text)] hover:bg-[#DCDAD5]" onClick={() => setDraft({ ...draft, body: `${draft.body}{${v}}` })}>{`{${v}}`}</button>)}</div>
             </div>
             <div>
               <div className="mb-1.5 text-[13px] font-bold text-[var(--crm-text)]">Preview</div>
@@ -740,7 +740,7 @@ function ImportSettings() {
       </Card>
       <Card title="Clients from a spreadsheet">
         <p className="text-[14px] text-[var(--crm-text)]">Any CSV with name, email, phone and address columns (another CRM&apos;s export works). Clients already here with the same email are skipped.</p>
-        <label className="mt-3 inline-block cursor-pointer rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-[14px] font-semibold text-[var(--crm-text)] hover:bg-slate-50">Choose a CSV file<input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && csv(e.target.files[0])} /></label>
+        <label className="mt-3 inline-block cursor-pointer rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-[14px] font-semibold text-[var(--crm-text)] hover:bg-[#EEECE7]">Choose a CSV file<input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && csv(e.target.files[0])} /></label>
         <p className="mt-4 text-[13px] text-[var(--crm-muted)]">Bank and card statements are imported under Books &gt; Banking.</p>
       </Card>
     </div>

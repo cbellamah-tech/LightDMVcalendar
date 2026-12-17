@@ -78,11 +78,11 @@ export default function SchedulePage() {
       </>} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Btn small onClick={() => setDate(boot!.today)}>Today</Btn>
-        <button onClick={() => step(-1)} className="rounded-md p-1.5 text-[var(--crm-text)] hover:bg-slate-100" aria-label="Previous"><ChevronLeft size={18} /></button>
-        <button onClick={() => step(1)} className="rounded-md p-1.5 text-[var(--crm-text)] hover:bg-slate-100" aria-label="Next"><ChevronRight size={18} /></button>
+        <button onClick={() => step(-1)} className="rounded-md p-1.5 text-[var(--crm-text)] hover:bg-[#EEECE7]" aria-label="Previous"><ChevronLeft size={18} /></button>
+        <button onClick={() => step(1)} className="rounded-md p-1.5 text-[var(--crm-text)] hover:bg-[#EEECE7]" aria-label="Next"><ChevronRight size={18} /></button>
         <h2 className="px-1 text-[20px] font-extrabold text-[var(--crm-ink)]">{title}</h2>
         <div className="ml-auto inline-flex overflow-hidden rounded-lg border border-[#CFD3DA]">
-          {(["month", "week", "day", "list"] as const).map((m) => <button key={m} onClick={() => setMode(m)} className={`px-3.5 py-1.5 text-[14px] font-semibold capitalize ${mode === m ? "bg-[#112E5B] text-white" : "bg-white text-[var(--crm-text)] hover:bg-slate-50"}`}>{m}</button>)}
+          {(["month", "week", "day", "list"] as const).map((m) => <button key={m} onClick={() => setMode(m)} className={`px-3.5 py-1.5 text-[14px] font-semibold capitalize ${mode === m ? "bg-[#112E5B] text-white" : "bg-white text-[var(--crm-text)] hover:bg-[#EEECE7]"}`}>{m}</button>)}
         </div>
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -100,7 +100,7 @@ export default function SchedulePage() {
                   <div key={d} className="border-b border-slate-100 last:border-0" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const { id } = JSON.parse(e.dataTransfer.getData("text/plain") || "{}"); const it = items.find((x) => x.id === id); if (it) move(it, d); }}>
                     <div className={`px-4 py-2 text-[13px] font-bold ${d === boot!.today ? "crm-accent-text" : "text-[var(--crm-muted)]"}`}>{new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" })}</div>
                     {!its.length ? <div className="px-4 pb-3 text-[13px] text-[var(--crm-muted)]">Nothing scheduled.</div> : its.map((it) => (
-                      <button key={it.id} onClick={() => setOpen(it)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50">
+                      <button key={it.id} onClick={() => setOpen(it)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-[#EEECE7]">
                         <span className="w-24 shrink-0 text-[13px] text-[var(--crm-muted)]">{timeRange(it.startTime, it.endTime)}</span>
                         <span className="min-w-0 flex-1"><span className={`block truncate text-[14px] font-semibold ${it.done ? "text-[var(--crm-muted)] line-through" : "text-[var(--crm-ink)]"}`}>{it.clientName || it.title}</span><span className="block truncate text-[12px] text-[var(--crm-muted)]">{it.clientName ? it.title : ""}{it.address ? ` · ${it.address}` : ""}</span></span>
                         {it.late && <Pill tone="red">Late</Pill>}{it.type === "assessment" && <Pill tone="blue">Assessment</Pill>}{it.kind === "task" && <Pill tone="amber">Task</Pill>}
@@ -130,7 +130,7 @@ export default function SchedulePage() {
           <div className="space-y-4">
             <Card title={`Unscheduled jobs (${data.unscheduled.length})`} pad={false}>
               {!data.unscheduled.length ? <div className="p-4 text-[13px] text-[var(--crm-muted)]">Every active job has a date.</div> : (
-                <ul className="divide-y divide-slate-100">{data.unscheduled.map((j: any) => <li key={j.id}><Link href={`/crm/jobs/${j.id}`} className="block px-4 py-2 hover:bg-slate-50"><div className="text-[14px] font-semibold text-[var(--crm-ink)]">#{j.num} {j.clientName}</div><div className="text-[12px] text-[var(--crm-muted)]">{j.title}</div></Link></li>)}</ul>
+                <ul className="divide-y divide-slate-100">{data.unscheduled.map((j: any) => <li key={j.id}><Link href={`/crm/jobs/${j.id}`} className="block px-4 py-2 hover:bg-[#EEECE7]"><div className="text-[14px] font-semibold text-[var(--crm-ink)]">#{j.num} {j.clientName}</div><div className="text-[12px] text-[var(--crm-muted)]">{j.title}</div></Link></li>)}</ul>
               )}
             </Card>
             <Card title="Team">

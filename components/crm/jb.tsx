@@ -92,13 +92,13 @@ export function FilterPill({ label, value, options, onChange }: { label: string;
   const cur = options.find((o) => o.id === value);
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen((o) => !o)} aria-label={cur ? `${label} | ${cur.label}` : label} className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-[20px] border border-[var(--crm-line)] px-4 text-[14px] leading-[18px] text-[var(--crm-ink)] ${cur && !/^all\s/i.test(cur.label) ? "bg-[#DCDAD5]" : "bg-white"} hover:border-[#B8BFC3]`}>
+      <button onClick={() => setOpen((o) => !o)} aria-label={cur ? `${label} | ${cur.label}` : label} className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-[20px] border border-[var(--crm-line)] px-4 text-[14px] leading-[18px] text-[var(--crm-ink)] ${cur && !/^all\s/i.test(cur.label) ? "bg-[#DCDAD5] hover:bg-[#BBB9B4]" : "bg-white hover:bg-[#EEECE7]"} transition-colors duration-200`}>
         <span className="font-medium">{label}</span>{cur && !/^all\s/i.test(cur.label) ? <><span className="h-4 w-px bg-[var(--crm-ink)]/40" /><span>{cur.label}</span></> : <Plus size={16} />}
       </button>
       {open && (
         <div className="absolute left-0 z-40 mt-1 max-h-80 min-w-[210px] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
           {options.map((o) => (
-            <button key={o.id} onClick={() => { onChange(o.id); setOpen(false); }} className={`flex w-full items-center justify-between gap-4 px-3.5 py-2 text-left text-[14px] hover:bg-slate-50 ${o.id === value ? "font-bold text-[#0B1F3D]" : "text-[var(--crm-text)]"}`}>
+            <button key={o.id} onClick={() => { onChange(o.id); setOpen(false); }} className={`flex w-full items-center justify-between gap-4 px-3.5 py-2 text-left text-[14px] hover:bg-[#EEECE7] ${o.id === value ? "font-bold text-[#0B1F3D]" : "text-[var(--crm-text)]"}`}>
               <span>{o.label}</span>{o.count != null && <span className="text-[12px] text-[var(--crm-muted)]">{o.count}</span>}
             </button>
           ))}
@@ -183,7 +183,7 @@ export function Section({ title, actions, children, className = "", pad = true, 
 /** Dashed empty state with an icon, like "Leave an internal note for yourself or a team member". */
 export function Dashed({ icon, text, action, onClick }: { icon?: ReactNode; text: ReactNode; action?: ReactNode; onClick?: () => void }) {
   return (
-    <div onClick={onClick} className={`flex flex-col items-center gap-2 rounded-lg border border-dashed border-[#CFD3DA] px-4 py-7 text-center text-[14px] text-[var(--crm-text)] ${onClick ? "cursor-pointer hover:bg-slate-50" : ""}`}>
+    <div onClick={onClick} className={`flex flex-col items-center gap-2 rounded-lg border border-dashed border-[#CFD3DA] px-4 py-7 text-center text-[14px] text-[var(--crm-text)] ${onClick ? "cursor-pointer hover:bg-[#EEECE7]" : ""}`}>
       {icon && <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F2F2EE] text-[var(--crm-text)]">{icon}</span>}
       <div>{text}</div>
       {action}
@@ -203,7 +203,7 @@ export function MoreBtn({ items, icon, label = "More" }: { icon?: boolean; label
   }, [open]);
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen((o) => !o)} aria-label="More actions" className={icon ? "rounded-md p-1.5 text-[var(--crm-muted)] hover:bg-slate-100" : `inline-flex h-10 items-center gap-1.5 rounded-lg border border-[var(--crm-line)] bg-white px-4 text-[14px] font-semibold text-[var(--crm-accent)] hover:bg-[#F7F6F3] ${open ? "bg-[#F7F6F3]" : ""}`}><MoreHorizontal size={18} />{!icon && ` ${label}`}</button>
+      <button onClick={() => setOpen((o) => !o)} aria-label="More actions" className={icon ? "rounded-md p-1.5 text-[var(--crm-muted)] hover:bg-[#EEECE7]" : `inline-flex h-10 items-center gap-1.5 rounded-lg border border-[var(--crm-line)] bg-white px-4 text-[14px] font-semibold text-[var(--crm-accent)] hover:bg-[#EEECE7] ${open ? "bg-[#F7F6F3]" : ""}`}><MoreHorizontal size={18} />{!icon && ` ${label}`}</button>
       {open && (
         <div className="absolute right-0 z-40 mt-1 max-h-[70vh] min-w-[200px] overflow-y-auto rounded-lg border border-[var(--crm-line)] bg-white p-2 shadow-[0_1px_4px_rgba(0,0,0,.1),0_4px_12px_rgba(0,0,0,.1)]">
           {(items.filter(Boolean) as any[]).map((it, i) => it.divider ? (
@@ -221,7 +221,7 @@ export function MoreBtn({ items, icon, label = "More" }: { icon?: boolean; label
 
 /** Square 40px outline button with an icon, like Jobber's card actions. */
 export const IconBtn = ({ label, onClick, href, children }: { label: string; onClick?: () => void; href?: string; children: ReactNode }) => {
-  const cls = "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--crm-line)] bg-white text-[var(--crm-accent)] hover:bg-[#F7F6F3]";
+  const cls = "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--crm-line)] bg-white text-[var(--crm-accent)] hover:bg-[#EEECE7]";
   return href ? <Link href={href} title={label} aria-label={label} className={cls}>{children}</Link> : <button type="button" onClick={onClick} title={label} aria-label={label} className={cls}>{children}</button>;
 };
 

@@ -96,7 +96,7 @@ function DocList({ rows, kind, onOpen }: { rows: any[]; kind: "quote" | "invoice
   return (
     <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
       {rows.map((r) => (
-        <li key={r.id}><button onClick={() => onOpen(r.id)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50">
+        <li key={r.id}><button onClick={() => onOpen(r.id)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#EEECE7]">
           <span><span className="block text-[14px] font-semibold text-[var(--crm-ink)]">{kind === "quote" ? "Quote" : "Invoice"} #{r.num} · {r.title || r.subject}</span><span className="text-[12px] text-[var(--crm-muted)]">{fmtDate((r.issueDate || r.sentAt || "").slice(0, 10), true)}</span></span>
           <span className="flex items-center gap-3"><StatusPill v={r.view} /><b className="tabular-nums">{fmt$(kind === "quote" ? r.totals.total : r.totals.balance || r.totals.total)}</b></span>
         </button></li>

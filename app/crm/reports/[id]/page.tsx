@@ -81,7 +81,7 @@ export default function ReportPage() {
           {data && !data.noDates && <div className="mt-1 text-[14px] text-[var(--crm-muted)]">{data.dateLabel || "Within"} {fmtDate(from, true)} – {fmtDate(to, true)}</div>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => setDrawer(true)} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#CFD3DA] bg-white px-4 text-[14px] font-semibold text-[#1D4380] hover:bg-slate-50"><Columns3 size={15} /> Edit columns</button>
+          <button onClick={() => setDrawer(true)} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#CFD3DA] bg-white px-4 text-[14px] font-semibold text-[#1D4380] hover:bg-[#EEECE7]"><Columns3 size={15} /> Edit columns</button>
           <button onClick={exportCsv} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#112E5B] px-4 text-[14px] font-semibold text-white hover:bg-[#0B1F3D]"><Download size={15} /> Export</button>
         </div>
       </div>
@@ -135,7 +135,7 @@ export default function ReportPage() {
               <tbody>
                 {shown.length === 0 && <tr><td colSpan={cols.length || 1} className="px-3 py-10 text-center text-[var(--crm-muted)]">No results for this range.</td></tr>}
                 {shown.map((r, i) => (
-                  <tr key={i} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                  <tr key={i} className="border-b border-slate-100 last:border-0 hover:bg-[#EEECE7]">
                     {cols.map((c) => {
                       const num = ["money", "num", "pct", "hours"].includes(c.type || "");
                       const v = cell(c, r[c.key]);

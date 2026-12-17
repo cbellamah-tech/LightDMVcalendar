@@ -111,7 +111,7 @@ export function Card({ title, actions, children, className = "", pad = true }: {
     <section className={`crm-card rounded-lg border border-[var(--crm-line)] bg-white ${className}`}>
       {(title || actions) && (
         <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-4 sm:px-6 sm:pt-6">
-          <h2 className="text-[20px] font-bold leading-6">{title}</h2>
+          <h2 className="min-w-0 text-[20px] font-bold leading-6">{title}</h2>
           <div className="flex items-center gap-2">{actions}</div>
         </div>
       )}
@@ -138,11 +138,11 @@ export function PageHead({ title, sub, actions, back }: { title: ReactNode; sub?
 type BtnProps = { children: ReactNode; onClick?: () => any; href?: string; kind?: "primary" | "secondary" | "ghost" | "danger"; small?: boolean; disabled?: boolean; type?: "button" | "submit"; title?: string; className?: string };
 export function Btn({ children, onClick, href, kind = "secondary", small, disabled, type = "button", title, className = "" }: BtnProps) {
   const [busy, setBusy] = useState(false);
-  const cls = `inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition whitespace-nowrap disabled:opacity-50 ${small ? "h-8 px-3 text-[13px]" : "h-10 px-4 text-[14px]"} ${
-    kind === "primary" ? "crm-accent-bg text-white hover:brightness-125" :
+  const cls = `inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-colors duration-200 ease-out whitespace-nowrap disabled:opacity-50 ${small ? "h-8 px-3 text-[13px]" : "h-10 px-4 text-[14px]"} ${
+    kind === "primary" ? "crm-accent-bg text-white hover:[background:color-mix(in_srgb,var(--crm-accent)_72%,black)]" :
     kind === "danger" ? "bg-rose-600 text-white hover:bg-rose-700" :
-    kind === "ghost" ? "text-[#1D4380] hover:bg-slate-100" :
-    "border border-[var(--crm-line)] bg-white text-[var(--crm-accent)] hover:bg-[#F7F6F3]"} ${className}`;
+    kind === "ghost" ? "text-[var(--crm-accent)] hover:bg-[#EEECE7]" :
+    "border border-[var(--crm-line)] bg-white text-[var(--crm-accent)] hover:border-[color-mix(in_srgb,var(--crm-accent)_72%,black)] hover:bg-[#EEECE7] hover:text-[color-mix(in_srgb,var(--crm-accent)_72%,black)]"} ${className}`;
   if (href) return <Link href={href} className={cls} title={title}>{children}</Link>;
   return (
     <button type={type} title={title} className={cls} disabled={disabled || busy} onClick={onClick ? async () => { setBusy(true); try { await onClick(); } finally { setBusy(false); } } : undefined}>
@@ -153,7 +153,7 @@ export function Btn({ children, onClick, href, kind = "secondary", small, disabl
 
 export function Stat({ label, value, sub, href, tone }: { label: string; value: ReactNode; sub?: ReactNode; href?: string; tone?: "red" | "green" | "amber" }) {
   const body = (
-    <div className={`h-full rounded-lg border border-[var(--crm-line)] bg-white p-4 ${href ? "transition hover:border-slate-300 hover:shadow-md" : ""}`}>
+    <div className={`h-full rounded-lg border border-[var(--crm-line)] bg-white p-4 ${href ? "transition-colors hover:bg-[#F9F8F6]" : ""}`}>
       <div className="text-[14px] font-bold text-[var(--crm-text)]">{label}</div>
       <div className={`crm-display mt-1 text-[24px] font-extrabold ${tone === "red" ? "text-rose-600" : tone === "green" ? "text-emerald-600" : tone === "amber" ? "text-amber-600" : "text-[var(--crm-ink)]"}`}>{value}</div>
       {sub && <div className="mt-0.5 text-[12px] text-[var(--crm-muted)]">{sub}</div>}
@@ -236,7 +236,7 @@ export function Chips({ options, value, onChange }: { options: { id: string; lab
   return (
     <div className="flex flex-wrap gap-1.5">
       {options.map((o) => (
-        <button key={o.id} onClick={() => onChange(o.id)} className={`rounded-full border px-3 py-1 text-[13px] font-semibold transition ${value === o.id ? "crm-accent-border crm-accent-soft crm-accent-text" : "border-slate-200 bg-white text-[var(--crm-text)] hover:border-slate-300"}`}>
+        <button key={o.id} onClick={() => onChange(o.id)} className={`rounded-full border px-3 py-1 text-[13px] font-semibold transition ${value === o.id ? "crm-accent-border crm-accent-soft crm-accent-text" : "border-slate-200 bg-white text-[var(--crm-text)] hover:border-[#B8BFC3]"}`}>
           {o.label}{o.count != null && <span className="ml-1 opacity-60">{o.count}</span>}
         </button>
       ))}
@@ -258,8 +258,8 @@ export function SearchBox({ value, onChange, placeholder = "Search" }: { value: 
 export const inputCls = "w-full rounded-lg border border-[#CFD3DA] bg-white px-4 py-[13px] text-[14px] leading-5 disabled:bg-slate-50";
 export function Field({ label, children, hint, className = "" }: { label: string; children: ReactNode; hint?: ReactNode; className?: string }) {
   return (
-    <label className={`block ${className}`}>
-      <span className="mb-1 block text-[12px] font-semibold text-[var(--crm-text)]">{label}</span>
+    <label className={`crm-field block ${className}`}>
+      <span className="crm-field-l mb-1 block text-[12px] font-semibold text-[var(--crm-text)]">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-[12px] text-[var(--crm-muted)]">{hint}</span>}
     </label>
@@ -310,7 +310,7 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
       <div role="dialog" aria-modal="true" className={`flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"}`}>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
           <h3 className="text-[16px] font-bold text-[var(--crm-ink)]">{title}</h3>
-          <button aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 text-[var(--crm-muted)] hover:bg-slate-100"><X size={18} /></button>
+          <button aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 text-[var(--crm-muted)] hover:bg-[#EEECE7]"><X size={18} /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</div>}

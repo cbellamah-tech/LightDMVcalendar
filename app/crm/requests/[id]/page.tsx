@@ -78,7 +78,7 @@ export default function RequestPage() {
         <div className="mt-2 flex flex-wrap gap-4">{["morning", "afternoon", "evening", "any"].map((t) => <Toggle key={t} checked={(r.preferredTimes ?? []).includes(t)} onChange={(v) => set({ preferredTimes: v ? [...(r.preferredTimes ?? []), t] : r.preferredTimes.filter((x: string) => x !== t) })} label={t === "any" ? "Any time" : t[0].toUpperCase() + t.slice(1)} />)}</div>
         <div className="mt-4"><div className="mb-1 flex items-center justify-between text-[13px] font-bold text-[var(--crm-text)]"><span>Images</span><span className="font-normal text-[var(--crm-muted)]">{(r.images ?? []).length}/10</span></div>
           <div className="flex flex-wrap gap-2">{(r.images ?? []).map((u: string, i: number) => <span key={i} className="relative"><img src={u} alt="" className="h-20 w-20 rounded-md border object-cover" /><button type="button" aria-label="Remove image" className="absolute -right-1.5 -top-1.5 rounded-full bg-white px-1.5 text-[12px] font-bold text-rose-600 shadow" onClick={() => set({ images: r.images.filter((_: string, k: number) => k !== i) })}>×</button></span>)}
-            <button type="button" onClick={addImage} className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-[#CFD3DA] text-[12px] text-[var(--crm-muted)] hover:bg-slate-50"><ImagePlus size={18} />Add images</button>
+            <button type="button" onClick={addImage} className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-[#CFD3DA] text-[12px] text-[var(--crm-muted)] hover:bg-[#EEECE7]"><ImagePlus size={18} />Add images</button>
           </div>
         </div>
         <SubHead>On-site assessment</SubHead>

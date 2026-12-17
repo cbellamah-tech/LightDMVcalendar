@@ -50,8 +50,8 @@ export default function ClientPage() {
     <div>
       <div className="crm-rec grid gap-5">
         <div className="min-w-0 space-y-5">
-          <RecordTop extra={<>{c.email && <a href={`mailto:${c.email}`} title="Email client" aria-label="Email client" className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--crm-line)] bg-white text-[var(--crm-accent)] hover:bg-[#F7F6F3]"><Mail size={18} /></a>}
-          {c.phone && <a href={`sms:${c.phone.replace(/[^\d+]/g, "")}`} title="Text client" aria-label="Text client" className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--crm-line)] bg-white text-[var(--crm-accent)] hover:bg-[#F7F6F3]"><MessageSquare size={18} /></a>}
+          <RecordTop extra={<>{c.email && <a href={`mailto:${c.email}`} title="Email client" aria-label="Email client" className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--crm-line)] bg-white text-[var(--crm-accent)] hover:bg-[#EEECE7]"><Mail size={18} /></a>}
+          {c.phone && <a href={`sms:${c.phone.replace(/[^\d+]/g, "")}`} title="Text client" aria-label="Text client" className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--crm-line)] bg-white text-[var(--crm-accent)] hover:bg-[#EEECE7]"><MessageSquare size={18} /></a>}
           <MoreBtn items={[
             { label: "Client statement", href: `/crm/clients/${c.id}/statement` },
             { label: "Copy client hub link", onClick: copyHub },

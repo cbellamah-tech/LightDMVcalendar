@@ -118,3 +118,14 @@ a, button { -webkit-tap-highlight-color: transparent; }
 @media (min-width:1280px){ .crm-root .crm-rec.crm-full{grid-template-columns:minmax(0,1fr)} .crm-root .crm-rec.crm-full > :nth-child(2){padding:0 32px 32px;border-left:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start} }
 .crm-root .crm-rec.crm-full > :nth-child(2) > * { margin-top: 0 !important; }
 .crm-root .crm-rec.crm-full .crm-rectop { border-bottom-width: 0; }
+/* Jobber's inputs: the label floats inside the 48px box. */
+.crm-root .crm-field:has(> input:not([type=checkbox]):not([type=radio]):not([type=color]), > select) { position: relative; }
+.crm-root .crm-field:has(> input:not([type=checkbox]):not([type=radio]):not([type=color]), > select) > .crm-field-l { position: absolute; left: 16px; top: 6px; margin: 0; font-size: 12px; font-weight: 400; line-height: 14px; color: var(--crm-muted); pointer-events: none; z-index: 1; }
+.crm-root .crm-field:has(> input:not([type=checkbox]):not([type=radio]):not([type=color]), > select) > input,
+.crm-root .crm-field:has(> input:not([type=checkbox]):not([type=radio]):not([type=color]), > select) > select { height: 48px; padding-top: 20px !important; padding-bottom: 6px !important; border-color: var(--crm-line); }
+/* Settings: Jobber's 24px card titles and 16px card padding. */
+.crm-root .crm-settings .crm-card > div:first-child { padding: 16px 16px 0; }
+.crm-root .crm-settings .crm-card > div:first-child h2 { font-size: 24px; line-height: 28px; font-family: var(--font-body), sans-serif; }
+.crm-root .crm-settings .crm-card > div:last-child { padding: 16px; }
+.crm-root .crm-settings h3 { font-family: var(--font-body), sans-serif; }
+.crm-root h2, .crm-root h3 { font-family: var(--font-body), system-ui, sans-serif; }

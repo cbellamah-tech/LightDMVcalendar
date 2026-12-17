@@ -188,7 +188,7 @@ function Rules() {
       {!d ? <Loading /> : !d.length ? <Empty title="No rules yet" text="Rules sort bank lines for you. Make one from any line with “Make a rule”." /> : (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
           {d.map((r: any) => (
-            <button key={r.id} onClick={() => setRule(r)} className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2.5 text-left text-[14px] last:border-0 hover:bg-slate-50">
+            <button key={r.id} onClick={() => setRule(r)} className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2.5 text-left text-[14px] last:border-0 hover:bg-[#EEECE7]">
               <b className="flex-1">{r.name}</b><span className="text-[var(--crm-muted)]">contains “{r.contains}” → {name(r.accountId)}</span>{r.autoAdd && <Pill tone="purple">Auto</Pill>}
             </button>
           ))}

@@ -216,7 +216,7 @@ export default function JobPage() {
                 { key: "status", label: "Status", render: (v: any) => v.completedAt ? <Pill tone="green">Completed</Pill> : v.date < boot.today ? <Pill tone="red">Late</Pill> : v.date === boot.today ? <Pill tone="blue">Today</Pill> : <Pill tone="teal">Upcoming</Pill> },
                 { key: "assigned", label: "Assigned", hideSm: true, render: (v: any) => <Assignees ids={v.assignees} members={boot.members} /> },
                 { key: "x", label: "", render: (v: any) => <span className="flex gap-1">
-                  {!v.completedAt && <button aria-label="Edit visit" className="rounded p-1 text-[var(--crm-muted)] hover:bg-slate-100" onClick={() => setVisit({ ...v })}><Pencil size={15} /></button>}
+                  {!v.completedAt && <button aria-label="Edit visit" className="rounded p-1 text-[var(--crm-muted)] hover:bg-[#EEECE7]" onClick={() => setVisit({ ...v })}><Pencil size={15} /></button>}
                   {v.manual && !v.completedAt && <button aria-label="Delete visit" className="rounded p-1 text-rose-500 hover:bg-rose-50" onClick={async () => { if (confirm("Delete this visit?")) { await run(() => delRec("visits", v.id)); reload(); } }}><Trash2 size={15} /></button>}
                 </span> },
               ]} />

@@ -29,10 +29,10 @@ export default function BooksHome() {
         <Stat label="You owe vendors" value={fmt$(d.ap.total, false)} sub={d.ap.overdue ? `${fmt$(d.ap.overdue, false)} overdue` : "Nothing overdue"} tone={d.ap.overdue ? "amber" : undefined} href="/crm/books/bills" />
       </div>
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
-        <Card title="Bank and card accounts" className="lg:col-span-1" actions={d.review ? <Link href="/crm/books/banking" className="text-[13px] font-semibold text-amber-700">{d.review} to review</Link> : null}>
+        <Card title="Bank and card accounts" className="lg:col-span-1" actions={d.review ? <Link href="/crm/books/banking" className="whitespace-nowrap text-[13px] font-semibold text-amber-700 hover:underline">{d.review} to review</Link> : null}>
           <ul className="space-y-2">
             {d.banks.map((b: any) => { const I = icon(b.sub); return (
-              <li key={b.id}><Link href={b.sub === "undeposited" ? "/crm/books/accounts/" + b.id : `/crm/books/banking?account=${b.id}`} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-slate-50">
+              <li key={b.id}><Link href={b.sub === "undeposited" ? "/crm/books/accounts/" + b.id : `/crm/books/banking?account=${b.id}`} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-[#EEECE7]">
                 <I size={18} className="text-[var(--crm-muted)]" /><span className="flex-1 text-[14px]">{b.name}</span><b className="tabular-nums">{fmt$(b.balance)}</b></Link></li>
             ); })}
           </ul>

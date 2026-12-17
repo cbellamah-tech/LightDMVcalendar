@@ -171,7 +171,7 @@ function ApptRow({ v, members, onToggle }: { v: any; members: any[]; onToggle: (
 }
 
 function FollowRow({ kind, href, title, sub }: { kind: "quote" | "invoice"; href: string; title: string; sub: string }) {
-  return <Link href={href} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50"><KindIcon kind={kind} size={28} /><div className="min-w-0"><div className="text-[14px] font-semibold text-[var(--crm-ink)]">{title}</div><div className="truncate text-[12px] text-[var(--crm-muted)]">{sub}</div></div><ChevronRight size={16} className="ml-auto text-[var(--crm-muted)]" /></Link>;
+  return <Link href={href} className="flex items-center gap-3 px-4 py-3 hover:bg-[#EEECE7]"><KindIcon kind={kind} size={28} /><div className="min-w-0"><div className="text-[14px] font-semibold text-[var(--crm-ink)]">{title}</div><div className="truncate text-[12px] text-[var(--crm-muted)]">{sub}</div></div><ChevronRight size={16} className="ml-auto text-[var(--crm-muted)]" /></Link>;
 }
 
 function Perf({ title, sub, value, note, href, children }: { title: string; sub: string; value: React.ReactNode; note?: string; href: string; children?: React.ReactNode }) {

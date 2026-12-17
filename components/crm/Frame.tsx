@@ -28,10 +28,10 @@ const BOOKS: NavItem[] = [
   { href: "/crm/books", label: "Overview", icon: BookOpen, exact: true },
   { href: "/crm/books/banking", label: "Banking", icon: Landmark, badge: "review" },
   { href: "/crm/books/expenses", label: "Expenses", icon: Wallet },
-  { href: "/crm/books/bills", label: "Bills and vendors", icon: ScrollText },
-  { href: "/crm/books/accounts", label: "Chart of accounts", icon: ListTree },
-  { href: "/crm/books/journal", label: "Journal and transfers", icon: NotebookPen },
-  { href: "/crm/books/reports", label: "Financial reports", icon: BarChart3 },
+  { href: "/crm/books/bills", label: "Bills & vendors", icon: ScrollText },
+  { href: "/crm/books/accounts", label: "Accounts", icon: ListTree },
+  { href: "/crm/books/journal", label: "Journal", icon: NotebookPen },
+  { href: "/crm/books/reports", label: "Reports", icon: BarChart3 },
 ];
 
 export default function CrmFrame({ children }: { children: ReactNode }) {
@@ -86,10 +86,10 @@ function Inner({ children }: { children: ReactNode }) {
           <Divider />
           {boot?.me.owner && (
             <>
-              <button onClick={() => setBooksOpen((o) => !o)} className={`flex h-10 w-full items-center gap-4 rounded-lg px-2 text-[14px] font-semibold text-[var(--crm-ink)] hover:bg-black/[.04] ${m ? "justify-center px-0" : ""} ${path.startsWith("/crm/books") && m ? "bg-white" : ""}`} title="Bookkeeping">
+              <button onClick={() => setBooksOpen((o) => !o)} className={`flex h-10 w-full items-center gap-4 rounded-lg px-2 text-[14px] font-semibold text-[var(--crm-ink)] hover:bg-[#DCDAD5] ${m ? "justify-center px-0" : ""} ${path.startsWith("/crm/books") && m ? "bg-white" : ""}`} title="Bookkeeping">
                 <BookOpen size={24} strokeWidth={1.5} className="shrink-0 text-[var(--crm-text)]" />{!m && <><span className="flex-1 text-left">Bookkeeping</span><ChevronDown size={15} className={`text-[var(--crm-muted)] transition ${booksOpen ? "rotate-180" : ""}`} /></>}
               </button>
-              {booksOpen && !m && <div className="mb-1 ml-5 border-l border-[var(--crm-line)] pl-2">{BOOKS.map((n) => <NavLink key={n.href} n={n} on={isActive(n)} sub count={n.badge ? boot?.badges[n.badge] : undefined} />)}</div>}
+              {booksOpen && !m && <div className="mb-1 space-y-0.5">{BOOKS.map((n) => <NavLink key={n.href} n={n} on={isActive(n)} sub count={n.badge ? boot?.badges[n.badge] : undefined} />)}</div>}
             </>
           )}
           <NavLink n={{ href: "/crm/pricebook", label: "Pricebook", icon: Tag }} on={path.startsWith("/crm/pricebook")} mini={m} />
@@ -100,24 +100,24 @@ function Inner({ children }: { children: ReactNode }) {
         </>
       )}
       <Divider />
-      <Link href="/" title="Back to the app" className={`flex h-10 items-center gap-4 rounded-lg px-2 text-[14px] font-semibold text-[var(--crm-ink)] hover:bg-black/[.04] ${m ? "justify-center px-0" : ""}`}><ArrowLeft size={24} strokeWidth={1.5} />{!m && "Back to the app"}</Link>
+      <Link href="/" title="Back to the app" className={`flex h-10 items-center gap-4 rounded-lg px-2 text-[14px] font-semibold text-[var(--crm-ink)] hover:bg-[#DCDAD5] ${m ? "justify-center px-0" : ""}`}><ArrowLeft size={24} strokeWidth={1.5} />{!m && "Back to the app"}</Link>
     </nav>
   );
   return (
     <div className="crm-root min-h-screen bg-[var(--crm-shell)]" style={{ ["--crm-accent" as any]: color, ["--crm-side" as any]: mini ? "56px" : "188px" }}>
       <header className="fixed inset-x-0 top-0 z-30 flex h-[60px] items-center gap-2 bg-[var(--crm-shell)] px-3 lg:px-4">
-        <button className="rounded-lg p-2 text-[var(--crm-text)] hover:bg-black/5 lg:hidden" aria-label="Menu" onClick={() => setOpen(true)}><MenuIcon size={20} /></button>
+        <button className="rounded-lg p-2 text-[var(--crm-text)] hover:bg-[#DCDAD5] lg:hidden" aria-label="Menu" onClick={() => setOpen(true)}><MenuIcon size={20} /></button>
         <Brand name={boot?.settings.company.name} logo={boot?.settings.company.logoUrl} />
         <div className="ml-auto flex items-center gap-1.5">
           {!worker && <GlobalSearch />}
           {!worker && <div className="lg:hidden"><CreateMenu compact /></div>}
-          {boot?.me.office && <Link href="/crm/settings" title="Settings" className={`rounded-full p-2 hover:bg-black/5 ${path.startsWith("/crm/settings") ? "bg-white text-[var(--crm-ink)] shadow-sm" : "text-[var(--crm-text)]"}`}><Settings size={19} /></Link>}
+          {boot?.me.office && <Link href="/crm/settings" title="Settings" className={`rounded-full p-2 hover:bg-[#DCDAD5] ${path.startsWith("/crm/settings") ? "bg-white text-[var(--crm-ink)] shadow-sm" : "text-[var(--crm-text)]"}`}><Settings size={19} /></Link>}
           <span title={boot?.me.name} className="crm-accent-bg ml-1 hidden h-8 w-8 items-center justify-center rounded-full text-[13px] font-bold text-white sm:flex">{(boot?.me.name || "?").split(/\s+/).map((x) => x[0]).slice(0, 2).join("").toUpperCase()}</span>
         </div>
       </header>
       <aside className={`fixed bottom-0 left-0 top-[60px] z-20 hidden flex-col bg-[var(--crm-shell)] pt-1 lg:flex ${mini ? "w-14" : "w-[188px]"}`}>
         {nav(mini)}
-        <button onClick={() => { localStorage.setItem("crm:mini", mini ? "0" : "1"); setMini(!mini); }} className="m-2.5 flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] text-[var(--crm-muted)] hover:bg-black/[.04]" title={mini ? "Expand" : "Collapse"}>
+        <button onClick={() => { localStorage.setItem("crm:mini", mini ? "0" : "1"); setMini(!mini); }} className="m-2.5 flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] text-[var(--crm-muted)] hover:bg-[#DCDAD5]" title={mini ? "Expand" : "Collapse"}>
           {mini ? <ChevronsRight size={17} /> : <><ChevronsLeft size={17} /> Collapse</>}
         </button>
       </aside>
@@ -154,9 +154,9 @@ function Brand({ name, logo }: { name?: string; logo?: string }) {
 function NavLink({ n, on, count, mini, sub }: { n: NavItem; on: boolean; count?: number; mini?: boolean; sub?: boolean }) {
   const Icon = n.icon;
   return (
-    <Link href={n.href} title={n.label} className={`relative flex items-center gap-4 rounded-lg px-2 ${sub ? "h-8 text-[14px]" : "h-10 text-[14px]"} ${on ? "bg-white font-bold" : "font-semibold hover:bg-black/[.04]"} text-[var(--crm-ink)] ${mini ? "justify-center px-0" : ""}`}>
+    <Link href={n.href} title={n.label} className={`relative flex items-center gap-4 rounded-lg px-2 ${sub ? "h-8 pl-14 text-[14px]" : "h-10 text-[14px]"} ${on ? "bg-white font-bold" : "font-semibold hover:bg-[#DCDAD5]"} text-[var(--crm-ink)] ${mini ? "justify-center px-0" : ""}`}>
       {!sub && <Icon size={24} strokeWidth={1.5} className="shrink-0 text-[var(--crm-text)]" />}
-      {!mini && <span className="flex-1">{n.label}</span>}
+      {!mini && <span className="min-w-0 flex-1 truncate whitespace-nowrap">{n.label}</span>}
       {!!count && (mini ? <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-rose-600" /> : <span className="rounded-full bg-rose-600 px-1.5 text-[11px] font-bold text-white">{count}</span>)}
     </Link>
   );
@@ -184,7 +184,7 @@ function CreateMenu({ compact, mini }: { compact?: boolean; mini?: boolean }) {
       {compact ? (
         <button onClick={() => setOpen((o) => !o)} aria-label="Create" className="crm-accent-bg flex h-9 w-9 items-center justify-center rounded-full text-white"><Plus size={19} /></button>
       ) : (
-        <button onClick={() => setOpen((o) => !o)} title="Create" className={`flex h-10 w-full items-center gap-4 rounded-lg px-2 text-[14px] font-semibold text-[var(--crm-ink)] hover:bg-black/[.04] ${mini ? "justify-center px-0" : ""} ${open ? "bg-white" : ""}`}>
+        <button onClick={() => setOpen((o) => !o)} title="Create" className={`flex h-10 w-full items-center gap-4 rounded-lg px-2 text-[14px] font-semibold text-[var(--crm-ink)] hover:bg-[#DCDAD5] ${mini ? "justify-center px-0" : ""} ${open ? "bg-white" : ""}`}>
           <span className="mx-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--crm-text)] text-white">{open ? <X size={13} strokeWidth={3} /> : <Plus size={13} strokeWidth={3} />}</span>{!mini && "Create"}
         </button>
       )}
