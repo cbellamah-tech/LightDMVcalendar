@@ -20,11 +20,11 @@ type Part = { s: Settings; set: SetFn; SaveBar: () => JSX.Element };
 
 const NAV: { group: string; items: { id: string; label: string; owner?: boolean }[] }[] = [
   { group: "Business management", items: [
-    { id: "company", label: "Company Settings" }, { id: "products", label: "Products & Services" }, { id: "fields", label: "Custom Fields" },
+    { id: "company", label: "Company Settings" }, { id: "profile", label: "Business Profile" }, { id: "products", label: "Products & Services" }, { id: "fields", label: "Custom Fields" },
     { id: "payments", label: "Payments" }, { id: "books", label: "Bookkeeping", owner: true }, { id: "expenses", label: "Expense Tracking", owner: true }, { id: "automations", label: "Automations" },
   ] },
   { group: "Team organization", items: [
-    { id: "team", label: "Manage Team" }, { id: "activity", label: "Account Activity", owner: true }, { id: "work", label: "Work Settings" }, { id: "schedule", label: "Schedule" },
+    { id: "team", label: "Manage Team" }, { id: "activity", label: "Account Activity", owner: true }, { id: "work", label: "Work Settings" }, { id: "schedule", label: "Schedule" }, { id: "checklists", label: "Checklists" },
   ] },
   { group: "Client communication", items: [
     { id: "hub", label: "Client Hub" }, { id: "messages", label: "Emails & Text Messages" }, { id: "requests", label: "Requests and Bookings" },
@@ -78,6 +78,8 @@ export default function SettingsPage() {
         {tab && <button onClick={() => go("")} className="mb-2 inline-flex items-center gap-1 text-[14px] font-semibold text-[#1D4380] lg:hidden"><ChevronLeft size={15} /> Settings</button>}
         <h1 className="crm-h1 mb-6 text-[36px] font-black leading-10 text-[var(--crm-ink)]">{label === "Company Settings" || !label ? "Company settings" : label}</h1>
         {(tab === "company" || !tab) && <CompanySettings {...P} />}
+        {tab === "profile" && <ProfileSettings {...P} />}
+        {tab === "checklists" && <><p className="mb-4 text-[14px] text-[var(--crm-text)]">Attach custom-built checklists to on-site assessments so that nothing gets missed.</p><ChecklistsCard s={s} set={set} /><SaveBar /></>}
         {tab === "products" && <><p className="mb-3 text-[14px] text-[var(--crm-text)]">Everything you sell, used to fill in quotes, jobs and invoices. The full list with costs and markup is on the <Link className="crm-link" href="/crm/pricebook">Products &amp; Services</Link> page.</p><ItemsSettings /></>}
         {tab === "fields" && <CustomFieldsSettings {...P} />}
         {tab === "payments" && <PaymentsSettings {...P} />}
@@ -123,13 +125,11 @@ function CompanySettings({ s, set, SaveBar }: Part) {
             <Field label="State"><Input value={c.address?.state ?? ""} onValue={(v) => setC({ address: { ...c.address, state: v } })} /></Field>
             <Field label="Zip code"><Input value={c.address?.zip ?? ""} onValue={(v) => setC({ address: { ...c.address, zip: v } })} /></Field>
           </div>
-          <Field label="Logo link" hint="A link to your logo image; it prints on quotes and invoices"><Input value={c.logoUrl ?? ""} onValue={(v) => setC({ logoUrl: v })} /></Field>
-          <Field label="Brand color"><div className="flex gap-2"><input type="color" aria-label="Brand color" value={c.color} onChange={(e) => setC({ color: e.target.value })} className="h-10 w-14 rounded border border-slate-300" /><Input value={c.color} onValue={(v) => setC({ color: v })} /></div></Field>
         </div>
-        <div className="mt-4"><Switch label="Keep company address private" sub="Your address won't show on quotes, invoices or the client hub" checked={!!s.hideAddress} onChange={(v) => set({ hideAddress: v })} /></div>
+        <label className="mt-4 flex items-start gap-2 text-[14px]"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--crm-accent)]" checked={!!s.hideAddress} onChange={(e) => set({ hideAddress: e.target.checked })} /><span><span className="text-[var(--crm-ink)]">Keep address private</span><span className="block text-[12px] text-[var(--crm-muted)]">We won&apos;t show your address to clients in the client hub, email footers or PDFs.</span></span></label>
       </Card>
       <Card title="Business hours">
-        <p className="mb-3 text-[14px] text-[var(--crm-muted)]">Used for online booking and shown to clients in the client hub.</p>
+        <p className="mb-3 text-[14px] text-[var(--crm-text)]">Business hours set your default availability for online booking, team members, and request forms.</p>
         <div className="divide-y divide-slate-100">
           {DAYS.map((d, i) => {
             const h = hours[String(i)];
@@ -141,7 +141,7 @@ function CompanySettings({ s, set, SaveBar }: Part) {
             );
           })}
         </div>
-        <div className="mt-3"><Switch label="Show business hours in the client hub" checked={!!s.showHours} onChange={(v) => set({ showHours: v })} /></div>
+        <div className="mt-3"><Switch label="Show business hours" sub="Display your business hours on the client hub." checked={!!s.showHours} onChange={(v) => set({ showHours: v })} /></div>
       </Card>
       <Card title="Tax settings">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -158,7 +158,7 @@ function CompanySettings({ s, set, SaveBar }: Part) {
               <button aria-label="Remove tax rate" className="text-rose-500" onClick={() => set({ taxRates: s.taxRates.filter((_, k) => k !== i) })}><Trash2 size={15} /></button>
             </div>
           ))}
-          <Btn small onClick={() => set({ taxRates: [...s.taxRates, { id: "", name: "", rate: 0 }] })}><Plus size={14} /> New Tax Rate</Btn>
+          <Btn small onClick={() => set({ taxRates: [...s.taxRates, { id: "", name: "", rate: 0 }] })}><Plus size={14} /> Create Tax Rate</Btn>
         </div>
       </Card>
       <Card title="Regional settings">
@@ -167,6 +167,30 @@ function CompanySettings({ s, set, SaveBar }: Part) {
           <Field label="Date format"><Select value={r.dateFormat || "short"} onValue={(v) => set({ regional: { ...r, dateFormat: v as any } })} options={[{ id: "short", label: "Jan 31, 2027" }, { id: "mdy", label: "01/31/2027" }, { id: "dmy", label: "31/01/2027" }, { id: "ymd", label: "2027-01-31" }]} /></Field>
           <Field label="Time format"><Select value={r.timeFormat || "12"} onValue={(v) => set({ regional: { ...r, timeFormat: v as any } })} options={[{ id: "12", label: "12 hour (1:30pm)" }, { id: "24", label: "24 hour (13:30)" }]} /></Field>
           <Field label="First day of the week"><Select value={String(r.weekStart ?? 0)} onValue={(v) => set({ regional: { ...r, weekStart: Number(v) as 0 | 1 } })} options={[{ id: "0", label: "Sunday" }, { id: "1", label: "Monday" }]} /></Field>
+        </div>
+      </Card>
+      <SaveBar />
+    </div>
+  );
+}
+
+/* ---------- Business profile: logo and brand color (Jobber keeps these apart from company details) ---------- */
+
+function ProfileSettings({ s, set, SaveBar }: Part) {
+  const c = s.company;
+  const setC = (x: Partial<Settings["company"]>) => set({ company: { ...c, ...x } });
+  return (
+    <div className="space-y-5">
+      <Card title="Branding">
+        <p className="mb-4 text-[14px] text-[var(--crm-text)]">Your logo and color show on quotes, invoices, emails, the client hub and your request forms.</p>
+        <div className="grid gap-3">
+          <Field label="Logo link" hint="A link to your logo image (https://...)"><Input value={c.logoUrl ?? ""} onValue={(v) => setC({ logoUrl: v })} /></Field>
+          <div className="flex items-center gap-3"><input type="color" aria-label="Brand color" value={c.color} onChange={(e) => setC({ color: e.target.value })} className="h-12 w-14 cursor-pointer rounded-lg border border-[var(--crm-line)]" /><Field label="Brand color" className="flex-1"><Input value={c.color} onValue={(v) => setC({ color: v })} /></Field></div>
+        </div>
+        <div className="mt-5 flex items-center gap-3 rounded-lg bg-[#F9F8F6] p-4">
+          {c.logoUrl ? <img src={c.logoUrl} alt="" className="h-12 w-12 rounded-lg object-contain" /> : <span className="flex h-12 w-12 items-center justify-center rounded-lg text-[20px] font-bold text-white" style={{ background: c.color }}>{(c.name || "?").slice(0, 1)}</span>}
+          <div><div className="font-bold text-[var(--crm-ink)]">{c.name}</div><div className="text-[13px] text-[var(--crm-muted)]">How your brand shows to clients</div></div>
+          <span className="ml-auto inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold text-white" style={{ background: c.color }}>Approve Quote</span>
         </div>
       </Card>
       <SaveBar />
