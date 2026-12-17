@@ -40,7 +40,7 @@ export function ListHead({ title, actions }: { title: string; actions?: ReactNod
 }
 
 /** "Overview" card listing statuses with colored dots, next to a few figure cards. */
-export function Overview({ statuses, cards }: { statuses: { label: string; tone: string; count: number; href?: string; onClick?: () => void }[]; cards?: ReactNode }) {
+export function Overview({ statuses, cards }: { statuses: { label: string; tone: string; count: number; amount?: string; href?: string; onClick?: () => void }[]; cards?: ReactNode }) {
   return (
     <div className="crm-ov mb-8 grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,340px)_repeat(3,minmax(0,446px))]">
       <div className="min-h-[152px] rounded-lg border border-[var(--crm-line)] bg-white p-4">
@@ -50,7 +50,7 @@ export function Overview({ statuses, cards }: { statuses: { label: string; tone:
             <li key={s.label}>
               <button onClick={s.onClick} className="flex w-full items-center gap-2 text-left text-[12px] leading-[14px] text-[var(--crm-text)] hover:underline">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: DOT[s.tone] || s.tone }} />
-                <span className="flex-1">{s.label} ({s.count})</span>
+                <span className="flex-1">{s.label} ({s.count})</span>{s.amount != null && <span className="tabular-nums">{s.amount}</span>}
               </button>
             </li>
           ))}
@@ -413,3 +413,8 @@ export function CustomFieldInput({ f, value, onChange }: { f: CF; value: string 
 export const liveFields = (fields: CF[] | undefined, entity: string) => (fields ?? []).filter((f) => f.entity === entity && !f.archived && f.label);
 /** How a custom field value reads on a record page. */
 export const customText = (f: CF, v?: string) => (f.type === "bool" ? (v === "yes" ? "Yes" : "No") : v || "");
+
+/** Jobber's default list order: by status (in the given order), newest first within each status. */
+export function statusSort<T>(order: string[], key: (x: T) => string, date: (x: T) => string | undefined) {
+  return (x: T) => { const i = order.indexOf(key(x)); return (i < 0 ? order.length : i) * 1e13 + (4e12 - (Date.parse(date(x) || "") || 0)); };
+}

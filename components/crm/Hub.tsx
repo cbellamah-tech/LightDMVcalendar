@@ -1,5 +1,6 @@
 "use client";
 
+import { FormFields } from "./FormFields";
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { DocPreview } from "./editors";
@@ -202,16 +203,18 @@ function InvoiceView({ d, i, token, back }: { d: any; i: any; token: string; bac
 
 function RequestForm({ d, token, done }: { d: any; token: string; done: () => void }) {
   const [r, setR] = useState<any>({ title: "", details: "", times: [], propertyId: d.client.properties[0]?.id });
+  const [ans, setAns] = useState<Record<string, any>>({});
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-5">
       <div className="mb-3 text-[17px] font-bold">What can we help with?</div>
       <div className="space-y-3">
+        {d.form ? <FormFields form={d.form} value={ans} onChange={setAns} /> : <>
         <Field label="Service"><Input value={r.title} onValue={(v) => setR({ ...r, title: v })} /></Field>
-        <Field label="Details"><Textarea rows={4} value={r.details} onValue={(v) => setR({ ...r, details: v })} /></Field>
+        <Field label="Details"><Textarea rows={4} value={r.details} onValue={(v) => setR({ ...r, details: v })} /></Field></>}
         {d.client.properties.length > 1 && <Field label="Where"><select className="w-full rounded-lg border border-slate-300 px-3 py-2" value={r.propertyId} onChange={(e) => setR({ ...r, propertyId: e.target.value })}>{d.client.properties.map((p: any) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></Field>}
         <Field label="A day that works"><Input type="date" value={r.preferredDate ?? ""} onValue={(v) => setR({ ...r, preferredDate: v })} /></Field>
         <div className="flex flex-wrap gap-4">{["morning", "afternoon", "evening"].map((t) => <Toggle key={t} checked={r.times.includes(t)} onChange={(v) => setR({ ...r, times: v ? [...r.times, t] : r.times.filter((x: string) => x !== t) })} label={t[0].toUpperCase() + t.slice(1)} />)}</div>
-        <Btn kind="primary" onClick={async () => { try { await hub(token, { action: "request", ...r }); toast("Got it. We'll be in touch soon."); done(); } catch (e: any) { toast(e.message, true); } }}>Send request</Btn>
+        <Btn kind="primary" onClick={async () => { try { await hub(token, { action: "request", ...r, ...(d.form ? { formId: d.form.id, answers: ans } : {}) }); toast("Got it. We'll be in touch soon."); done(); } catch (e: any) { toast(e.message, true); } }}>Send request</Btn>
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Archive, ArrowRight, ChevronLeft, Pencil, Plus, Trash2, Zap } from "lucide-react";
 import { Avatar, Btn, Card, delRec, doAct, Field, fmt$, Input, Modal, NumInput, Pill, run, saveRec, Select, Table, Textarea, toast, Toggle, useBoot, call } from "@/components/crm/ui";
 import { Switch } from "@/components/crm/jb";
+import { ChecklistsCard, RequestFormsCard } from "@/components/crm/RequestForms";
 import { TERMS } from "@/lib/crm/money";
 import { MESSAGES, MESSAGE_VARS, messageFor, renderMessage } from "@/lib/crm/messages";
 import type { Automation, CustomField, Item, Member, Settings } from "@/lib/crm/types";
@@ -508,7 +509,9 @@ function RequestSettings({ s, set, SaveBar }: Part) {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   return (
     <div className="space-y-5">
-      <Card title="Online request form">
+      <RequestFormsCard s={s} set={set} />
+      <ChecklistsCard s={s} set={set} />
+      <Card title="Share or embed your request form">
         <Switch label="Accept requests online" sub="Turns on the public form and the Request button in the client hub" checked={h.requestWork} onChange={(v) => set({ hub: { ...h, requestWork: v } })} />
         <div className="mt-4 rounded-xl bg-slate-50 p-4 text-[14px]">
           <div className="font-bold">Share your request form</div>

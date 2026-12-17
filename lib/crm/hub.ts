@@ -35,7 +35,7 @@ export async function hubView(token: string) {
   const done = d.visits.filter((v) => v.clientId === c.id && v.completedAt).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map((v) => ({ id: v.id, title: v.title, date: v.date }));
   const requests = d.requests.filter((r) => r.clientId === c.id && r.status !== "archived").map((r) => ({ id: r.id, num: r.num, title: r.title, createdAt: r.createdAt, status: r.status })).slice(0, 10);
   return {
-    company: s.hideAddress ? { ...s.company, address: undefined } : s.company, hub: s.hub, hours: s.showHours ? s.hours : undefined, cardLimit: s.payments.cardLimit, paymentInstructions: s.paymentInstructions, taxRates: s.taxRates, online: !!(await stripeKey()) && s.hub.payOnline, payments: s.payments,
+    company: s.hideAddress ? { ...s.company, address: undefined } : s.company, hub: s.hub, form: (await import("./forms")).pickForm(s) ?? null, hours: s.showHours ? s.hours : undefined, cardLimit: s.payments.cardLimit, paymentInstructions: s.paymentInstructions, taxRates: s.taxRates, online: !!(await stripeKey()) && s.hub.payOnline, payments: s.payments,
     client: { name: clientName(c), firstName: c.firstName, email: c.email, phone: c.phone, address: addressLine(c.properties[0] || c.billing), properties: c.properties.map((p) => ({ id: p.id, label: addressLine(p) })) },
     quotes, invoices, visits, done, requests,
     balance: r2(invoices.reduce((a, i) => a + (i.view.key === "paid" ? 0 : i.totals.balance), 0)),
@@ -79,8 +79,11 @@ export async function hubAct(token: string, action: string, p: any, origin: stri
     }
     case "request": {
       if (!s.hub.requestWork) throw new Error("Please call us to book work.");
-      const title = String(p.title || "").trim().slice(0, 200) || "New request";
-      const r = await saveRecord("requests", { clientId: c.id, propertyId: c.properties.find((x) => x.id === p.propertyId)?.id || c.properties[0]?.id, title, details: String(p.details || "").slice(0, 4000), preferredDate: p.preferredDate, preferredTimes: p.times, status: "new", fromHub: true, source: "Client hub" } as Partial<WorkRequest>, who);
+      const { pickForm, collectAnswers, answersText } = await import("./forms");
+      const form = p.answers ? pickForm(s, p.formId) : undefined;
+      const answers = collectAnswers(form, p.answers);
+      const title = String(p.title || answers.find((x) => x.a.length <= 120)?.a || "").trim().slice(0, 200) || form?.name || "New request";
+      const r = await saveRecord("requests", { clientId: c.id, propertyId: c.properties.find((x) => x.id === p.propertyId)?.id || c.properties[0]?.id, title, details: String(p.details || answersText(answers)).slice(0, 4000), formId: form?.id, answers, preferredDate: p.preferredDate, preferredTimes: p.times, status: "new", fromHub: true, source: "Client hub" } as Partial<WorkRequest>, who);
       return { ok: true, id: r.id };
     }
     case "pay": return startCheckout(c, p, origin);
@@ -138,16 +141,21 @@ export async function publicRequest(p: any) {
   const last = String(p.lastName || "").trim().slice(0, 80);
   if (!first && !last) throw new Error("Please add your name.");
   if (!email && phone.length < 7) throw new Error("Please add an email or phone number so we can reach you.");
+  const { pickForm, collectAnswers, answersText } = await import("./forms");
+  const form = pickForm(s, p.formId);
+  const answers = collectAnswers(form, p.answers);
+  const firstShort = answers.find((x) => x.a.length <= 120);
   const clients = await list("clients");
   const digits = (x?: string) => (x || "").replace(/\D/g, "").slice(-10);
   let c = clients.find((x) => (email && x.email?.toLowerCase() === email) || (phone && digits(x.phone) === digits(phone) && digits(phone).length === 10));
   const addr = { street1: String(p.street1 || "").slice(0, 200), city: String(p.city || "").slice(0, 100), state: String(p.state || "").slice(0, 40), zip: String(p.zip || "").slice(0, 20) };
+  const isNew = !c;
   if (!c) {
     c = await saveRecord("clients", { firstName: first, lastName: last, email: email || undefined, phone: p.phone, properties: addr.street1 ? [addr as any] : [], tags: [], source: String(p.source || "Website").slice(0, 60) } as Partial<Client>, "Online request form");
   } else if (addr.street1 && !c.properties.some((x) => (x.street1 || "").toLowerCase() === addr.street1.toLowerCase())) {
     c = await saveRecord("clients", { ...c, properties: [...c.properties, addr as any] }, "Online request form");
   }
   const prop = c.properties.find((x) => (x.street1 || "").toLowerCase() === addr.street1.toLowerCase()) || c.properties[0];
-  await saveRecord("requests", { clientId: c.id, propertyId: prop?.id, title: String(p.service || p.title || "Website request").slice(0, 200), details: String(p.details || "").slice(0, 4000), preferredDate: p.preferredDate, preferredTimes: Array.isArray(p.times) ? p.times : [], source: String(p.source || "Website"), status: "new", fromHub: true } as Partial<WorkRequest>, "Online request form");
-  return { ok: true, company: s.company.name };
+  await saveRecord("requests", { clientId: c.id, propertyId: prop?.id, title: String(p.service || p.title || firstShort?.a || form?.name || "Website request").slice(0, 200), details: String(p.details || answersText(answers)).slice(0, 4000), preferredDate: p.preferredDate, preferredTimes: Array.isArray(p.times) ? p.times : [], source: String(p.source || "Website"), status: "new", fromHub: true, formId: form?.id, answers, needsApproval: isNew } as Partial<WorkRequest>, "Online request form");
+  return { ok: true, company: s.company.name, confirmTitle: form?.confirmTitle, confirmBody: form?.confirmBody, confirmUrl: form?.confirmUrl };
 }

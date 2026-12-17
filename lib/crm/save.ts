@@ -73,6 +73,8 @@ export async function saveRecord<K extends Col>(col: K, input: Partial<Collectio
       base.images = arr<string>(base.images).filter((x) => typeof x === "string" && /^(https?:|\/)/.test(x)).slice(0, 10);
       if (base.assessment && !base.assessment.start) base.assessment = null;
       if (base.assessment) base.assessment.assignees = arr(base.assessment.assignees);
+      if (base.assessment) base.assessment.checklist = arr<any>(base.assessment.checklist).filter((x) => x && x.text).map((x) => ({ text: str(x.text, 300), done: !!x.done }));
+      base.answers = arr<any>(base.answers).filter((x) => x && x.q && x.a).map((x) => ({ section: str(x.section, 120), q: str(x.q, 300), a: str(x.a, 4000) }));
       break;
     case "quotes":
     case "jobs":

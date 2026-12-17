@@ -3,12 +3,15 @@
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Btn, doAct, fmt$, fmtDate, Loading, run, SearchBox, StatusPill, Table, useBoot, useView } from "@/components/crm/ui";
-import { DATE_OPTS, downloadCsv, FigureCard, FilterPill, inDate, ListBar, ListHead, MoreBtn, Overview } from "@/components/crm/jb";
+import { DATE_OPTS, downloadCsv, FigureCard, FilterPill, inDate, ListBar, ListHead, MoreBtn, Overview, statusSort } from "@/components/crm/jb";
 
 const STATUS = [
-  { id: "all", label: "All" }, { id: "open", label: "Open (draft, awaiting, past due)" }, { id: "draft", label: "Draft" }, { id: "awaiting", label: "Awaiting payment" },
-  { id: "past_due", label: "Past due" }, { id: "paid", label: "Paid" }, { id: "bad_debt", label: "Bad debt" }, { id: "void", label: "Void" },
+  { id: "all", label: "All" }, { id: "past_due", label: "Awaiting payment: past due" }, { id: "awaiting", label: "Awaiting payment: not yet due" }, { id: "unpaid", label: "Awaiting payment: all" },
+  { id: "draft", label: "Draft" }, { id: "paid", label: "Paid" }, { id: "bad_debt", label: "Bad Debt" }, { id: "void", label: "Voided" },
 ];
+const TITLES: Record<string, string> = { past_due: "Past due", awaiting: "Sent but not due", unpaid: "Unpaid", draft: "Draft", paid: "Paid", bad_debt: "Bad debt", void: "Voided" };
+const ORDER = ["past_due", "awaiting", "draft", "paid", "bad_debt", "void"];
+const bySt = statusSort<any>(ORDER, (i) => i.view.key, (i) => i.dueDate || i.issueDate || i.createdAt);
 
 export default function InvoicesPage() {
   const { boot } = useBoot();
@@ -22,7 +25,7 @@ export default function InvoicesPage() {
   const today = boot?.today ?? "";
   const rows = useMemo(() => (data ?? []).filter((i) => {
     const k = i.view.key;
-    const ok = f === "all" ? true : f === "open" ? ["draft", "awaiting", "past_due"].includes(k) : k === f;
+    const ok = f === "all" ? true : f === "open" ? ["draft", "awaiting", "past_due"].includes(k) : f === "unpaid" ? ["awaiting", "past_due"].includes(k) : k === f;
     return ok && inDate(date, i.issueDate || i.createdAt, today) && (!q || `${i.subject} ${i.clientName} #${i.num} ${i.num}`.toLowerCase().includes(q.toLowerCase()));
   }), [data, f, q, date, today]);
   if (!data || !boot) return <Loading />;
@@ -42,28 +45,29 @@ export default function InvoicesPage() {
         ]} />
       </>} />
       <Overview statuses={[
-        { label: "Past due", tone: "red", count: by("past_due").length, onClick: () => set("past_due") },
-        { label: "Sent but not due", tone: "amber", count: by("awaiting").length, onClick: () => set("awaiting") },
-        { label: "Draft", tone: "gray", count: by("draft").length, onClick: () => set("draft") },
+        { label: "Past due", tone: "red", count: by("past_due").length, amount: fmt$(sum(by("past_due"), "balance"), false), onClick: () => set("past_due") },
+        { label: "Sent but not due", tone: "amber", count: by("awaiting").length, amount: fmt$(sum(by("awaiting"), "balance"), false), onClick: () => set("awaiting") },
+        { label: "Draft", tone: "gray", count: by("draft").length, amount: fmt$(sum(by("draft")), false), onClick: () => set("draft") },
       ]} cards={<>
         <FigureCard title="Past due" sub={`${by("past_due").length} invoices`} value={fmt$(sum(by("past_due"), "balance"))} />
         <FigureCard title="Issued" sub="Past 30 days" value={issued30.length} note={fmt$(sum(issued30), false)} />
         <FigureCard title="Average invoice" sub="Past 30 days" value={fmt$(issued30.length ? sum(issued30) / issued30.length : 0, false)} />
       </>} />
-      <ListBar title={f === "all" ? "All invoices" : `${STATUS.find((s) => s.id === f)?.label} invoices`} count={rows.length}
+      <ListBar title={f === "all" ? "All invoices" : `${TITLES[f] ?? STATUS.find((s) => s.id === f)?.label} invoices`} count={rows.length}
         filters={<>
-          <FilterPill label="Status" value={f} onChange={set} options={STATUS.map((s) => ({ ...s, count: ["all", "open"].includes(s.id) ? undefined : by(s.id).length }))} />
+          <FilterPill label="Status" value={f} onChange={set} options={STATUS.map((s) => ({ ...s, count: s.id === "all" ? undefined : s.id === "unpaid" ? by("past_due").length + by("awaiting").length : by(s.id).length }))} />
           <FilterPill label="Date" value={date} onChange={setDate} options={DATE_OPTS} />
           {sel.size > 0 && <Btn small onClick={sendMany}>Mark {sel.size} as sent</Btn>}
         </>}
         search={<SearchBox value={q} onChange={setQ} placeholder="Search invoices…" />} />
       <div>
-        <Table rows={rows} href={(i) => `/crm/invoices/${i.id}`} empty="No invoices match." initialSort={{ key: "num", dir: -1 }}
+        <Table rows={rows} href={(i) => `/crm/invoices/${i.id}`} empty="No invoices match." initialSort={{ key: "status", dir: 1 }}
           selectable={f === "draft" ? { selected: sel, onChange: setSel } : undefined} columns={[
           { key: "clientName", label: "Client", render: (i) => <b className="font-bold">{i.clientName}</b> },
-          { key: "num", label: "Invoice number", sort: (i) => i.num, render: (i) => <div className="leading-[18px]"><div>#{i.num}</div><div>{i.subject}</div></div> },
+          { key: "num", label: "Invoice number", sort: (i) => i.num, render: (i) => <span>#{i.num}</span> },
           { key: "dueDate", label: "Due date", hideSm: true, render: (i) => fmtDate(i.dueDate) },
-          { key: "status", label: "Status", sort: (i) => i.view.label, render: (i) => <StatusPill v={i.view} /> },
+          { key: "subject", label: "Subject", hideSm: true, render: (i) => <span>{i.subject}</span> },
+          { key: "status", label: "Status", sort: bySt, render: (i) => <StatusPill v={i.view} /> },
           { key: "total", label: "Total", align: "right", sort: (i) => i.total, render: (i) => <b className="font-bold">{fmt$(i.total)}</b> },
           { key: "balance", label: "Balance", align: "right", sort: (i) => i.balance, render: (i) => <span className={i.balance > 0 && i.view.key !== "draft" ? "font-semibold" : "text-[var(--crm-muted)]"}>{fmt$(i.balance)}</span> },
         ]} />

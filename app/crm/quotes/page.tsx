@@ -3,13 +3,15 @@
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Btn, fmt$, fmtDate, Loading, SearchBox, StatusPill, Table, useBoot, useView } from "@/components/crm/ui";
-import { DATE_OPTS, downloadCsv, FigureCard, FilterPill, inDate, ListBar, ListHead, MoreBtn, Overview, Trend } from "@/components/crm/jb";
+import { DATE_OPTS, downloadCsv, FigureCard, FilterPill, inDate, ListBar, ListHead, MoreBtn, Overview, statusSort, Trend } from "@/components/crm/jb";
 import { TemplatesDrawer } from "@/components/crm/Templates";
 
 const STATUS = [
-  { id: "all", label: "All" }, { id: "open", label: "Open (not converted)" }, { id: "draft", label: "Draft" }, { id: "sent", label: "Awaiting response" }, { id: "changes", label: "Changes requested" },
-  { id: "approved", label: "Approved" }, { id: "converted", label: "Converted" }, { id: "expired", label: "Expired" }, { id: "archived", label: "Archived" },
+  { id: "all", label: "All" }, { id: "draft", label: "Draft" }, { id: "sent", label: "Awaiting response" }, { id: "changes", label: "Changes requested" },
+  { id: "approved", label: "Approved" }, { id: "converted", label: "Converted" }, { id: "archived", label: "Archived" }, { id: "expired", label: "Expired" },
 ];
+const ORDER = ["draft", "sent", "expired", "changes", "approved", "converted", "archived"];
+const bySt = statusSort<any>(ORDER, (x) => x.view.key, (x) => x.createdAt);
 
 export default function QuotesPage() {
   const { boot } = useBoot();
@@ -24,7 +26,7 @@ export default function QuotesPage() {
   const today = boot?.today ?? "";
   const rows = useMemo(() => (data ?? []).filter((x) => {
     const k = x.view.key;
-    const ok = f === "all" ? k !== "archived" : f === "open" ? ["draft", "sent", "changes", "approved", "expired"].includes(k) : k === f;
+    const ok = f === "all" ? true : f === "open" ? ["draft", "sent", "changes", "approved", "expired"].includes(k) : k === f;
     return ok && inDate(date, x.createdAt, today) && (sales === "all" || (x.salespersonId || "") === (sales === "none" ? "" : sales))
       && (!q || `${x.title} ${x.clientName} ${x.address} #${x.num} ${x.num}`.toLowerCase().includes(q.toLowerCase()));
   }), [data, f, q, date, sales, today]);
@@ -60,18 +62,18 @@ export default function QuotesPage() {
       </>} />
       <ListBar title={f === "all" ? "All quotes" : `${STATUS.find((s) => s.id === f)?.label} quotes`} count={rows.length}
         filters={<>
-          <FilterPill label="Status" value={f} onChange={set} options={STATUS.map((s) => ({ ...s, count: s.id === "all" || s.id === "open" ? undefined : by(s.id).length }))} />
+          <FilterPill label="Status" value={f} onChange={set} options={STATUS.filter((s) => s.id !== "expired" || by("expired").length).map((s) => ({ ...s, count: s.id === "all" ? undefined : by(s.id).length }))} />
           <FilterPill label="Date" value={date} onChange={setDate} options={DATE_OPTS} />
           <FilterPill label="Salesperson" value={sales} onChange={setSales} options={[{ id: "all", label: "All" }, ...boot.members.map((m) => ({ id: m.id, label: m.name })), { id: "none", label: "Nobody" }]} />
         </>}
         search={<SearchBox value={q} onChange={setQ} placeholder="Search quotes…" />} />
       <div>
-        <Table rows={rows} href={(x) => `/crm/quotes/${x.id}`} empty="No quotes match." initialSort={{ key: "num", dir: -1 }} columns={[
+        <Table rows={rows} href={(x) => `/crm/quotes/${x.id}`} empty="No quotes match." initialSort={{ key: "status", dir: 1 }} columns={[
           { key: "clientName", label: "Client", render: (x) => <b className="font-bold">{x.clientName}</b> },
           { key: "num", label: "Quote number", sort: (x) => x.num, render: (x) => <div className="leading-[18px]"><div>#{x.num}</div><div>{x.title}</div></div> },
           { key: "address", label: "Property", hideSm: true, render: (x) => <span>{x.address}</span> },
           { key: "createdAt", label: "Created", hideSm: true, render: (x) => fmtDate(x.createdAt.slice(0, 10)) },
-          { key: "status", label: "Status", sort: (x) => x.view.label, render: (x) => <StatusPill v={x.view} /> },
+          { key: "status", label: "Status", sort: bySt, render: (x) => <StatusPill v={x.view} /> },
           { key: "total", label: "Total", align: "right", sort: (x) => x.total, render: (x) => <b className="font-bold">{fmt$(x.total)}</b> },
         ]} />
       </div>

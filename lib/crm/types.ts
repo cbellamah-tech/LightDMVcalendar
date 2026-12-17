@@ -67,7 +67,7 @@ export type WorkRequest = {
   preferredDate?: string;         // yyyy-mm-dd
   altDate?: string;
   preferredTimes?: string[];      // "morning" | "afternoon" | "evening" | "any"
-  assessment?: { start: string; end?: string; assignees: string[]; notes?: string; completedAt?: string } | null;
+  assessment?: { start: string; end?: string; assignees: string[]; notes?: string; completedAt?: string; checklistName?: string; checklist?: { text: string; done?: boolean }[] } | null;
   status: RequestStatus;
   quoteId?: string;
   jobId?: string;
@@ -76,9 +76,23 @@ export type WorkRequest = {
   salespersonId?: string;
   notes?: string;                 // internal only
   fromHub?: boolean;
+  formId?: string;                // the request form it was filled in on (Settings > Requests and bookings)
+  answers?: FormAnswer[];         // the form's questions and what was answered
+  needsApproval?: boolean;        // came in online from someone new: approve before working it
   createdAt: string;
   updatedAt?: string;
 };
+
+export type FormQuestionType = "text" | "paragraph" | "dropdown" | "choice" | "checkboxes" | "number" | "date";
+export type FormQuestion = { id: string; label: string; type: FormQuestionType; options?: string[]; required?: boolean };
+export type FormSection = { id: string; title: string; questions: FormQuestion[] };
+export type RequestForm = {
+  id: string; name: string; sections: FormSection[];
+  askAddress?: boolean; askAvailability?: boolean; askSource?: boolean;
+  confirmTitle?: string; confirmBody?: string; confirmUrl?: string;
+};
+export type FormAnswer = { section?: string; q: string; a: string };
+export type Checklist = { id: string; name: string; items: string[] };
 
 export type QuoteStatus = "draft" | "sent" | "changes" | "approved" | "converted" | "archived";
 export type Quote = {
@@ -461,6 +475,9 @@ export type Settings = {
   booksStarted?: string;          // yyyy-mm-dd
   sampleData?: boolean;
   onboarded?: boolean;
+  requestForms?: RequestForm[];   // Settings > Requests and bookings: online and office request forms
+  requestFormDefault?: string;    // the form /book and New Request start with
+  checklists?: Checklist[];       // checklists for on-site assessments
 };
 
 export type CollectionMap = {

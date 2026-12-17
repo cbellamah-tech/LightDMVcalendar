@@ -25,6 +25,16 @@ export const DEFAULT_SETTINGS: Settings = {
   work: { quoteReminder: true, arrivalWindow: 0, arrivalStyle: "after", visitTitle: "", invoiceSubjectFromTitle: true, invoiceSubject: "For Services Rendered", statementSort: "new" },
   daySheet: { map: true, notes: true },
   messages: {},
+  requestForms: [{
+    id: "rf_default", name: "Request form", askAddress: true, askAvailability: true, askSource: true,
+    sections: [{ id: "sc_service", title: "Service details", questions: [
+      { id: "q_need", label: "What do you need?", type: "text", required: true },
+      { id: "q_details", label: "Please provide as much information as you can", type: "paragraph" },
+    ] }],
+    confirmTitle: "Request received", confirmBody: "Thanks! We got your request and will be in touch shortly.",
+  }],
+  requestFormDefault: "rf_default",
+  checklists: [],
   automations: [
     { id: "au_qf1", kind: "quote_followup", days: 2, active: true },
     { id: "au_qf2", kind: "quote_followup", days: 6, active: true },

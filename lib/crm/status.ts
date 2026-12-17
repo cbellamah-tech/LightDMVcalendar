@@ -56,8 +56,9 @@ export function requestStatus(r: WorkRequest, today = todayYmd()): StatusView {
     const d = r.assessment.start.slice(0, 10);
     if (d < today) return { key: "overdue", label: "Overdue", tone: "red" };
     if (d === today) return { key: "today", label: "Today", tone: "blue" };
-    return { key: "upcoming", label: "Assessment scheduled", tone: "blue" };
+    return { key: "upcoming", label: "Upcoming", tone: "blue" };
   }
+  if (r.needsApproval) return { key: "approval", label: "Needs approval", tone: "amber" };
   return { key: "new", label: "New", tone: "amber" };
 }
 

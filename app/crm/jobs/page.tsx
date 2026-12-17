@@ -3,12 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Btn, doAct, fmt$, fmtDate, Loading, run, SearchBox, StatusPill, Table, useBoot, useView, view } from "@/components/crm/ui";
-import { DATE_OPTS, downloadCsv, FigureCard, FilterPill, inDate, ListBar, ListHead, MoreBtn, Overview } from "@/components/crm/jb";
+import { DATE_OPTS, downloadCsv, FigureCard, FilterPill, inDate, ListBar, ListHead, MoreBtn, Overview, statusSort } from "@/components/crm/jb";
 
 const STATUS = [
-  { id: "all", label: "All" }, { id: "active", label: "Active (not closed)" }, { id: "requires_invoicing", label: "Requires invoicing" }, { id: "action_required", label: "Action required" },
-  { id: "late", label: "Late" }, { id: "today", label: "Today" }, { id: "upcoming", label: "Upcoming" }, { id: "unscheduled", label: "Unscheduled" }, { id: "completed", label: "Completed" }, { id: "archived", label: "Archived" },
+  { id: "all", label: "All" }, { id: "late", label: "Late" }, { id: "requires_invoicing", label: "Requires Invoicing" }, { id: "action_required", label: "Action Required" },
+  { id: "unscheduled", label: "Unscheduled" }, { id: "active", label: "Active" }, { id: "today", label: "Today" }, { id: "upcoming", label: "Upcoming" }, { id: "completed", label: "Completed" }, { id: "archived", label: "Archived" },
 ];
+const ORDER = ["late", "requires_invoicing", "action_required", "unscheduled", "today", "upcoming", "completed", "archived"];
+const bySt = statusSort<any>(ORDER, (j) => j.view.key, (j) => j.startDate || j.createdAt);
 
 export default function JobsPage() {
   const { boot } = useBoot();
@@ -70,12 +72,12 @@ export default function JobsPage() {
         </>}
         search={<SearchBox value={q} onChange={setQ} placeholder="Search jobs…" />} />
       <div>
-        <Table rows={rows} href={(j) => `/crm/jobs/${j.id}`} selectable={f === "requires_invoicing" ? { selected: sel, onChange: setSel } : undefined} empty="No jobs match." initialSort={{ key: "num", dir: -1 }} columns={[
+        <Table rows={rows} href={(j) => `/crm/jobs/${j.id}`} selectable={f === "requires_invoicing" ? { selected: sel, onChange: setSel } : undefined} empty="No jobs match." initialSort={{ key: "status", dir: 1 }} columns={[
           { key: "clientName", label: "Client", render: (j) => <b className="font-bold">{j.clientName}</b> },
           { key: "num", label: "Job number", sort: (j) => j.num, render: (j) => <div className="leading-[18px]"><div>#{j.num}</div><div>{j.title}</div></div> },
           { key: "address", label: "Property", hideSm: true, render: (j) => <span>{j.address}</span> },
           { key: "nextVisit", label: "Schedule", hideSm: true, sort: (j) => j.nextVisit || "9", render: (j) => j.nextVisit ? <span>{fmtDate(j.nextVisit)}<span className="block text-[12px] text-[var(--crm-muted)]">{j.kind === "recurring" ? `Recurring · ${j.doneCount}/${j.visitCount} visits` : `${j.visitCount} visit${j.visitCount === 1 ? "" : "s"}`}</span></span> : <span className="text-[var(--crm-muted)]">{j.visitCount ? "All visits done" : "Not scheduled"}</span> },
-          { key: "status", label: "Status", sort: (j) => j.view.label, render: (j) => <StatusPill v={j.view} /> },
+          { key: "status", label: "Status", sort: bySt, render: (j) => <StatusPill v={j.view} /> },
           { key: "total", label: "Total", align: "right", sort: (j) => j.total, render: (j) => <b className="font-bold">{fmt$(j.total)}</b> },
         ]} />
       </div>
