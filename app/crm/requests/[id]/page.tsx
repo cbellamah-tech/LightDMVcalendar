@@ -186,7 +186,7 @@ export default function RequestPage() {
 
 function AssessFields({ a, onChange }: { a: any; onChange: (a: any) => void }) {
   const { boot } = useBoot();
-  const lists = boot?.settings.checklists ?? [];
+  const lists = (boot?.settings.checklists ?? []).filter((l) => l.useFor !== "job");
   return (
     <div className="mt-3 grid gap-3 sm:grid-cols-3">
       <Float label="Date"><input type="date" className={inputCls} value={a.start.slice(0, 10)} onChange={(e) => onChange({ ...a, start: `${e.target.value}T${a.start.slice(11, 16) || "09:00"}`, end: a.end ? `${e.target.value}T${a.end.slice(11, 16)}` : undefined })} /></Float>

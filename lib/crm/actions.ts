@@ -159,6 +159,11 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
     }
     case "visit.complete": {
       const v = await need<any>("visits", p.id);
+      if (!p.undo && v.jobId) {
+        const job = await get<any>("jobs", v.jobId);
+        const left = (job?.checklist ?? []).filter((c: any) => c.required && !c.done);
+        if (left.length) throw new Error(`Finish the required checklist first: ${left.map((c: any) => c.text).slice(0, 3).join(", ")}${left.length > 3 ? ` and ${left.length - 3} more` : ""}.`);
+      }
       await put("visits", { ...v, completedAt: p.undo ? undefined : nowIso(), completedBy: p.undo ? undefined : ctx.who, notes: p.notes ?? v.notes });
       if (v.jobId && !p.undo) {
         const j = await get("jobs", v.jobId);
@@ -373,6 +378,22 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
     case "route.importLedger": {
       if (!ctx.owner) throw new Error("Only an owner can import the ledger.");
       return (await import("./ledgerImport")).importLedger(Number(p.year) || new Date().getFullYear(), ctx.who);
+    }
+    case "payroll.week":
+    case "payroll.post":
+    case "payroll.unpost":
+      if (!/^\d{4}-\d\d-\d\d$/.test(String(p.week))) throw new Error("Pick a week.");
+      if (action === "payroll.week") return (await import("./payroll")).payWeek(String(p.week));
+      if (action === "payroll.post") return (await import("./payroll")).postWeek(String(p.week), ctx.who, p.accountId);
+      return (await import("./payroll")).unpostWeek(String(p.week));
+    case "job.addChecklist": {
+      const j = await need<any>("jobs", p.id);
+      const s = await getSettings();
+      const list = (s.checklists ?? []).find((c) => c.id === p.checklistId);
+      if (!list) throw new Error("That checklist no longer exists.");
+      const { checklistFrom } = await import("./save");
+      await put("jobs", { ...j, checklist: [...(j.checklist ?? []), ...checklistFrom(list)], checklistName: j.checklistName || list.name, updatedAt: nowIso() });
+      return { ok: true };
     }
     case "client.star": {
       const c = await need<Client>("clients", p.id);

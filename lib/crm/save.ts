@@ -12,6 +12,9 @@ const str = (v: unknown, max = 5000) => (typeof v === "string" ? v.slice(0, max)
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
+export const checklistFrom = (c: { items: string[]; required?: boolean[]; photo?: boolean[] }) =>
+  c.items.map((text, i) => ({ id: newId("ck_"), text, done: false, required: c.required?.[i] || undefined, photo: c.photo?.[i] || undefined }));
+
 export function cleanItems(items: unknown): LineItem[] {
   return arr<Partial<LineItem>>(items).filter((l) => l && (str(l.name) || num(l.unitPrice) || str(l.description))).map((l) => ({
     id: str(l.id) || newId("li_"),
@@ -102,6 +105,13 @@ export async function saveRecord<K extends Col>(col: K, input: Partial<Collectio
         base.billing = base.billing || "on_close";
         base.checklist = arr<any>(base.checklist).filter((c) => c && c.text).map((c) => ({ id: c.id || newId("ck_"), text: String(c.text).slice(0, 300), done: !!c.done, required: !!c.required || undefined, photo: !!c.photo || undefined, photoIds: Array.isArray(c.photoIds) ? c.photoIds.filter((x: unknown) => typeof x === "string").slice(0, 50) : undefined, doneBy: str(c.doneBy, 120), doneAt: str(c.doneAt, 40) }));
         if (base.kind === "one_off") base.recurrence = null;
+        // A new job picks up the company's auto-add checklist (Settings > Checklists), if any fits its title.
+        if (isNew && !base.checklist.length) {
+          const title = String(base.title || "").toLowerCase();
+          const auto = (settings.checklists ?? []).find((c) => c.autoAdd && c.useFor !== "assessment" && c.matchTitle && title.includes(c.matchTitle.toLowerCase()))
+            || (settings.checklists ?? []).find((c) => c.autoAdd && c.useFor !== "assessment" && !c.matchTitle);
+          if (auto) { base.checklist = checklistFrom(auto); base.checklistName = auto.name; }
+        }
       }
       if (col === "invoices") {
         base.subject = str(base.subject, 300) || "For services rendered";

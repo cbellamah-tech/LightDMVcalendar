@@ -18,7 +18,7 @@ export const maxDuration = 60;
 
 const OWNER_ONLY = /^(settings|sample|wipe|import)\.|^stripe\.(connect|disconnect|refund)$/;
 // Bookkeeping actions: owners, or anyone given Bookkeeping "View and edit" (an accountant login).
-const BOOKS_ACT = /^(bank|rec|deposit|bill)\./;
+const BOOKS_ACT = /^(bank|rec|deposit|bill|payroll)\./;
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));

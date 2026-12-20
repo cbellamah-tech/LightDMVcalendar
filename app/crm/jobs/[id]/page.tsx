@@ -146,6 +146,7 @@ export default function JobPage() {
   const sales = boot.members.find((m) => m.id === j.salespersonId);
   const deposits = data.deposits.filter((p: any) => p.status !== "failed");
   const depTotal = deposits.reduce((a: number, p: any) => a + p.amount, 0);
+  const jobLists = (s.checklists ?? []).filter((x: any) => x.useFor === "job" || x.useFor === "both");
   const hubLink = async () => { const r: any = await run(() => doAct("client.hubLink", { id: j.clientId })); return r?.link || ""; };
   const compose = async (kind: "followup" | "booking") => {
     const link = await hubLink();
@@ -261,9 +262,10 @@ export default function JobPage() {
             )}
           </Section>
 
-          {(j.checklist ?? []).length > 0 && (
-            <Section title="Checklist">
-              <div className="space-y-1.5">{j.checklist.map((x: any) => <div key={x.id}><Toggle checked={!!x.done} onChange={async (v) => { await run(() => doAct("job.checklist", { id: j.id, itemId: x.id, done: v })); reload(); }} label={x.text} /></div>)}</div>
+          {((j.checklist ?? []).length > 0 || jobLists.length > 0) && (
+            <Section title={j.checklistName ? `Checklist: ${j.checklistName}` : "Checklist"} actions={jobLists.length > 0 ? <select aria-label="Add a checklist" className="h-10 rounded-lg border border-[#CFD3DA] bg-white px-3 text-[14px] font-semibold" value="" onChange={async (e) => { if (e.target.value && (await run(() => doAct("job.addChecklist", { id: j.id, checklistId: e.target.value })))) reload(); }}><option value="">Add a checklist</option>{jobLists.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select> : undefined}>
+              {(j.checklist ?? []).length === 0 ? <div className="text-[14px] text-[var(--crm-muted)]">No checklist on this job. Crews tick checklist items off in the app.</div> :
+              <div className="space-y-1.5">{j.checklist.map((x: any) => <div key={x.id} className="flex items-center gap-2"><Toggle checked={!!x.done} onChange={async (v) => { await run(() => doAct("job.checklist", { id: j.id, itemId: x.id, done: v })); reload(); }} label={<span>{x.text}{x.required && <span className="ml-1.5 text-[12px] font-bold text-[#D24232]">Required</span>}{x.photo && <span className="ml-1.5 text-[12px] font-semibold text-[var(--crm-muted)]">Photo{x.photoIds?.length ? ` (${x.photoIds.length})` : ""}</span>}{x.doneBy && x.done && <span className="ml-1.5 text-[12px] text-[var(--crm-muted)]">· {x.doneBy}</span>}</span>} /></div>)}</div>}
             </Section>
           )}
         </div>

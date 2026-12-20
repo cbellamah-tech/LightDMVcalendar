@@ -102,7 +102,7 @@ export type RequestForm = {
 export type FormAnswer = { section?: string; q: string; a: string };
 /** A company-made checklist (Settings > Checklists). Items can be required (the visit can't be marked done
     without them) or ask for a photo. useFor picks where it's offered: assessments, jobs, or both. */
-export type Checklist = { id: string; name: string; items: string[]; required?: boolean[]; photo?: boolean[]; useFor?: "assessment" | "job" | "both"; autoAdd?: boolean };
+export type Checklist = { id: string; name: string; items: string[]; required?: boolean[]; photo?: boolean[]; useFor?: "assessment" | "job" | "both"; autoAdd?: boolean; matchTitle?: string };
 
 export type QuoteStatus = "draft" | "sent" | "changes" | "approved" | "converted" | "archived";
 export type Quote = {

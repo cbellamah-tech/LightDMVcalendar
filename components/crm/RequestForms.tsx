@@ -118,33 +118,54 @@ function FormEditor({ form, onCancel, onSave }: { form: RequestForm; onCancel: (
   );
 }
 
+/** Company checklists (Settings > Checklists). Each item can be required (a visit can't be completed until it's
+    ticked) and can ask for a photo. A list can be used on assessments, jobs or both, and can add itself to new
+    jobs, optionally only when the job title has a word in it (like "takedown"). */
 export function ChecklistsCard({ s, set }: { s: Settings; set: (p: Partial<Settings>) => void }) {
   const lists = s.checklists ?? [];
+  type Row = { text: string; required: boolean; photo: boolean };
   const [edit, setEdit] = useState<Checklist | null>(null);
-  const [text, setText] = useState("");
-  const open = (c: Checklist) => { setEdit(c); setText(c.items.join("\n")); };
+  const [rows, setRows] = useState<Row[]>([]);
+  const open = (c: Checklist) => { setEdit(c); setRows([...c.items.map((t, i) => ({ text: t, required: !!c.required?.[i], photo: !!c.photo?.[i] })), { text: "", required: false, photo: false }]); };
+  const setRow = (i: number, p: Partial<Row>) => { const n = rows.map((r, k) => (k === i ? { ...r, ...p } : r)); if (i === n.length - 1 && n[i].text) n.push({ text: "", required: false, photo: false }); setRows(n); };
   const save = () => {
     if (!edit) return;
-    const c = { ...edit, name: edit.name.trim() || "Checklist", items: text.split("\n").map((x) => x.trim()).filter(Boolean) };
-    if (!c.items.length) { toast("Add at least one item."); return; }
+    const keep = rows.filter((r) => r.text.trim());
+    if (!keep.length) { toast("Add at least one item."); return; }
+    const c: Checklist = { ...edit, name: edit.name.trim() || "Checklist", items: keep.map((r) => r.text.trim()), required: keep.map((r) => r.required), photo: keep.map((r) => r.photo), useFor: edit.useFor || "assessment", matchTitle: edit.matchTitle?.trim() || undefined };
     set({ checklists: lists.some((x) => x.id === c.id) ? lists.map((x) => (x.id === c.id ? c : x)) : [...lists, c] });
     setEdit(null);
   };
+  const USE = { assessment: "Assessments", job: "Jobs", both: "Assessments and jobs" };
   return (
-    <Card title="Checklists" actions={<Btn small onClick={() => open({ id: uid("ck_"), name: "", items: [] })}><Plus size={16} />New Checklist</Btn>}>
-      <p className="mb-2 text-[14px] text-[var(--crm-text)]">Attach custom-built checklists to on-site assessments so that nothing gets missed.</p>
+    <Card title="Checklists" actions={<Btn small onClick={() => open({ id: uid("ck_"), name: "", items: [], useFor: "job" })}><Plus size={16} />New Checklist</Btn>}>
+      <p className="mb-2 text-[14px] text-[var(--crm-text)]">Your own checklists for assessments and for crews on jobs. Crews tick them off in the app; required items must be done before a visit can be completed. Checklists are optional.</p>
       {lists.length > 0 && <ul className="divide-y divide-[var(--crm-line)]">{lists.map((c) => (
         <li key={c.id} className="flex items-center gap-3 py-3 text-[14px]">
-          <button className="min-w-0 flex-1 text-left font-bold text-[var(--crm-ink)] hover:underline" onClick={() => open(c)}>{c.name}</button>
-          <span className="text-[var(--crm-muted)]">{c.items.length} items</span>
+          <button className="min-w-0 flex-1 text-left hover:underline" onClick={() => open(c)}><span className="font-bold text-[var(--crm-ink)]">{c.name}</span><span className="block text-[12px] text-[var(--crm-muted)]">{USE[c.useFor || "assessment"]}{c.autoAdd ? ` · added to new jobs${c.matchTitle ? ` with "${c.matchTitle}" in the title` : ""}` : ""}</span></button>
+          <span className="text-[var(--crm-muted)]">{c.items.length} items{c.required?.some(Boolean) ? `, ${c.required.filter(Boolean).length} required` : ""}</span>
           <Btn small onClick={() => open(c)}>Edit</Btn>
           <button aria-label={`Delete ${c.name}`} className="rounded-lg p-2 text-[#D24232] hover:bg-[#FAECEA]" onClick={() => { if (confirm(`Delete the checklist "${c.name}"?`)) set({ checklists: lists.filter((x) => x.id !== c.id) }); }}><Trash2 size={16} /></button>
         </li>
       ))}</ul>}
       <Modal open={!!edit} onClose={() => setEdit(null)} title="Checklist" footer={<><Btn onClick={() => setEdit(null)}>Cancel</Btn><Btn kind="primary" onClick={save}>Done</Btn></>}>
-        {edit && <div className="space-y-3 text-[14px]">
-          <label className="block"><div className="mb-1 font-semibold">Name</div><Input value={edit.name} onValue={(v) => setEdit({ ...edit, name: v })} aria-label="Checklist name" placeholder="Roofline walk-around" /></label>
-          <label className="block"><div className="mb-1 font-semibold">Items, one per line</div><Textarea rows={8} value={text} onValue={setText} aria-label="Checklist items" placeholder={"Measure the roofline\nCheck outlets and timers\nPhoto of the front of the house"} /></label>
+        {edit && <div className="space-y-4 text-[14px]">
+          <label className="block"><div className="mb-1 font-semibold">Name</div><Input value={edit.name} onValue={(v) => setEdit({ ...edit, name: v })} aria-label="Checklist name" placeholder="Install day" /></label>
+          <div>
+            <div className="mb-1 flex items-center gap-2 font-semibold"><span className="flex-1">Items</span><span className="w-16 text-center text-[12px]">Required</span><span className="w-14 text-center text-[12px]">Photo</span></div>
+            <div className="space-y-1.5">{rows.map((r, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <Input className="flex-1" value={r.text} onValue={(v) => setRow(i, { text: v })} placeholder={i === 0 ? "Photo of the house on arrival" : "Add an item"} aria-label={`Item ${i + 1}`} />
+                <span className="flex w-16 justify-center"><input type="checkbox" className="h-5 w-5" aria-label="Required" checked={r.required} disabled={!r.text} onChange={(e) => setRow(i, { required: e.target.checked })} /></span>
+                <span className="flex w-14 justify-center"><input type="checkbox" className="h-5 w-5" aria-label="Needs a photo" checked={r.photo} disabled={!r.text} onChange={(e) => setRow(i, { photo: e.target.checked })} /></span>
+              </div>
+            ))}</div>
+          </div>
+          <label className="block"><div className="mb-1 font-semibold">Use on</div><select className="w-full rounded-lg border border-slate-300 px-3 py-2.5" value={edit.useFor || "assessment"} onChange={(e) => setEdit({ ...edit, useFor: e.target.value as any })}><option value="job">Jobs (crews)</option><option value="assessment">Assessments</option><option value="both">Both</option></select></label>
+          {edit.useFor !== "assessment" && <div className="space-y-2">
+            <Toggle checked={!!edit.autoAdd} onChange={(v) => setEdit({ ...edit, autoAdd: v })} label="Add to new jobs automatically" />
+            {edit.autoAdd && <label className="block"><div className="mb-1 text-[13px] font-semibold">Only when the job title has (optional)</div><Input value={edit.matchTitle ?? ""} onValue={(v) => setEdit({ ...edit, matchTitle: v })} placeholder="takedown" /></label>}
+          </div>}
         </div>}
       </Modal>
     </Card>

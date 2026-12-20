@@ -19,7 +19,7 @@ export default function Timesheets() {
   const rows = data.filter((x) => !who || x.memberId === who);
   return (
     <div>
-      <PageHead title="Timesheets" sub="Clock in from My work, or add time here or on a job. Labor cost feeds job costing." actions={<><Btn href="/crm/work">My time clock</Btn><Btn kind="primary" onClick={() => setOpen(true)}>Add time</Btn></>} />
+      <PageHead title="Timesheets" sub="Clock in from My work, or add time here or on a job. Labor cost feeds job costing." actions={<>{(boot!.me.owner || (boot!.me.perms?.books ?? 0) >= 1) && <Btn href="/crm/timesheets/pay">Crew Pay</Btn>}<Btn href="/crm/work">My time clock</Btn><Btn kind="primary" onClick={() => setOpen(true)}>Add time</Btn></>} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Btn small onClick={() => setWeek(addDays(week, -7))}>←</Btn>
         <div className="text-[15px] font-bold">Week of {fmtDate(week, true)}</div>
