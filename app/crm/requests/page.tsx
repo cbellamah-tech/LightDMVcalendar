@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { BulkBar } from "@/components/crm/Bulk";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Btn, fmtDate, Loading, SearchBox, StatusPill, Table, useBoot, useView } from "@/components/crm/ui";
+import { Btn, Loading, SearchBox, StatusPill, Table, delRec, doAct, fmtDate, saveRec, useBoot, useView } from "@/components/crm/ui";
 import { DATE_OPTS, downloadCsv, FigureCard, FilterPill, inDate, ListBar, ListHead, MoreBtn, Overview, statusSort } from "@/components/crm/jb";
 
 const STATUS = [
@@ -14,7 +15,8 @@ const bySt = statusSort<any>(ORDER, (r) => r.view.key, (r) => r.createdAt);
 
 export default function RequestsPage() {
   const { boot } = useBoot();
-  const { data } = useView<any[]>("requests");
+  const { data, reload } = useView<any[]>("requests");
+  const [pick, setPick] = useState<Set<string>>(new Set());
   const sp = useSearchParams();
   const router = useRouter();
   const [f, setF] = useState(sp.get("f") || "all");
@@ -64,7 +66,11 @@ export default function RequestsPage() {
         </>}
         search={<SearchBox value={q} onChange={setQ} placeholder="Search requests…" />} />
       <div>
-        <Table rows={rows} href={(r) => `/crm/requests/${r.id}`} empty="No requests match." initialSort={{ key: "status", dir: 1 }} columns={[
+        <BulkBar noun="request" selected={pick} onClear={() => setPick(new Set())} onDone={reload} ops={[
+          { label: "Archive", run: (id) => saveRec("requests", { id, status: "archived", needsApproval: false }) },
+          { label: "Delete", danger: true, confirm: "Delete {n} requests? This can't be undone.", run: (id) => delRec("requests", id) },
+        ]} />
+        <Table selectable={{ selected: pick, onChange: setPick }} rows={rows} href={(r) => `/crm/requests/${r.id}`} empty="No requests match." initialSort={{ key: "status", dir: 1 }} columns={[
           { key: "clientName", label: "Client", render: (r) => <b className="font-bold">{r.clientName}</b> },
           { key: "title", label: "Title", render: (r) => <div><div>{r.title}</div>{r.source && <div className="text-[12px] text-[var(--crm-muted)]">{r.source}</div>}</div> },
           { key: "address", label: "Property", hideSm: true, render: (r) => <span>{r.address}</span> },

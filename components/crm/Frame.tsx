@@ -45,6 +45,8 @@ export default function CrmFrame({ children }: { children: ReactNode }) {
 
 function Inner({ children }: { children: ReactNode }) {
   const { boot } = useBoot();
+  const AREA_OF: Record<string, string> = { "/crm/schedule": "jobs", "/crm/clients": "clients", "/crm/requests": "requests", "/crm/quotes": "quotes", "/crm/jobs": "jobs", "/crm/invoices": "invoices", "/crm/payments": "payments", "/crm/reports": "reports" };
+  const see = (href: string) => !!boot?.me.owner || !AREA_OF[href] || (boot?.me.perms?.[AREA_OF[href]] ?? 1) > 0 || (href === "/crm/reports" && (boot?.me.perms?.books ?? 0) > 0);
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [mini, setMini] = useState(false);
@@ -80,11 +82,11 @@ function Inner({ children }: { children: ReactNode }) {
       ) : (
         <>
           <CreateMenu mini={m} />
-          {TOP.map((n) => <NavLink key={n.href} n={n} on={isActive(n)} mini={m} />)}
+          {TOP.filter((n) => see(n.href)).map((n) => <NavLink key={n.href} n={n} on={isActive(n)} mini={m} />)}
           <Divider />
-          {WORK.map((n) => <NavLink key={n.href} n={n} on={isActive(n)} mini={m} count={n.badge ? boot?.badges[n.badge] : undefined} />)}
+          {WORK.filter((n) => see(n.href)).map((n) => <NavLink key={n.href} n={n} on={isActive(n)} mini={m} count={n.badge ? boot?.badges[n.badge] : undefined} />)}
           <Divider />
-          {boot?.me.owner && (
+          {(boot?.me.owner || (boot?.me.perms?.books ?? 0) > 0) && (
             <>
               <button onClick={() => setBooksOpen((o) => !o)} className={`flex h-10 w-full items-center gap-4 rounded-lg px-2 text-[14px] font-semibold text-[var(--crm-ink)] hover:bg-[#DCDAD5] ${m ? "justify-center px-0" : ""} ${path.startsWith("/crm/books") && m ? "bg-white" : ""}`} title="Bookkeeping">
                 <BookOpen size={24} strokeWidth={1.5} className="shrink-0 text-[var(--crm-text)]" />{!m && <><span className="flex-1 text-left">Bookkeeping</span><ChevronDown size={15} className={`text-[var(--crm-muted)] transition ${booksOpen ? "rotate-180" : ""}`} /></>}
@@ -92,9 +94,9 @@ function Inner({ children }: { children: ReactNode }) {
               {booksOpen && !m && <div className="mb-1 space-y-0.5">{BOOKS.map((n) => <NavLink key={n.href} n={n} on={isActive(n)} sub count={n.badge ? boot?.badges[n.badge] : undefined} />)}</div>}
             </>
           )}
-          <NavLink n={{ href: "/crm/pricebook", label: "Pricebook", icon: Tag }} on={path.startsWith("/crm/pricebook")} mini={m} />
-          <NavLink n={{ href: "/crm/reports", label: "Reports", icon: BarChart3 }} on={path.startsWith("/crm/reports")} mini={m} />
-          {boot?.me.owner && <NavLink n={{ href: "/crm/books/expenses", label: "Expenses", icon: Wallet }} on={false} mini={m} />}
+          {see("/crm/quotes") && <NavLink n={{ href: "/crm/pricebook", label: "Pricebook", icon: Tag }} on={path.startsWith("/crm/pricebook")} mini={m} />}
+          {(see("/crm/reports")) && <NavLink n={{ href: "/crm/reports", label: "Reports", icon: BarChart3 }} on={path.startsWith("/crm/reports")} mini={m} />}
+          {(boot?.me.owner || (boot?.me.perms?.books ?? 0) > 0) && <NavLink n={{ href: "/crm/books/expenses", label: "Expenses", icon: Wallet }} on={false} mini={m} />}
           <NavLink n={{ href: "/crm/timesheets", label: "Timesheets", icon: Clock }} on={path.startsWith("/crm/timesheets")} mini={m} />
           <NavLink n={{ href: "/crm/work", label: "My work", icon: HardHat }} on={path === "/crm/work"} mini={m} />
         </>

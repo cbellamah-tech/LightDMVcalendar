@@ -9,7 +9,8 @@ import { Switch } from "@/components/crm/jb";
 import { ChecklistsCard, RequestFormsCard } from "@/components/crm/RequestForms";
 import { TERMS } from "@/lib/crm/money";
 import { MESSAGES, MESSAGE_VARS, messageFor, renderMessage } from "@/lib/crm/messages";
-import type { Automation, CustomField, Item, Member, Settings } from "@/lib/crm/types";
+import type { Automation, CustomField, Item, Member, PayRule, Settings } from "@/lib/crm/types";
+import { AREAS, LEVELS, permsOf, PRESETS } from "@/lib/crm/perms";
 
 /* Settings, laid out like the field-service apps owners know: a left menu in three groups (business management,
    team organization, client communication) and one page per topic. Every page edits the same settings record
@@ -153,6 +154,7 @@ function CompanySettings({ s, set, SaveBar }: Part) {
           {s.taxRates.map((t, i) => (
             <div key={t.id || i} className="flex flex-wrap items-center gap-2">
               <Input className="!w-56" value={t.name} onValue={(v) => set({ taxRates: s.taxRates.map((x, k) => (k === i ? { ...x, name: v } : x)) })} placeholder="Name, e.g. Maryland" aria-label="Tax name" />
+              <Input className="!w-20" value={t.state ?? ""} onValue={(v) => set({ taxRates: s.taxRates.map((x, k) => (k === i ? { ...x, state: v.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2) || undefined } : x)) })} placeholder="State" aria-label="State it applies to" title="Work at addresses in this state gets this rate automatically" />
               <NumInput className="!w-28" step="0.001" value={t.rate} onValue={(v) => set({ taxRates: s.taxRates.map((x, k) => (k === i ? { ...x, rate: Number(v) || 0 } : x)) })} /><span>%</span>
               <Toggle checked={!!t.isDefault} onChange={(v) => set({ taxRates: s.taxRates.map((x, k) => ({ ...x, isDefault: k === i ? v : v ? false : x.isDefault })) })} label="Default" />
               <button aria-label="Remove tax rate" className="text-rose-500" onClick={() => set({ taxRates: s.taxRates.filter((_, k) => k !== i) })}><Trash2 size={15} /></button>
@@ -191,6 +193,18 @@ function ProfileSettings({ s, set, SaveBar }: Part) {
           {c.logoUrl ? <img src={c.logoUrl} alt="" className="h-12 w-12 rounded-lg object-contain" /> : <span className="flex h-12 w-12 items-center justify-center rounded-lg text-[20px] font-bold text-white" style={{ background: c.color }}>{(c.name || "?").slice(0, 1)}</span>}
           <div><div className="font-bold text-[var(--crm-ink)]">{c.name}</div><div className="text-[13px] text-[var(--crm-muted)]">How your brand shows to clients</div></div>
           <span className="ml-auto inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold text-white" style={{ background: c.color }}>Approve Quote</span>
+        </div>
+      </Card>
+      <Card title="Reviews">
+        <p className="mb-4 text-[14px] text-[var(--crm-text)]">After an invoice is paid in full, a review request shows on the home page ready to text or email (Settings &gt; Automations sets how many days after).</p>
+        <Field label="Review link" hint="Your Google review link, or any page where clients leave a review"><Input value={s.reviewUrl ?? ""} onValue={(v) => set({ reviewUrl: v })} /></Field>
+      </Card>
+      <Card title="Referrals">
+        <p className="mb-4 text-[14px] text-[var(--crm-text)]">Each client gets their own referral link in their client hub. Anyone who books through it is tracked as referred by that client, with what they've spent since.</p>
+        <div className="grid gap-3">
+          <Switch label="Show Refer a Friend in the client hub" checked={s.referral?.on !== false} onChange={(v) => set({ referral: { ...s.referral, on: v } })} />
+          <Field label="What the client gets" hint="e.g. $50 off your next install"><Input value={s.referral?.reward ?? ""} onValue={(v) => set({ referral: { ...s.referral, reward: v } })} /></Field>
+          <Field label="What their friend gets" hint="e.g. 10% off their first season"><Input value={s.referral?.friendOffer ?? ""} onValue={(v) => set({ referral: { ...s.referral, friendOffer: v } })} /></Field>
         </div>
       </Card>
       <SaveBar />
@@ -307,6 +321,7 @@ const AUTO: Record<Automation["kind"], { trigger: (d: number) => string; action:
   invoice_followup: { trigger: (d) => `${d} day${d === 1 ? "" : "s"} after an invoice is past due`, action: "Remind you to send an invoice follow-up", text: "Invoice follow-up" },
   archive_quotes: { trigger: (d) => `${d} days after a quote is sent and not approved`, action: "Archive the quote", text: "Auto-archive quotes" },
   archive_requests: { trigger: (d) => `${d} days after a request comes in with nothing done`, action: "Archive the request", text: "Auto-archive requests" },
+  review_request: { trigger: (d) => `${d} day${d === 1 ? "" : "s"} after an invoice is paid in full`, action: "Remind you to send a review request", text: "Review request" },
 };
 
 function AutomationSettings({ s, set, SaveBar }: Part) {
@@ -708,7 +723,7 @@ function UserSettings({ q, setQ }: { q: string; setQ: (v: string) => void }) {
       <div className="px-4 pb-3"><Input placeholder="Search users" value={q} onValue={setQ} aria-label="Search users" className="max-w-xs" /></div>
       <Table rows={boot!.members.filter((m) => !q || m.name.toLowerCase().includes(q.toLowerCase()))} onRow={(m) => setEdit(m)} columns={[
         { key: "name", label: "Name", render: (m: Member) => <span className="flex items-center gap-2"><Avatar m={m} />{m.name}</span> },
-        { key: "role", label: "Role", render: (m: Member) => ({ admin: "Admin", manager: "Manager", dispatcher: "Dispatcher", worker: "Field worker" })[m.role] },
+        { key: "role", label: "Role", render: (m: Member) => ({ admin: "Admin", manager: "Manager", dispatcher: "Dispatcher", worker: "Field worker", accountant: "Accountant" } as Record<string, string>)[m.role] },
         { key: "contact", label: "Contact", hideSm: true, render: (m: Member) => <span className="text-[13px] text-[var(--crm-muted)]">{[m.phone, m.email].filter(Boolean).join(" · ")}</span> },
         ...(owner ? [{ key: "costRate", label: "Cost per hour", align: "right" as const, render: (m: Member) => (m.costRate ? fmt$(m.costRate) : "") }] : []),
         { key: "app", label: "App login", render: (m: Member) => (m.appUserId ? <Pill tone="green">Linked</Pill> : <Pill>None</Pill>) },
@@ -718,7 +733,7 @@ function UserSettings({ q, setQ }: { q: string; setQ: (v: string) => void }) {
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? "Edit team member" : "New team member"} footer={<><Btn onClick={() => setEdit(null)}>Cancel</Btn><Btn kind="primary" onClick={async () => { if (await run(() => saveRec("members", edit), "Saved")) { setEdit(null); reload(); } }}>Save</Btn></>}>
         {edit && <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Name"><Input value={edit.name ?? ""} onValue={(v) => setEdit({ ...edit, name: v })} /></Field>
-          <Field label="Role"><Select value={edit.role} onValue={(v) => setEdit({ ...edit, role: v as any })} options={[{ id: "admin", label: "Admin" }, { id: "manager", label: "Manager" }, { id: "dispatcher", label: "Dispatcher" }, { id: "worker", label: "Field worker" }]} /></Field>
+          <Field label="Role"><Select value={edit.role} onValue={(v) => setEdit({ ...edit, role: v as any })} options={[{ id: "admin", label: "Admin" }, { id: "manager", label: "Manager" }, { id: "dispatcher", label: "Dispatcher" }, { id: "worker", label: "Field worker" }, { id: "accountant", label: "Accountant (CPA)" }]} /></Field>
           <Field label="Phone"><Input value={edit.phone ?? ""} onValue={(v) => setEdit({ ...edit, phone: v })} /></Field>
           <Field label="Email"><Input value={edit.email ?? ""} onValue={(v) => setEdit({ ...edit, email: v })} /></Field>
           <Field label="Calendar color"><input type="color" value={edit.color} onChange={(e) => setEdit({ ...edit, color: e.target.value })} className="h-10 w-full rounded border border-slate-300" /></Field>
@@ -726,6 +741,9 @@ function UserSettings({ q, setQ }: { q: string; setQ: (v: string) => void }) {
           {owner && <Field label="What an hour costs you" hint="Pay plus taxes; used for job costing"><NumInput value={edit.costRate ?? ""} onValue={(v) => setEdit({ ...edit, costRate: v === "" ? undefined : Number(v) })} /></Field>}
           {owner && <Field label="Hourly bill rate"><NumInput value={edit.billRate ?? ""} onValue={(v) => setEdit({ ...edit, billRate: v === "" ? undefined : Number(v) })} /></Field>}
           <Toggle checked={edit.active !== false} onChange={(v) => setEdit({ ...edit, active: v })} label="Active" />
+          <Field label="Skills" hint="What they're good at, comma separated (e.g. tall roofs, trees, wreaths). Routes send matching work their way." className="sm:col-span-2"><Input value={(edit.skills ?? []).join(", ")} onValue={(v) => setEdit({ ...edit, skills: v.split(",").map((x) => x.trim()).filter(Boolean) })} /></Field>
+          {owner && <div className="sm:col-span-2"><PayRuleEditor value={edit.payRule} onChange={(payRule) => setEdit({ ...edit, payRule })} /></div>}
+          <div className="sm:col-span-2"><PermsEditor role={edit.role || "worker"} value={edit.perms} onChange={(perms) => setEdit({ ...edit, perms })} /></div>
         </div>}
       </Modal>
     </Card>
@@ -784,6 +802,48 @@ function DataSettings() {
         <p className="text-[14px] text-[var(--crm-text)]">Erase every client, quote, job, invoice, payment and every entry in the books. Settings and the chart of accounts stay. This can&apos;t be undone.</p>
         <div className="mt-3 flex gap-2"><Input className="!w-40" placeholder="Type ERASE" value={confirm} onValue={setConfirm} /><Btn kind="danger" disabled={confirm !== "ERASE"} onClick={async () => { if (await run(() => doAct("wipe.all", { confirm }), "Erased")) { setConfirm(""); reload(); } }}>Erase everything</Btn></div>
       </Card>
+    </div>
+  );
+}
+
+/* ---------- Per-person permissions (Jobber's user permissions) ---------- */
+
+function PermsEditor({ role, value, onChange }: { role: string; value?: any; onChange: (p: any) => void }) {
+  const eff = permsOf({ role: role as any, perms: value }, "manager");
+  const preset = value?.preset || ({ admin: "admin", manager: "manager", dispatcher: "dispatcher", worker: "limited", accountant: "accountant" } as Record<string, string>)[role] || "limited";
+  const pick = (id: string) => { const p = PRESETS.find((x) => x.id === id); onChange(p ? { ...p.perms, preset: id } : { ...eff, preset: "custom" }); };
+  const setOne = (patch: any) => onChange({ ...eff, ...patch, preset: "custom" });
+  return (
+    <div className="rounded-lg border border-[var(--crm-line)] p-4">
+      <div className="mb-1 text-[16px] font-bold">Permissions</div>
+      <p className="mb-3 text-[13px] text-[var(--crm-muted)]">Choose what this person can see and change. Crew logins only ever get the field app (their visits, photos and clock).</p>
+      <div className="mb-3 flex flex-wrap gap-2">{[...PRESETS, { id: "custom", label: "Custom", desc: "" }].map((p) => <button key={p.id} type="button" onClick={() => pick(p.id)} className={`rounded-full border px-3 py-1 text-[13px] font-semibold ${preset === p.id ? "border-[#112E5B] bg-[#E6ECF6]" : "border-[#CFD3DA] bg-white hover:bg-[#EEECE7]"}`}>{p.label}</button>)}</div>
+      {PRESETS.find((p) => p.id === preset)?.desc && <p className="mb-3 text-[13px] text-[var(--crm-text)]">{PRESETS.find((p) => p.id === preset)!.desc}</p>}
+      <div className="divide-y divide-[var(--crm-line)]">
+        <div className="flex items-center justify-between gap-3 py-2"><div><div className="text-[14px] font-semibold">Schedule</div><div className="text-[12px] text-[var(--crm-muted)]">Whose visits they see</div></div><select aria-label="Schedule" className="h-9 rounded-lg border border-[#CFD3DA] px-2 text-[13px]" value={eff.schedule} onChange={(e) => setOne({ schedule: e.target.value })}><option value="own">Only their own</option><option value="all">Everyone&apos;s</option></select></div>
+        <div className="flex items-center justify-between gap-3 py-2"><div><div className="text-[14px] font-semibold">Show prices</div><div className="text-[12px] text-[var(--crm-muted)]">Line item prices and job totals. Off for crews.</div></div><Toggle checked={eff.prices} onChange={(v) => setOne({ prices: v })} label="" /></div>
+        {AREAS.map((a) => (
+          <div key={a.id} className="flex items-center justify-between gap-3 py-2">
+            <div className="min-w-0"><div className="text-[14px] font-semibold">{a.label}</div><div className="text-[12px] text-[var(--crm-muted)]">{a.desc}</div></div>
+            <select aria-label={a.label} className="h-9 shrink-0 rounded-lg border border-[#CFD3DA] px-2 text-[13px]" value={eff[a.id]} onChange={(e) => setOne({ [a.id]: Number(e.target.value) })}>{LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PayRuleEditor({ value, onChange }: { value?: PayRule; onChange: (v: PayRule) => void }) {
+  const v: PayRule = value ?? { kind: "none", rate: 0 };
+  return (
+    <div className="rounded-lg border border-[var(--crm-line)] p-4">
+      <div className="mb-1 text-[16px] font-bold">Crew pay</div>
+      <p className="mb-3 text-[13px] text-[var(--crm-muted)]">How this person is paid for completed work. Weekly payroll (Timesheets &gt; Payroll) adds it up from the jobs and visits they finish.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Paid by"><Select value={v.kind} onValue={(k) => onChange({ ...v, kind: k as PayRule["kind"] })} options={[{ id: "none", label: "Not paid through payroll" }, { id: "hourly", label: "By the hour (time clock)" }, { id: "per_job", label: "A set amount per visit" }, { id: "pct", label: "A percent of each job" }]} /></Field>
+        {v.kind !== "none" && <Field label={v.kind === "hourly" ? "Per hour" : v.kind === "per_job" ? "Per visit" : "Percent of the job"}><NumInput value={v.rate || ""} onValue={(r) => onChange({ ...v, rate: Number(r) || 0 })} /></Field>}
+      </div>
+      {v.kind !== "none" && v.kind !== "hourly" && <div className="mt-2"><Toggle checked={v.split !== false} onChange={(s) => onChange({ ...v, split: s })} label="Split with the others on the visit" /></div>}
     </div>
   );
 }

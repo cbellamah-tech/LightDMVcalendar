@@ -371,7 +371,7 @@ export function salesTaxReport(d: BooksData, settings: Settings, lines: Line[], 
     const t = totals(inv, settings);
     const rate = settings.taxRates.find((r) => r.id === inv.taxRateId);
     const k = rate?.id || "none";
-    const row = byRate.get(k) ?? { name: rate ? rate.name : "No tax", rate: rate?.rate ?? 0, taxable: 0, nonTaxable: 0, tax: 0, invoices: 0 };
+    const row = byRate.get(k) ?? { name: rate ? `${rate.name}${rate.state ? ` (${rate.state})` : ""}` : "No tax", rate: rate?.rate ?? 0, taxable: 0, nonTaxable: 0, tax: 0, invoices: 0 };
     row.taxable = r2(row.taxable + (rate ? t.taxable : 0));
     row.nonTaxable = r2(row.nonTaxable + (t.subtotal - t.discount - (rate ? t.taxable : 0)));
     row.tax = r2(row.tax + t.tax);

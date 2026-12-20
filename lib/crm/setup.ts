@@ -1,5 +1,5 @@
 import { getSettingsRaw, list, nowIso, putMany, saveSettings, newToken } from "./db";
-import type { Account, AccountSub, AccountType, Member, Settings } from "./types";
+import type { Account, AccountSub, AccountType, Automation, Member, Settings } from "./types";
 
 /* Everything a new business starts with, created in code the first time the CRM opens: settings, a chart of
    accounts that suits a service business, and the team (from the app's own logins when there are any). */
@@ -42,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
     { id: "au_if1", kind: "invoice_followup", days: 3, active: true },
     { id: "au_if2", kind: "invoice_followup", days: 7, active: true },
     { id: "au_ar", kind: "archive_requests", days: 30, active: false },
+    { id: "au_rv", kind: "review_request", days: 1, active: true },
   ],
   crews: [],
   payments: { quoteCard: true, quoteAch: true, invoiceCard: true, invoiceAch: true, tips: true },
@@ -119,6 +120,8 @@ export function mergeSettings(base: Settings, s: Partial<Settings>): Settings {
   for (const k of ["hub", "payments", "company", "regional", "work", "daySheet", "messages"] as const) out[k] = { ...((base as any)[k] ?? {}), ...((s as any)[k] ?? {}) };
   if (!s.hours) out.hours = base.hours;
   if (!s.automations) out.automations = base.automations;
+  // Automations added in later versions join a saved list that lacks them (switch one off to stop it).
+  for (const a of base.automations ?? []) if (a.kind === "review_request" && !out.automations.some((x: Automation) => x.kind === a.kind)) out.automations = [...out.automations, a];
   return out as Settings;
 }
 

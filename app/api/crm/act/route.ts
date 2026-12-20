@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { bad, crmCtx, isRes } from "@/lib/crm/access";
+import { bad, can, crmCtx, isRes } from "@/lib/crm/access";
+import { actArea } from "@/lib/crm/perms";
 import { act } from "@/lib/crm/actions";
 import * as Bank from "@/lib/crm/bank";
 import { getSettings, ensureChart, DEFAULT_SETTINGS } from "@/lib/crm/setup";
@@ -15,13 +16,18 @@ const settingLabel = (k: string) => SETTING_LABELS[k] || k.replace(/([A-Z])/g, "
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const OWNER_ONLY = /^(bank|rec|settings|sample|wipe|deposit|import|bill)\.|^stripe\.(connect|disconnect|refund)$/;
+const OWNER_ONLY = /^(settings|sample|wipe|import)\.|^stripe\.(connect|disconnect|refund)$/;
+// Bookkeeping actions: owners, or anyone given Bookkeeping "View and edit" (an accountant login).
+const BOOKS_ACT = /^(bank|rec|deposit|bill)\./;
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const action = String(body.action || "");
   const ctx = await crmCtx(req, OWNER_ONLY.test(action) && action !== "settings.get" ? "owner" : "office");
   if (isRes(ctx)) return ctx;
+  if (BOOKS_ACT.test(action) && !can(ctx, "books", 2)) return bad("You don't have permission to work the books.", 403);
+  const area = actArea(action);
+  if (area && !can(ctx, area, 2)) return bad("You don't have permission to do this.", 403);
   try {
     switch (action) {
       case "bank.import": return NextResponse.json(await Bank.importStatement(body.accountId, String(body.csv || ""), !!body.flip));

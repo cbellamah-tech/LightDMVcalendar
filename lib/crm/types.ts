@@ -30,6 +30,10 @@ export type Client = {
   paymentTerms?: string;          // overrides the default terms on new invoices
   askReview?: boolean;            // ask for a review after a job closes
   contacts?: { id: string; name: string; role?: string; phone?: string; email?: string }[];
+  refCode?: string;               // the client's own referral link (/ref/<code>)
+  referredBy?: string;            // client id of whoever referred them
+  referredVia?: "link" | "manual";
+  referredAt?: string;
   archived?: boolean;
   importedFrom?: string;          // e.g. "jobber:<id>"
   createdAt: string;
@@ -50,6 +54,7 @@ export type LineItem = {
   accountId?: string;             // income account override
   imageUrl?: string;
   serviceDate?: string;           // invoices: the day the work was done
+  owner?: "ours" | "customer";    // who owns what's installed (takedowns: customer-owned stays at the house); empty = read from the wording
 };
 
 export type Discount = { kind: "pct" | "amt"; value: number } | null;
@@ -92,7 +97,9 @@ export type RequestForm = {
   confirmTitle?: string; confirmBody?: string; confirmUrl?: string;
 };
 export type FormAnswer = { section?: string; q: string; a: string };
-export type Checklist = { id: string; name: string; items: string[] };
+/** A company-made checklist (Settings > Checklists). Items can be required (the visit can't be marked done
+    without them) or ask for a photo. useFor picks where it's offered: assessments, jobs, or both. */
+export type Checklist = { id: string; name: string; items: string[]; required?: boolean[]; photo?: boolean[]; useFor?: "assessment" | "job" | "both"; autoAdd?: boolean };
 
 export type QuoteStatus = "draft" | "sent" | "changes" | "approved" | "converted" | "archived";
 export type Quote = {
@@ -125,6 +132,7 @@ export type Quote = {
   changesNote?: string;
   expiresAt?: string;             // yyyy-mm-dd
   jobId?: string;
+  linkCode?: string;              // the quote's own short link (/q/<code>), made the first time it is sent
   importedFrom?: string;
   createdAt: string;
   updatedAt?: string;
@@ -161,7 +169,8 @@ export type Job = {
   assignees: string[];            // team member ids
   salespersonId?: string;
   billing: "on_close" | "per_visit" | "none";
-  checklist?: { id: string; text: string; done?: boolean }[];
+  checklist?: { id: string; text: string; done?: boolean; required?: boolean; photo?: boolean; photoIds?: string[]; doneBy?: string; doneAt?: string }[];
+  checklistName?: string;
   notes?: string;
   status: JobStatus;
   closedAt?: string;
@@ -186,6 +195,7 @@ export type Visit = {
   invoiceId?: string;
   kind?: "visit" | "task" | "event";
   manual?: boolean;               // added by hand on a job: the job's schedule never moves or removes it
+  pickedUp?: string[];            // takedowns: install lines the crew has accounted for
   createdAt: string;
 };
 
@@ -218,6 +228,8 @@ export type Invoice = {
   sentAt?: string;
   viewedAt?: string;
   badDebtDate?: string;
+  linkCode?: string;              // the invoice's own short link (/i/<code>)
+  reviewAskedAt?: string;         // a review request went out for this invoice
   importedFrom?: string;
   createdAt: string;
   updatedAt?: string;
@@ -298,14 +310,45 @@ export type Member = {
   name: string;
   email?: string;
   phone?: string;
-  role: "admin" | "manager" | "dispatcher" | "worker";
+  role: "admin" | "manager" | "dispatcher" | "worker" | "accountant";
   color: string;
   costRate?: number;              // what an hour costs the business
   billRate?: number;
   appUserId?: string;             // the app login this member signs in with
+  perms?: Partial<import("./perms").Perms>; // what this person can see and change (empty = their role's preset)
+  skills?: string[];              // what this person is good at (crew routing)
+  payRule?: PayRule;              // how this person is paid (weekly payroll)
   active: boolean;
   createdAt: string;
 };
+
+/** A photo or video in the company library (CompanyCam-style): taken in the app's own camera by the crew,
+    or sent by the client with a service request. */
+export type PhotoPhase = "before" | "during" | "after" | "takedown" | "issue" | "other";
+export type Photo = {
+  id: string;
+  url: string;
+  kind: "photo" | "video";
+  clientId?: string;
+  propertyId?: string;
+  jobId?: string;
+  visitId?: string;
+  requestId?: string;
+  phase: PhotoPhase;
+  caption?: string;               // what the photo shows
+  takenAt: string;                // ISO, from the phone when it was taken
+  lat?: number;
+  lng?: number;
+  by: string;                     // who took it
+  memberId?: string;
+  fromClient?: boolean;           // the client sent it from their hub
+  hideFromClient?: boolean;       // office-only (clients see their own job photos by default)
+  createdAt: string;
+  updatedAt?: string;
+};
+
+/** How a team member or crew is paid for work they complete (Settings > Team > Crew pay). */
+export type PayRule = { kind: "none" | "hourly" | "per_job" | "pct"; rate: number; split?: boolean };
 
 export type TimeEntry = {
   id: string;
@@ -437,9 +480,9 @@ export type Activity = { id: string; at: string; who?: string; kind: string; tex
 
 export type CustomField = { id: string; entity: "client" | "property" | "request" | "quote" | "job" | "invoice"; label: string; type?: "text" | "area" | "number" | "bool" | "select"; options?: string[]; transferable?: boolean; archived?: boolean };
 export type MessageSetting = { subject?: string; body?: string; sms?: string; on?: boolean; when?: string; channel?: "email" | "text" | "both" };
-export type Automation = { id: string; kind: "quote_followup" | "invoice_followup" | "archive_quotes" | "archive_requests"; days: number; active: boolean };
+export type Automation = { id: string; kind: "quote_followup" | "invoice_followup" | "archive_quotes" | "archive_requests" | "review_request"; days: number; active: boolean };
 
-export type TaxRate = { id: string; name: string; rate: number; isDefault?: boolean };
+export type TaxRate = { id: string; name: string; rate: number; isDefault?: boolean; state?: string }; // state: used automatically for work at addresses in that state (2 letters)
 
 export type Settings = {
   company: { name: string; phone?: string; email?: string; website?: string; address?: Address; logoUrl?: string; color: string; taxId?: string };
@@ -449,6 +492,8 @@ export type Settings = {
   quoteMessage: string;
   invoiceMessage: string;
   paymentInstructions?: string;   // shown on invoices and in the client hub
+  reviewUrl?: string;             // where a review request sends the client (e.g. a Google review link)
+  referral?: { on?: boolean; reward?: string; friendOffer?: string }; // the client hub's Refer a Friend card
   quoteFollowUpDays: number;
   invoiceReminderDays: number;
   fiscalYearStart: number;        // 1-12
@@ -506,12 +551,13 @@ export type CollectionMap = {
   activity: Activity;
   templates: QuoteTemplate;
   payouts: Payout;
+  photos: Photo;
 };
 export type Col = keyof CollectionMap;
 export const COLLECTIONS: Col[] = [
   "clients", "requests", "quotes", "jobs", "visits", "invoices", "payments", "items", "members", "time",
   "accounts", "vendors", "bills", "billpays", "expenses", "deposits", "transfers", "journals", "taxpays",
-  "banktxns", "rules", "recs", "activity", "templates", "payouts",
+  "banktxns", "rules", "recs", "activity", "templates", "payouts", "photos",
 ];
 /** Collections only an owner may read or change (the books). */
 export const BOOKS_COLS: Col[] = ["accounts", "vendors", "bills", "billpays", "expenses", "deposits", "transfers", "journals", "taxpays", "banktxns", "rules", "recs"];

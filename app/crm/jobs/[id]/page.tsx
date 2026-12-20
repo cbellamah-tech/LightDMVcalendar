@@ -1,5 +1,6 @@
 "use client";
 
+import { PhotosPanel } from "@/components/crm/Photos";
 import { useEffect, useState } from "react";
 import { arrivalText, renderMessage } from "@/lib/crm/messages";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -207,6 +208,9 @@ export default function JobPage() {
             ]} />
           </Section>
 
+          <TakedownCard jobId={j.id} />
+          <PhotosPanel target={{ jobId: j.id }} title="Job photos" defaultPhase={/take\s?-?down/i.test(j.title) ? "takedown" : "during"} markupTitle={[data.bin, data.client?.lastName].filter(Boolean).join("-")} />
+
           <Section title="Visits" pad={false} actions={<Btn small onClick={() => setVisit({ date: boot.today, assignees: j.assignees, title: j.title, isNew: true })}><Plus size={14} /> New Visit</Btn>}>
             {!data.visits.length ? <div className="px-5 pb-5"><Dashed text="Not scheduled yet." action={<Btn small onClick={() => setEditing(true)}>Schedule it</Btn>} /></div> : (
               <Table rows={data.visits} columns={[
@@ -304,3 +308,25 @@ export default function JobPage() {
 }
 
 const Row = ({ k, children }: { k: string; children: React.ReactNode }) => <div className="grid grid-cols-[140px_1fr] items-center gap-3 py-2"><span className="font-semibold text-[var(--crm-text)]">{k}</span><div>{children}</div></div>;
+
+/** What we put up at this house, ours vs the client's: on every job, so the office can fix a guess before the takedown. */
+function TakedownCard({ jobId }: { jobId: string }) {
+  const [t, setT] = useState<any>(null);
+  const load = () => doAct("job.takedownList", { id: jobId }).then(setT).catch(() => setT(null));
+  useEffect(() => { load(); }, [jobId]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!t?.lines?.length) return null;
+  const flip = async (l: any) => { const [col, num] = l.from.split(" #"); const src = t.sources?.[l.from]; await run(() => doAct("job.lineOwner", { col: col === "quote" ? "quotes" : "jobs", id: src, lineId: l.id, owner: l.owner === "ours" ? "customer" : "ours" })); load(); void num; };
+  return (
+    <Section title="Takedown list" pad={false}>
+      <div className="px-5 pb-2 text-[13px] text-[var(--crm-muted)]">What we put up (from {t.source}). Crews see this on the takedown. Tap a tag to switch it.</div>
+      <ul className="divide-y divide-[var(--crm-line)] border-t border-[var(--crm-line)]">
+        {t.lines.map((l: any) => (
+          <li key={l.id} className="flex items-center gap-3 px-5 py-2.5 text-[14px]">
+            <span className="min-w-0 flex-1"><b>{l.qty} × {l.name}</b>{l.description && <span className="block truncate text-[12px] text-[var(--crm-muted)]">{l.description}</span>}</span>
+            <button onClick={() => flip(l)} title={l.guessed ? "Read from the wording. Tap to switch." : "Set by hand. Tap to switch."}><Pill tone={l.owner === "ours" ? "green" : "red"}>{l.owner === "ours" ? "Bring back" : "Client's: leave it"}{l.guessed ? "" : " ✓"}</Pill></button>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}

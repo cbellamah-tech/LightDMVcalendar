@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { BulkBar } from "@/components/crm/Bulk";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Btn, doAct, fmt$, fmtDate, Loading, run, SearchBox, StatusPill, Table, useBoot, useView, view } from "@/components/crm/ui";
+import { Btn, Loading, SearchBox, StatusPill, Table, delRec, doAct, fmt$, fmtDate, run, useBoot, useView, view } from "@/components/crm/ui";
 import { DATE_OPTS, downloadCsv, FigureCard, FilterPill, inDate, ListBar, ListHead, MoreBtn, Overview, statusSort } from "@/components/crm/jb";
 
 const STATUS = [
@@ -15,6 +16,7 @@ const bySt = statusSort<any>(ORDER, (j) => j.view.key, (j) => j.startDate || j.c
 export default function JobsPage() {
   const { boot } = useBoot();
   const { data, reload } = useView<any[]>("jobs");
+  const [pick, setPick] = useState<Set<string>>(new Set());
   const sp = useSearchParams();
   const router = useRouter();
   const [f, setF] = useState(sp.get("f") || "all");
@@ -72,7 +74,12 @@ export default function JobsPage() {
         </>}
         search={<SearchBox value={q} onChange={setQ} placeholder="Search jobs…" />} />
       <div>
-        <Table rows={rows} href={(j) => `/crm/jobs/${j.id}`} selectable={f === "requires_invoicing" ? { selected: sel, onChange: setSel } : undefined} empty="No jobs match." initialSort={{ key: "status", dir: 1 }} columns={[
+        {f !== "requires_invoicing" && <BulkBar noun="job" selected={pick} onClear={() => setPick(new Set())} onDone={reload} ops={[
+          { label: "Close", run: (id) => doAct("job.close", { id }) },
+          { label: "Archive", run: (id) => doAct("job.archive", { id }) },
+          { label: "Delete", danger: true, confirm: "Delete {n} jobs and their visits? This can't be undone.", run: (id) => delRec("jobs", id) },
+        ]} />}
+        <Table rows={rows} href={(j) => `/crm/jobs/${j.id}`} selectable={f === "requires_invoicing" ? { selected: sel, onChange: setSel } : { selected: pick, onChange: setPick }} empty="No jobs match." initialSort={{ key: "status", dir: 1 }} columns={[
           { key: "clientName", label: "Client", render: (j) => <b className="font-bold">{j.clientName}</b> },
           { key: "num", label: "Job number", sort: (j) => j.num, render: (j) => <div className="leading-[18px]"><div>#{j.num}</div><div>{j.title}</div></div> },
           { key: "address", label: "Property", hideSm: true, render: (j) => <span>{j.address}</span> },

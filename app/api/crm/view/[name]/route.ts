@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { bad, crmCtx, isRes } from "@/lib/crm/access";
+import { bad, can, crmCtx, isRes } from "@/lib/crm/access";
+import { VIEW_AREA } from "@/lib/crm/perms";
 import * as V from "@/lib/crm/views";
 import * as B from "@/lib/crm/booksViews";
 import { reconcileState } from "@/lib/crm/bank";
@@ -13,8 +14,10 @@ export const dynamic = "force-dynamic";
 const BOOKS = new Set(["rules", "accounts", "books", "banking", "undeposited", "vendors", "expenses", "journal", "bills", "rec", "bill", "expense", "vendor"]);
 
 export async function GET(req: NextRequest, { params }: { params: { name: string } }) {
-  const ctx = await crmCtx(req, BOOKS.has(params.name) ? "owner" : "office");
+  const ctx = await crmCtx(req, "office");
   if (isRes(ctx)) return ctx;
+  const area = BOOKS.has(params.name) ? "books" : VIEW_AREA[params.name];
+  if (area && !can(ctx, area, 1)) return bad("You don't have permission to see this.", 403);
   const q = req.nextUrl.searchParams;
   const id = q.get("id") || "";
   try {

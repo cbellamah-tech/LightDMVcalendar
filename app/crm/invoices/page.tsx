@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { BulkBar } from "@/components/crm/Bulk";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Btn, doAct, fmt$, fmtDate, Loading, run, SearchBox, StatusPill, Table, useBoot, useView } from "@/components/crm/ui";
+import { Btn, Loading, SearchBox, StatusPill, Table, delRec, doAct, fmt$, fmtDate, run, useBoot, useView } from "@/components/crm/ui";
 import { DATE_OPTS, downloadCsv, FigureCard, FilterPill, inDate, ListBar, ListHead, MoreBtn, Overview, statusSort } from "@/components/crm/jb";
 
 const STATUS = [
@@ -16,12 +17,12 @@ const bySt = statusSort<any>(ORDER, (i) => i.view.key, (i) => i.dueDate || i.iss
 export default function InvoicesPage() {
   const { boot } = useBoot();
   const { data, reload } = useView<any[]>("invoices");
+  const [pick, setPick] = useState<Set<string>>(new Set());
   const sp = useSearchParams();
   const router = useRouter();
   const [f, setF] = useState(sp.get("f") || "all");
   const [date, setDate] = useState("all");
   const [q, setQ] = useState("");
-  const [sel, setSel] = useState<Set<string>>(new Set());
   const today = boot?.today ?? "";
   const rows = useMemo(() => (data ?? []).filter((i) => {
     const k = i.view.key;
@@ -33,7 +34,6 @@ export default function InvoicesPage() {
   const issued30 = data.filter((i) => i.issueDate && inDate("30", i.issueDate, today) && !["void", "draft"].includes(i.view.key));
   const sum = (xs: any[], k = "total") => xs.reduce((a, i) => a + i[k], 0);
   const set = (v: string) => { setF(v); router.replace(`/crm/invoices?f=${v}`); };
-  const sendMany = async () => { for (const id of sel) await run(() => doAct("invoice.status", { id, status: "sent" })); setSel(new Set()); reload(); };
   return (
     <div>
       <ListHead title="Invoices" actions={<>
@@ -57,12 +57,17 @@ export default function InvoicesPage() {
         filters={<>
           <FilterPill label="Status" value={f} onChange={set} options={STATUS.map((s) => ({ ...s, count: s.id === "all" ? undefined : s.id === "unpaid" ? by("past_due").length + by("awaiting").length : by(s.id).length }))} />
           <FilterPill label="Date" value={date} onChange={setDate} options={DATE_OPTS} />
-          {sel.size > 0 && <Btn small onClick={sendMany}>Mark {sel.size} as sent</Btn>}
         </>}
         search={<SearchBox value={q} onChange={setQ} placeholder="Search invoices…" />} />
       <div>
-        <Table rows={rows} href={(i) => `/crm/invoices/${i.id}`} empty="No invoices match." initialSort={{ key: "status", dir: 1 }}
-          selectable={f === "draft" ? { selected: sel, onChange: setSel } : undefined} columns={[
+        <BulkBar noun="invoice" selected={pick} onClear={() => setPick(new Set())} onDone={reload} ops={[
+          { label: "Send", sends: true, run: (id) => doAct("invoice.send", { id }) },
+          { label: "Send Reminder", sends: true, run: (id) => doAct("invoice.remind", { id }) },
+          { label: "Mark as Sent", run: (id) => doAct("invoice.status", { id, status: "sent" }) },
+          { label: "Void", run: (id) => doAct("invoice.status", { id, status: "void" }) },
+          { label: "Delete", danger: true, confirm: "Delete {n} invoices? This can't be undone.", run: (id) => delRec("invoices", id) },
+        ]} />
+        <Table selectable={{ selected: pick, onChange: setPick }} rows={rows} href={(i) => `/crm/invoices/${i.id}`} empty="No invoices match." initialSort={{ key: "status", dir: 1 }} columns={[
           { key: "clientName", label: "Client", render: (i) => <b className="font-bold">{i.clientName}</b> },
           { key: "num", label: "Invoice number", sort: (i) => i.num, render: (i) => <span>#{i.num}</span> },
           { key: "dueDate", label: "Due date", hideSm: true, render: (i) => fmtDate(i.dueDate) },

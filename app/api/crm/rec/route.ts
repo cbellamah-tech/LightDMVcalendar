@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
   if (isRes(ctx)) return ctx;
   try {
     const { col, rec } = await req.json();
-    if (!colAllowed(col, ctx)) return bad("Not allowed", 403);
+    if (!colAllowed(col, ctx, 2)) return bad("You don't have permission to change this.", 403);
     if (!rec || typeof rec !== "object") return bad("Nothing to save");
     const prev: any = col === "members" && rec.id ? await get(col, rec.id) : null;
     const saved = await saveRecord(col, rec, ctx.who);
@@ -46,7 +46,7 @@ export async function DELETE(req: NextRequest) {
   if (isRes(ctx)) return ctx;
   try {
     const col = req.nextUrl.searchParams.get("col") || "";
-    if (!colAllowed(col, ctx)) return bad("Not allowed", 403);
+    if (!colAllowed(col, ctx, 3)) return bad("You don't have permission to delete this.", 403);
     const id = req.nextUrl.searchParams.get("id") || "";
     const before: any = await get(col, id);
     await deleteRecord(col, id);

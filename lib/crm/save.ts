@@ -1,3 +1,4 @@
+import { cleanPerms } from "./perms";
 import { get, list, newId, newToken, nextNum, nowIso, put, putMany, remove } from "./db";
 import { addDays, isYmd, occurrences, today } from "./dates";
 import { r2, termsDays } from "./money";
@@ -26,6 +27,7 @@ export function cleanItems(items: unknown): LineItem[] {
     accountId: str(l.accountId),
     imageUrl: str(l.imageUrl, 2000),
     serviceDate: isYmd(l.serviceDate) ? l.serviceDate : undefined,
+    owner: l.owner === "customer" || l.owner === "ours" ? l.owner : undefined,
   }));
 }
 
@@ -53,12 +55,18 @@ export async function saveRecord<K extends Col>(col: K, input: Partial<Collectio
   base.createdAt = (existing as any)?.createdAt || base.createdAt || nowIso();
   if (col !== "activity") base.updatedAt = nowIso();
   if (NUMBERED[col] && !base.num) base.num = await nextNum(col);
+  // Short-link codes are made by the server only (lib/crm/links.ts) and never edited.
+  if (col === "quotes" || col === "invoices") base.linkCode = (existing as any)?.linkCode;
+  if (col === "clients") base.refCode = (existing as any)?.refCode;
 
   switch (col) {
     case "clients":
       base.properties = arr<any>(base.properties).filter((p) => p && (p.street1 || p.city)).map((p) => ({ ...p, id: p.id || newId("pr_") }));
       base.tags = arr<string>(base.tags).map((t) => String(t).trim()).filter(Boolean);
       base.hubToken = base.hubToken || newToken();
+      base.referredBy = typeof base.referredBy === "string" && base.referredBy && base.referredBy !== base.id ? base.referredBy.slice(0, 40) : undefined;
+      if (!base.referredBy) { base.referredVia = undefined; base.referredAt = undefined; }
+      else if (base.referredBy !== (existing as any)?.referredBy) { base.referredVia = base.referredVia === "link" ? "link" : "manual"; base.referredAt = base.referredAt || nowIso(); }
       for (const k of ["firstName", "lastName", "companyName", "email", "phone", "email2", "phone2", "notes", "title", "source", "bin", "paymentTerms"]) base[k] = str(base[k]);
       base.contacts = arr<any>(base.contacts).filter((x) => x && (x.name || x.phone || x.email)).map((x) => ({ id: x.id || newId("ct_"), name: str(x.name, 120) || "Contact", role: str(x.role, 80), phone: str(x.phone, 40), email: str(x.email, 200) }));
       break;
@@ -90,7 +98,7 @@ export async function saveRecord<K extends Col>(col: K, input: Partial<Collectio
         base.kind = base.kind === "recurring" ? "recurring" : "one_off";
         base.assignees = arr(base.assignees);
         base.billing = base.billing || "on_close";
-        base.checklist = arr<any>(base.checklist).filter((c) => c && c.text).map((c) => ({ id: c.id || newId("ck_"), text: String(c.text).slice(0, 300), done: !!c.done }));
+        base.checklist = arr<any>(base.checklist).filter((c) => c && c.text).map((c) => ({ id: c.id || newId("ck_"), text: String(c.text).slice(0, 300), done: !!c.done, required: !!c.required || undefined, photo: !!c.photo || undefined, photoIds: Array.isArray(c.photoIds) ? c.photoIds.filter((x: unknown) => typeof x === "string").slice(0, 50) : undefined, doneBy: str(c.doneBy, 120), doneAt: str(c.doneAt, 40) }));
         if (base.kind === "one_off") base.recurrence = null;
       }
       if (col === "invoices") {
@@ -100,7 +108,13 @@ export async function saveRecord<K extends Col>(col: K, input: Partial<Collectio
         base.terms = base.terms || settings.defaultTerms;
         if (base.issueDate && base.terms !== "custom") base.dueDate = addDays(base.issueDate, termsDays(base.terms));
       }
-      if (base.taxRateId === undefined && isNew) base.taxRateId = settings.taxRates.find((t) => t.isDefault)?.id ?? null;
+      // New work is taxed at the rate for the state the work is in (Settings > Taxes, by state), else the default rate.
+      if (base.taxRateId === undefined && isNew) {
+        const cl = base.clientId ? await get("clients", base.clientId) : null;
+        const prop = cl?.properties.find((p) => p.id === base.propertyId) || cl?.properties[0];
+        const st = (prop?.state || "").trim().toUpperCase().slice(0, 2);
+        base.taxRateId = (st && settings.taxRates.find((t) => t.state === st)?.id) || settings.taxRates.find((t) => t.isDefault)?.id || null;
+      }
       break;
     case "visits":
       if (!isYmd(base.date)) base.date = today();
@@ -127,6 +141,9 @@ export async function saveRecord<K extends Col>(col: K, input: Partial<Collectio
       base.color = base.color || "#0F766E";
       base.costRate = base.costRate === "" || base.costRate == null ? undefined : num(base.costRate);
       base.billRate = base.billRate === "" || base.billRate == null ? undefined : num(base.billRate);
+      base.perms = cleanPerms(base.perms);
+      base.skills = arr<string>(base.skills).map((x) => String(x).trim().slice(0, 40)).filter(Boolean).slice(0, 20);
+      base.payRule = base.payRule && ["none", "hourly", "per_job", "pct"].includes(base.payRule.kind) ? { kind: base.payRule.kind, rate: Math.max(0, Number(base.payRule.rate) || 0), split: base.payRule.split !== false } : undefined;
       break;
     case "time":
       if (base.start && base.end) base.minutes = Math.max(0, Math.round((Date.parse(base.end) - Date.parse(base.start)) / 60000));

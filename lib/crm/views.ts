@@ -179,6 +179,10 @@ export async function clientDetail(id: string) {
   return {
     client: { ...c, name: clientName(c) },
     bins: await binsForClient(c),
+    drivePhotos: await (async () => {
+      // Last seasons' takedown photos in the company Drive ("418-Doe.heic"), matched by bin or last name (Light DMV app only).
+      try { const { loadDriveIndex, driveFor } = await import("../drive"); const b = await binsForClient(c); return driveFor(await loadDriveIndex(), clientName(c), b.bins).photos; } catch { return []; }
+    })(),
     requests: mine(d.requests).map((r) => ({ ...r, view: requestStatus(r, t) })),
     quotes: mine(d.quotes).map((q) => ({ ...q, total: totals(q, s).total, view: quoteStatus(q, t) })),
     jobs: mine(d.jobs).map((j) => { const b = jobBilling(j, d.invoices, d.visits, s); return { ...j, total: b.total, view: jobStatus(j, d.visits, b.toInvoice > 0, t) }; }),
@@ -216,6 +220,7 @@ export async function jobDetail(id: string, withCosts: boolean) {
   const deposits = d.payments.filter((p) => !p.invoiceId && (p.jobId === id || (job.quoteId && p.quoteId === job.quoteId)));
   return {
     job, client: c ? { ...c, name: clientName(c) } : null, visits, invoices, time, billing: b,
+    bin: c ? (await (await import("./bins")).binsForClient(c)).bin : undefined,
     view: jobStatus(job, d.visits, b.toInvoice > 0, t),
     quote: job.quoteId ? d.quotes.find((q) => q.id === job.quoteId) : undefined,
     costing: withCosts ? { revenue, lineCost, labor, expenses, cost, profit: r2(revenue - cost), margin: revenue ? Math.round(((revenue - cost) / revenue) * 1000) / 10 : 0, expLines, hours: r2(sum(time.map((x) => x.minutes)) / 60) } : null,
@@ -274,6 +279,17 @@ export async function homeView(origin = "") {
     .map((x) => ({ id: x.q.id, num: x.q.num, title: x.q.title, clientName: clientName(cs.get(x.q.clientId)), sentAt: x.q.sentAt, total: x.total, step: stepOf(qSteps, daysBetween(x.q.sentAt!.slice(0, 10), t)), steps: qSteps.length })) : [];
   const chaseInvoices = inv.filter((x) => x.v.key === "past_due" && (!iSteps.length || (x.i.dueDate && daysBetween(x.i.dueDate, t) >= iSteps[0])))
     .map((x) => ({ id: x.i.id, num: x.i.num, clientName: clientName(cs.get(x.i.clientId)), dueDate: x.i.dueDate, balance: x.m.balance, step: x.i.dueDate ? stepOf(iSteps, daysBetween(x.i.dueDate, t)) : 0, steps: iSteps.length }));
+  // Review requests: an invoice paid in full {days} ago (and not more than 30 days back), not asked yet.
+  const rvAuto = autos.find((a) => a.kind === "review_request");
+  const reviewAsks = !rvAuto ? [] : inv.filter((x) => x.v.key === "paid" && x.m.total > 0 && !x.i.reviewAskedAt && x.i.askReview !== false && cs.get(x.i.clientId)?.askReview !== false && !cs.get(x.i.clientId)?.remindersOff).flatMap((x) => {
+    const paidOn = d.payments.filter((p) => p.invoiceId === x.i.id && p.status !== "failed" && p.amount > 0).map((p) => p.date).sort().pop();
+    if (!paidOn) return [];
+    const age = daysBetween(paidOn, t);
+    if (age < rvAuto.days || age > rvAuto.days + 30) return [];
+    const c = cs.get(x.i.clientId)!;
+    const r = renderMessage(s, "review_request", { client_first_name: c.firstName || clientName(c), client_name: clientName(c) });
+    return [{ id: x.i.id, num: x.i.num, clientName: clientName(c), paidOn, phone: c.phone, email: c.email, ...r, channel: messageFor(s, "review_request").channel || "text", noLink: !s.reviewUrl }];
+  });
   await runArchiveRules(s, d.quotes, d.requests, t);
   const reminders = reminderList(s, d, cs, t, origin);
   return {
@@ -292,7 +308,7 @@ export async function homeView(origin = "") {
       // Booked: approved quotes plus active jobs not yet invoiced.
       upcoming: sum(jobs.filter((x) => x.j.status === "active").map((x) => Math.max(0, x.b.total - x.b.invoiced))),
     },
-    followQuotes, chaseInvoices, reminders,
+    followQuotes, chaseInvoices, reminders, reviewAsks,
     appointments: (() => {
       const js = new Map(d.jobs.map((j) => [j.id, j]));
       const rows = todays.map((v) => {

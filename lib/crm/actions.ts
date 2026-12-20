@@ -3,6 +3,7 @@ import { addDays, today } from "./dates";
 import { money, r2, sum, totals, termsDays } from "./money";
 import { getSettings } from "./setup";
 import { renderMessage } from "./messages";
+import { ensureDocCode, shortUrl } from "./links";
 import { logActivity, saveRecord } from "./save";
 import { clientName, invoiceMoney, jobBilling } from "./status";
 import type { Invoice, Job, LineItem, Payment, Quote, WorkRequest, Client, TimeEntry, Settings } from "./types";
@@ -34,8 +35,9 @@ function fill(tpl: string, vars: Record<string, string>) {
   return tpl.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 }
 
-function draftFor(kind: "quote" | "invoice", doc: Quote | Invoice, c: Client, s: Settings, origin: string, amount: number, extra: Record<string, string> = {}, key?: string): Draft {
-  const link = hubLink(origin, c, `/${kind}/${doc.id}`);
+async function draftFor(kind: "quote" | "invoice", doc0: Quote | Invoice, c: Client, s: Settings, origin: string, amount: number, extra: Record<string, string> = {}, key?: string): Promise<Draft> {
+  const doc = await ensureDocCode(kind, doc0);
+  const link = shortUrl(origin, kind, doc.linkCode!);
   const msg = (kind === "quote" ? (doc as Quote).message || s.quoteMessage : (doc as Invoice).message || s.invoiceMessage) || "";
   const r = renderMessage(s, key || (kind === "quote" ? "quote_new" : "invoice_new"), {
     client_first_name: c.firstName || clientName(c), client_name: clientName(c), message: msg, link,
@@ -79,7 +81,7 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
         await put("quotes", { ...q, status: q.status === "draft" || q.status === "changes" ? "sent" : q.status, sentAt: nowIso(), expiresAt: q.expiresAt || addDays(t, s.quoteExpiryDays || 30), updatedAt: nowIso() });
         await logActivity("sent", `Quote #${q.num} sent (${money(tt.total)})`, { col: "quotes", id: q.id }, q.clientId, ctx.who);
       }
-      const qd = draftFor("quote", q, c, s, ctx.origin, tt.total, {}, p.followup ? "quote_followup" : undefined);
+      const qd = await draftFor("quote", q, c, s, ctx.origin, tt.total, {}, p.followup ? "quote_followup" : undefined);
       if (tt.deposit && !p.followup) qd.body = qd.body.replace(/(Quote #\d+: [^\n]+)/, `$1\nDeposit to book: ${money(tt.deposit)}`);
       return { draft: qd };
     }
@@ -223,7 +225,7 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
       await put("invoices", next);
       const m = invoiceMoney(next, await list("payments"), s);
       if (p.markSent !== false) await logActivity("sent", `Invoice #${inv.num} sent (${money(m.total)})`, { col: "invoices", id: inv.id }, inv.clientId, ctx.who);
-      const draft = draftFor("invoice", next, c, s, ctx.origin, m.total, { invoice_balance: money(m.balance) });
+      const draft = await draftFor("invoice", next, c, s, ctx.origin, m.total, { invoice_balance: money(m.balance) });
       if (m.paid) draft.body = draft.body.replace(/(Invoice #\d+: [^\n]+)/, `$1\nPaid so far: ${money(m.paid)}. Balance: ${money(m.balance)}`);
       return { draft };
     }
@@ -231,9 +233,15 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
       const inv = await need<Invoice>("invoices", p.id);
       const c = await need<Client>("clients", inv.clientId);
       const m = invoiceMoney(inv, await list("payments"), s);
-      const d = draftFor("invoice", inv, c, s, ctx.origin, m.total, { invoice_balance: money(m.balance) }, "invoice_followup");
+      const d = await draftFor("invoice", inv, c, s, ctx.origin, m.total, { invoice_balance: money(m.balance) }, "invoice_followup");
       await logActivity("reminder", `Reminder for invoice #${inv.num}`, { col: "invoices", id: inv.id }, inv.clientId, ctx.who);
       return { draft: d };
+    }
+    case "invoice.reviewAsked": {
+      const inv = await need<Invoice>("invoices", p.id);
+      await put("invoices", { ...inv, reviewAskedAt: p.undo ? undefined : nowIso(), updatedAt: nowIso() });
+      if (!p.undo) await logActivity("review", `Review request sent for invoice #${inv.num}`, { col: "invoices", id: inv.id }, inv.clientId, ctx.who);
+      return { ok: true };
     }
     case "invoice.status": {
       const inv = await need<Invoice>("invoices", p.id);
@@ -343,6 +351,25 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
       const { newToken } = await import("./db");
       await put("clients", { ...c, hubToken: newToken(), updatedAt: nowIso() });
       return { ok: true };
+    }
+    case "job.lineOwner": {
+      // Takedowns: mark an installed line as ours (bring it back) or the client's (leave it at the house).
+      const col = p.col === "quotes" ? "quotes" : "jobs";
+      const doc = await need<any>(col, p.id);
+      const owner = p.owner === "customer" ? "customer" : p.owner === "ours" ? "ours" : undefined;
+      await put(col, { ...doc, items: doc.items.map((l: LineItem) => (l.id === p.lineId ? { ...l, owner } : l)), updatedAt: nowIso() });
+      return { ok: true };
+    }
+    case "job.takedownList": {
+      const j = await need<Job>("jobs", p.id);
+      const { installedFor, isTakedown, jobLines } = await import("./takedown");
+      return isTakedown(j.title) ? installedFor(j.clientId, j.id) : jobLines(j);
+    }
+    case "doc.link": {
+      const kind = p.kind === "invoice" ? "invoice" : "quote";
+      const doc = await need<any>(kind === "quote" ? "quotes" : "invoices", p.id);
+      const withCode = await ensureDocCode(kind, doc);
+      return { link: shortUrl(ctx.origin, kind, withCode.linkCode!) };
     }
     case "client.hubLink": {
       const c = await need<Client>("clients", p.id);

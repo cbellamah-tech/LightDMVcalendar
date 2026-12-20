@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Btn, call, delRec, doAct, fmt$, fmtDate, fmtWhen, Input, inputCls, Loading, Menu, Pill, run, saveRec, Select, StatusPill, Table, Textarea, useBoot, useView } from "@/components/crm/ui";
+import { Btn, call, delRec, doAct, fmt$, fmtDate, fmtWhen, Input, inputCls, Loading, Menu, Pill, run, saveRec, Select, StatusPill, Table, Textarea, toast, useBoot, useView } from "@/components/crm/ui";
 import { addr, ClientPicker, DocPreview, Draft, LineItemsEditor, PropertyPicker, SendDialog, TotalsEditor } from "@/components/crm/editors";
 import { ClientBlock, Float, FormPage, HistoryPanel, LinesView, METHOD_LABEL, MoreBtn, NotesPanel, RecordTop, Section, SubHead, Switch, TotalsView , CustomFieldInput, customText, liveFields } from "@/components/crm/jb";
 import { TERMS } from "@/lib/crm/money";
@@ -105,6 +105,7 @@ export default function InvoicePage() {
           <MoreBtn items={[
             st !== "void" && { label: st === "draft" ? "Send as Email or Text" : "Resend as Email or Text", onClick: send },
             { label: "Create Similar Invoice", onClick: async () => { const r = await run(() => doAct("invoice.duplicate", { id: inv.id }), "Copied"); if (r) router.push(`/crm/invoices/${r.id}?edit=1`); } },
+            { label: "Copy Invoice Link", onClick: async () => { const r: any = await run(() => doAct("doc.link", { kind: "invoice", id: inv.id })); if (r?.link) { await navigator.clipboard.writeText(r.link).catch(() => {}); toast("Link copied"); } } },
             { label: "Preview as Client", onClick: async () => { if (st === "draft") { alert("Send or mark it as sent first; drafts aren't in the client hub."); return; } const u = await hubUrl(); if (u) window.open(u, "_blank"); } },
             { label: "Print or Save PDF", onClick: () => window.print() },
             { divider: true, label: "" },

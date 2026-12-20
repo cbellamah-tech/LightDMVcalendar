@@ -1,15 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { BulkBar } from "@/components/crm/Bulk";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Btn, fmt$, fmtDate, Loading, Pill, SearchBox, Table, useBoot, useView } from "@/components/crm/ui";
+import { Btn, Loading, Pill, SearchBox, Table, delRec, doAct, fmt$, fmtDate, useBoot, useView } from "@/components/crm/ui";
 import { downloadCsv, FigureCard, FilterPill, ListBar, ListHead, MoreBtn, Tag } from "@/components/crm/jb";
 
 const ago = (today: string, days: number) => { const d = new Date(today + "T12:00:00"); d.setDate(d.getDate() - days); return d.toISOString().slice(0, 10); };
 
 export default function ClientsPage() {
   const { boot } = useBoot();
-  const { data } = useView<any[]>("clients");
+  const { data, reload } = useView<any[]>("clients");
+  const [pick, setPick] = useState<Set<string>>(new Set());
   const sp = useSearchParams();
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -52,7 +54,12 @@ export default function ClientsPage() {
         </>}
         search={<SearchBox value={q} onChange={setQ} placeholder="Search clients..." />} />
       <div>
-        <Table rows={rows} href={(c) => `/crm/clients/${c.id}`} empty="No clients match." columns={[
+        <BulkBar noun="client" selected={pick} onClear={() => setPick(new Set())} onDone={reload} ops={[
+          { label: "Archive", run: (id) => doAct("client.archive", { id }) },
+          { label: "Unarchive", run: (id) => doAct("client.archive", { id, undo: true }) },
+          { label: "Delete", danger: true, confirm: "Delete {n} clients? Clients with work on file are skipped; archive those instead.", run: (id) => delRec("clients", id) },
+        ]} />
+        <Table selectable={{ selected: pick, onChange: setPick }} rows={rows} href={(c) => `/crm/clients/${c.id}`} empty="No clients match." columns={[
           { key: "name", label: "Name", render: (c) => <div><div className="font-bold">{c.name}</div>{c.companyName && !c.useCompany && <div className="text-[12px] text-[var(--crm-muted)]">{c.companyName}</div>}</div> },
           { key: "address", label: "Address", hideSm: true, render: (c) => <span>{c.propertyCount > 1 ? `${c.propertyCount} properties` : c.address}</span> },
           { key: "binNo", label: "Bin", render: (c) => c.binNo ? <span className="font-semibold">{c.binNo}</span> : <span className="text-slate-300">-</span> },

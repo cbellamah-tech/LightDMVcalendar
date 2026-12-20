@@ -1,5 +1,6 @@
 "use client";
 
+import { PhotosPanel } from "@/components/crm/Photos";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -68,7 +69,7 @@ export default function ClientPage() {
             { label: "Invoice", href: `/crm/invoices/new?client=${c.id}`, icon: <KindIcon plain kind="invoice" size={20} /> },
             { label: "Collect Payment", href: `/crm/payments/collect?client=${c.id}`, icon: <KindIcon plain kind="payment" size={20} /> },
           ]} /></>} onEdit={() => setEdit(true)} kind="client" status={<>{c.archived ? <Pill>Archived</Pill> : d.lead ? <Pill tone="amber">Lead</Pill> : <Pill tone="green">Active</Pill>}{c.tags.map((t: string) => <Pill key={t} tone="blue">{t}</Pill>)}</>}
-            title={<>{c.title ? `${c.title} ` : ""}{c.name}{c.companyName && !c.useCompany && <span className="block text-[16px] font-semibold text-[var(--crm-muted)]">{c.companyName}</span>}</>}
+            title={<>{c.title ? `${c.title} ` : ""}{c.name}{c.companyName && !c.useCompany && <span className="block text-[16px] font-semibold text-[var(--crm-muted)]">{c.companyName}</span>}<span className="mt-1 block text-[16px] font-bold text-[var(--crm-text)]">{bins.bin ? <>Bin <span className="text-[var(--crm-ink)]">{bins.bin}</span>{bins.bins.length > 1 ? <span className="font-normal text-[var(--crm-muted)]"> (also {bins.bins.filter((b: string) => b !== bins.bin).join(", ")})</span> : null}</> : <button className="crm-link text-[14px] font-semibold" onClick={() => setEdit(true)}>Add bin number</button>}</span></>}
             left={<Facts rows={[
               ["Main phone", c.phone ? <a href={`tel:${c.phone}`} className="text-[#1D4380] underline">{c.phone}</a> : "—"],
               ["Other phone", c.phone2],
@@ -132,6 +133,7 @@ export default function ClientPage() {
                     ]} />
                   </div>
                 </Section>
+                <PhotosPanel target={{ clientId: c.id }} title="Photos" defaultPhase="takedown" markupTitle={[bins.bin, c.lastName || c.name.split(" ").pop()].filter(Boolean).join("-")} extra={(d.drivePhotos ?? []).map((x: any) => ({ id: `drive_${x.fileId}`, drive: true, url: x.link, thumb: x.thumb, kind: "photo", phase: "takedown", label: `${x.year || ""} takedown${x.sure ? "" : " (possible)"}`.trim(), caption: x.title.replace(/\.[a-z0-9]{2,5}$/i, ""), year: x.year }))} />
                 <Section title="Client schedule" pad={!upcoming.length} actions={<IconBtn label="Add scheduled item" href={`/crm/jobs/new?client=${c.id}`}><Plus size={20} /></IconBtn>}>
                   {!upcoming.length ? <Dashed text="No upcoming visits for this client." /> : (
                     <ul className="divide-y divide-[var(--crm-line)] border-t border-[var(--crm-line)]">{upcoming.slice(0, 10).map((v: any) => <li key={v.id}><Link href={v.jobId ? `/crm/jobs/${v.jobId}` : "/crm/schedule"} className="flex justify-between gap-3 px-4 py-3 text-[14px] hover:bg-[#EEECE7]"><span className="font-bold">{v.title}</span><span>{fmtDate(v.date, true)} · {timeRange(v.startTime, v.endTime)}</span></Link></li>)}</ul>

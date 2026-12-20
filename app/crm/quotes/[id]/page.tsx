@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Btn, call, delRec, doAct, fmt$, fmtDate, fmtWhen, Input, inputCls, Loading, run, saveRec, Select, StatusPill, Textarea, Toggle, useBoot, useView } from "@/components/crm/ui";
+import { Btn, call, delRec, doAct, fmt$, fmtDate, fmtWhen, Input, inputCls, Loading, run, saveRec, Select, StatusPill, Textarea, Toggle, toast, useBoot, useView } from "@/components/crm/ui";
 import { addr, ClientPicker, DocPreview, Draft, LineItemsEditor, PropertyPicker, SendDialog, TotalsEditor } from "@/components/crm/editors";
 import { ClientBlock, Float, FormPage, HistoryPanel, LinesView, MoreBtn, NotesPanel, RecordTop, Section, SubHead, Switch, TotalsView , CustomFieldInput, customText, liveFields } from "@/components/crm/jb";
 import { TemplatesDrawer } from "@/components/crm/Templates";
@@ -146,6 +146,7 @@ export default function QuotePage() {
             st === "draft" && { label: "Mark as Awaiting Response", onClick: async () => { await run(() => doAct("quote.status", { id: q.id, status: "sent" })); reload(); } },
             { label: "Collect Deposit", onClick: collect },
             { divider: true, label: "" },
+            { label: "Copy Quote Link", onClick: async () => { const r: any = await run(() => doAct("doc.link", { kind: "quote", id: q.id })); if (r?.link) { await navigator.clipboard.writeText(r.link).catch(() => {}); toast("Link copied"); } } },
             { label: "Preview as Client", onClick: async () => { const u = await hubUrl(`/quote/${q.id}`); if (u) window.open(u, "_blank"); } },
             ["sent", "changes", "draft"].includes(st) && { label: "Collect Signature (on this device)", onClick: async () => { if (st === "draft") await run(() => doAct("quote.status", { id: q.id, status: "sent" })); const u = await hubUrl(`/quote/${q.id}`); if (u) window.open(u, "_blank"); } },
             { label: "Print or Save PDF", onClick: () => window.print() },

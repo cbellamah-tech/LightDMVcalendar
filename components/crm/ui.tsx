@@ -30,7 +30,7 @@ export const delRec = (col: string, id: string) => call(`/api/crm/rec?col=${col}
 /* ---------- Boot data shared by every page ---------- */
 
 export type Boot = {
-  me: { name: string; owner: boolean; office: boolean; memberId?: string };
+  me: { name: string; owner: boolean; office: boolean; memberId?: string; perms?: Record<string, any> };
   settings: Settings; today: string; members: Member[]; items: Item[]; accounts: Account[]; vendors: Vendor[];
   badges: { requests?: number; review?: number };
 };
@@ -143,7 +143,7 @@ export function Btn({ children, onClick, href, kind = "secondary", small, disabl
     kind === "danger" ? "bg-rose-600 text-white hover:bg-rose-700" :
     kind === "ghost" ? "text-[var(--crm-accent)] hover:bg-[#EEECE7]" :
     "border border-[var(--crm-line)] bg-white text-[var(--crm-accent)] hover:border-[color-mix(in_srgb,var(--crm-accent)_72%,black)] hover:bg-[#EEECE7] hover:text-[color-mix(in_srgb,var(--crm-accent)_72%,black)]"} ${className}`;
-  if (href) return <Link href={href} className={cls} title={title}>{children}</Link>;
+  if (href) return /^(sms|mailto|tel|https?):/.test(href) ? <a href={href} className={cls} title={title} onClick={() => { onClick?.(); }}>{children}</a> : <Link href={href} className={cls} title={title} onClick={() => { onClick?.(); }}>{children}</Link>;
   return (
     <button type={type} title={title} className={cls} disabled={disabled || busy} onClick={onClick ? async () => { setBusy(true); try { await onClick(); } finally { setBusy(false); } } : undefined}>
       {busy && <Loader2 size={14} className="animate-spin" />}{children}

@@ -280,6 +280,8 @@ export function SendDialog({ draft, onClose, title = "Send to the client" }: { d
         <Field label="To"><Input value={d.to ?? ""} onValue={(v) => setD({ ...d, to: v })} placeholder="Client email" /></Field>
         <Field label="Subject"><Input value={d.subject} onValue={(v) => setD({ ...d, subject: v })} /></Field>
         <Field label="Message"><Textarea rows={9} value={d.body} onValue={(v) => setD({ ...d, body: v })} /></Field>
+        {d.phone && <Field label="Text message"><Textarea rows={3} value={d.sms || `${d.subject}: ${d.link}`} onValue={(v) => setD({ ...d, sms: v })} /></Field>}
+        <div className="flex items-center gap-2 rounded-lg bg-[#F4F3EF] px-3 py-2 text-[13px]"><span className="shrink-0 font-semibold">Client's own link</span><a href={d.link} target="_blank" rel="noreferrer" className="min-w-0 truncate text-[var(--crm-accent)] underline">{d.link}</a></div>
         <div className="flex flex-wrap gap-2">
           <a href={mailto} className="crm-accent-bg inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[14px] font-semibold text-white"><Mail size={15} /> Send by email</a>
           {d.phone && <a href={sms} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-[14px] font-semibold text-[var(--crm-text)]"><MessageSquare size={15} /> Send by text</a>}

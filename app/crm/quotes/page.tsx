@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { BulkBar } from "@/components/crm/Bulk";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Btn, fmt$, fmtDate, Loading, SearchBox, StatusPill, Table, useBoot, useView } from "@/components/crm/ui";
+import { Btn, Loading, SearchBox, StatusPill, Table, delRec, doAct, fmt$, fmtDate, useBoot, useView } from "@/components/crm/ui";
 import { DATE_OPTS, downloadCsv, FigureCard, FilterPill, inDate, ListBar, ListHead, MoreBtn, Overview, statusSort, Trend } from "@/components/crm/jb";
 import { TemplatesDrawer } from "@/components/crm/Templates";
 
@@ -15,7 +16,8 @@ const bySt = statusSort<any>(ORDER, (x) => x.view.key, (x) => x.createdAt);
 
 export default function QuotesPage() {
   const { boot } = useBoot();
-  const { data } = useView<any[]>("quotes");
+  const { data, reload } = useView<any[]>("quotes");
+  const [pick, setPick] = useState<Set<string>>(new Set());
   const sp = useSearchParams();
   const router = useRouter();
   const [f, setF] = useState(sp.get("f") || "all");
@@ -68,7 +70,14 @@ export default function QuotesPage() {
         </>}
         search={<SearchBox value={q} onChange={setQ} placeholder="Search quotes…" />} />
       <div>
-        <Table rows={rows} href={(x) => `/crm/quotes/${x.id}`} empty="No quotes match." initialSort={{ key: "status", dir: 1 }} columns={[
+        <BulkBar noun="quote" selected={pick} onClear={() => setPick(new Set())} onDone={reload} ops={[
+          { label: "Send", sends: true, run: (id) => doAct("quote.send", { id }) },
+          { label: "Mark as Sent", run: (id) => doAct("quote.status", { id, status: "sent" }) },
+          { label: "Mark as Approved", run: (id) => doAct("quote.approve", { id }) },
+          { label: "Archive", run: (id) => doAct("quote.status", { id, status: "archived" }) },
+          { label: "Delete", danger: true, confirm: "Delete {n} quotes? This can't be undone.", run: (id) => delRec("quotes", id) },
+        ]} />
+        <Table selectable={{ selected: pick, onChange: setPick }} rows={rows} href={(x) => `/crm/quotes/${x.id}`} empty="No quotes match." initialSort={{ key: "status", dir: 1 }} columns={[
           { key: "clientName", label: "Client", render: (x) => <b className="font-bold">{x.clientName}</b> },
           { key: "num", label: "Quote number", sort: (x) => x.num, render: (x) => <div className="leading-[18px]"><div>#{x.num}</div><div>{x.title}</div></div> },
           { key: "address", label: "Property", hideSm: true, render: (x) => <span>{x.address}</span> },

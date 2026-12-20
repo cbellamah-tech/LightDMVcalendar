@@ -5,10 +5,14 @@ import { useState } from "react";
 import { CheckCircle2, ChevronRight, Circle } from "lucide-react";
 import { Avatar, Btn, doAct, fmt$, fmtDate, Loading, run, timeRange, useBoot, useView } from "@/components/crm/ui";
 import { KIND, KindIcon, Trend } from "@/components/crm/jb";
+import { SendDialog, type Draft } from "@/components/crm/editors";
 
 export default function CrmHome() {
   const { boot, reload: reloadBoot } = useBoot();
   const { data: d, reload } = useView<any>("home");
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const follow = async (kind: "quote" | "invoice", id: string) => { const r: any = await run(() => doAct(kind === "quote" ? "quote.send" : "invoice.remind", kind === "quote" ? { id, followup: true, markSent: false } : { id })); if (r?.draft) setDraft(r.draft); };
+  const asked = async (id: string) => { await run(() => doAct("invoice.reviewAsked", { id })); reload(); };
   const [by, setBy] = useState<"visit" | "employee">("visit");
   const [more, setMore] = useState(false);
   if (!d) return <Loading />;
@@ -103,12 +107,28 @@ export default function CrmHome() {
               </div>
             </>
           )}
+          <SendDialog draft={draft} onClose={() => { setDraft(null); reload(); }} title="Send a follow-up" />
+          {d.reviewAsks?.length > 0 && (
+            <>
+              <h2 className="mb-4 mt-12 text-[24px] font-bold leading-[27px]">Ask for a review</h2>
+              <div className="divide-y divide-[var(--crm-line)] rounded-lg border border-[var(--crm-line)] bg-white">
+                {d.reviewAsks.map((r: any) => (
+                  <div key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <Link href={`/crm/invoices/${r.id}`} className="min-w-0 flex-1"><div className="text-[14px] font-semibold text-[var(--crm-ink)]">Review request · {r.clientName}</div><div className="truncate text-[12px] text-[var(--crm-muted)]">Invoice #{r.num} paid {fmtDate(r.paidOn, true)}{r.noLink ? " · add your review link in Settings > Business Profile" : ""}</div></Link>
+                    {r.phone && r.channel !== "email" && <Btn small href={`sms:${r.phone}?&body=${encodeURIComponent(r.sms || r.body)}`} onClick={() => asked(r.id)}>Text</Btn>}
+                    {r.email && r.channel !== "text" && <Btn small href={`mailto:${r.email}?subject=${encodeURIComponent(r.subject)}&body=${encodeURIComponent(r.body)}`} onClick={() => asked(r.id)}>Email</Btn>}
+                    <Btn small kind="ghost" onClick={() => asked(r.id)}>Done</Btn>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
           {(d.followQuotes.length > 0 || d.chaseInvoices.length > 0) && (
             <>
               <h2 className="mb-4 mt-12 text-[24px] font-bold leading-[27px]">Needs a follow-up</h2>
               <div className="divide-y divide-[var(--crm-line)] rounded-lg border border-[var(--crm-line)] bg-white">
-                {d.chaseInvoices.map((i: any) => <FollowRow key={i.id} kind="invoice" href={`/crm/invoices/${i.id}`} title={`Invoice #${i.num} is past due${i.steps > 1 && i.step ? ` · follow-up ${i.step} of ${i.steps}` : ""}`} sub={`${i.clientName} · ${fmt$(i.balance)} · due ${fmtDate(i.dueDate, true)}`} />)}
-                {d.followQuotes.map((q: any) => <FollowRow key={q.id} kind="quote" href={`/crm/quotes/${q.id}`} title={`Follow up on quote #${q.num}${q.steps > 1 ? ` · follow-up ${q.step} of ${q.steps}` : ""}`} sub={`${q.clientName} · ${fmt$(q.total)} · sent ${fmtDate(q.sentAt?.slice(0, 10), true)}`} />)}
+                {d.chaseInvoices.map((i: any) => <FollowRow key={i.id} onSend={() => follow("invoice", i.id)} kind="invoice" href={`/crm/invoices/${i.id}`} title={`Invoice #${i.num} is past due${i.steps > 1 && i.step ? ` · follow-up ${i.step} of ${i.steps}` : ""}`} sub={`${i.clientName} · ${fmt$(i.balance)} · due ${fmtDate(i.dueDate, true)}`} />)}
+                {d.followQuotes.map((q: any) => <FollowRow key={q.id} onSend={() => follow("quote", q.id)} kind="quote" href={`/crm/quotes/${q.id}`} title={`Follow up on quote #${q.num}${q.steps > 1 ? ` · follow-up ${q.step} of ${q.steps}` : ""}`} sub={`${q.clientName} · ${fmt$(q.total)} · sent ${fmtDate(q.sentAt?.slice(0, 10), true)}`} />)}
               </div>
             </>
           )}
@@ -170,8 +190,8 @@ function ApptRow({ v, members, onToggle }: { v: any; members: any[]; onToggle: (
   );
 }
 
-function FollowRow({ kind, href, title, sub }: { kind: "quote" | "invoice"; href: string; title: string; sub: string }) {
-  return <Link href={href} className="flex items-center gap-3 px-4 py-3 hover:bg-[#EEECE7]"><KindIcon kind={kind} size={28} /><div className="min-w-0"><div className="text-[14px] font-semibold text-[var(--crm-ink)]">{title}</div><div className="truncate text-[12px] text-[var(--crm-muted)]">{sub}</div></div><ChevronRight size={16} className="ml-auto text-[var(--crm-muted)]" /></Link>;
+function FollowRow({ kind, href, title, sub, onSend }: { kind: "quote" | "invoice"; href: string; title: string; sub: string; onSend: () => void }) {
+  return <div className="flex items-center gap-3 px-4 py-3 hover:bg-[#EEECE7]"><Link href={href} className="flex min-w-0 flex-1 items-center gap-3"><KindIcon kind={kind} size={28} /><div className="min-w-0"><div className="text-[14px] font-semibold text-[var(--crm-ink)]">{title}</div><div className="truncate text-[12px] text-[var(--crm-muted)]">{sub}</div></div></Link><Btn small onClick={onSend}>Send Follow-up</Btn><ChevronRight size={16} className="text-[var(--crm-muted)]" /></div>;
 }
 
 function Perf({ title, sub, value, note, href, children }: { title: string; sub: string; value: React.ReactNode; note?: string; href: string; children?: React.ReactNode }) {
