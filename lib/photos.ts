@@ -52,3 +52,25 @@ export async function savePhoto(file: File, folder: string): Promise<string> {
 }
 
 export const getMemPhoto = (id: string) => mem.get(id);
+
+/** A one-time upload link so a phone can send a big photo or a video straight to storage (server functions cap
+    request bodies at a few MB). Null when storage has no signed uploads (Blob or memory): send it to the server. */
+export async function signedUpload(folder: string, type: string): Promise<{ uploadUrl: string; publicUrl: string } | null> {
+  const client = supabase();
+  if (!client) return null;
+  await bucketReady;
+  const ext = (type.split("/")[1] || "jpg").replace("jpeg", "jpg").replace("quicktime", "mov").replace(/[^a-z0-9]/g, "").slice(0, 5) || "bin";
+  const safeFolder = folder.replace(/[^a-zA-Z0-9/_-]/g, "").slice(0, 120) || "misc";
+  const path = `${safeFolder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { data, error } = await client.storage.from(BUCKET).createSignedUploadUrl(path);
+  if (error || !data) throw new Error(`Upload link failed: ${error?.message || "no link"}`);
+  return { uploadUrl: data.signedUrl, publicUrl: client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl };
+}
+
+/** True when a URL is one this app's storage handed out (so a client can't attach an outside link as a "photo"). */
+export function isOurPhotoUrl(url: string) {
+  if (typeof url !== "string" || url.length > 600) return false;
+  if (/^\/api\/photos\/[\w-]+$/.test(url)) return true;
+  if (SB_URL && url.startsWith(`${SB_URL.replace(/\/$/, "")}/storage/v1/object/public/${BUCKET}/`)) return true;
+  return /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\//.test(url);
+}

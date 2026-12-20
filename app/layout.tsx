@@ -5,7 +5,7 @@ import Shell from "@/components/Shell";
 
 // Served from the app itself (no Google Fonts request on load): Inter for reading, Montserrat for headings.
 const body = Inter({ subsets: ["latin"], display: "swap", variable: "--font-body" });
-const display = Montserrat({ subsets: ["latin"], weight: ["600", "700", "800"], display: "swap", variable: "--font-display" });
+const display = Montserrat({ subsets: ["latin"], weight: ["600", "700", "800", "900"], display: "swap", variable: "--font-display" });
 
 export const metadata: Metadata = {
   title: "Light DMV",

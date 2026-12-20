@@ -17,7 +17,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [me, setMe] = useState<Me | null>(null);
   const [sheet, setSheet] = useState(false);
-  const bare = path.startsWith("/login") || path.startsWith("/t/"); // /t/ is a customer's tracker link
+  const bare = path.startsWith("/login") || path.startsWith("/t/") || path.startsWith("/crm") || path.startsWith("/hub/") || path === "/book"; // /t/ is a customer's tracker link; the CRM, client hub and request form have their own frame
 
   useEffect(() => {
     if (!bare) getMe().then(setMe).catch(() => {});

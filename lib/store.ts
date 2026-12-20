@@ -141,3 +141,15 @@ export async function kvUpdate<T>(key: string, fallback: T, fn: (cur: T) => T | 
   await kvSet(key, next);
   return next;
 }
+
+/** Delete every key starting with `prefix` (used by the CRM's "start over"). */
+export async function kvDelPrefix(prefix: string): Promise<void> {
+  if (sql) {
+    await ready();
+    await sql`delete from ldmv_kv where key like ${prefix.replace(/[\\%_]/g, (c) => "\\" + c) + "%"}`;
+    return;
+  }
+  const keys = (await kvGetPrefix(prefix)).map(([k]) => k);
+  if (redis) { for (let i = 0; i < keys.length; i += 200) await redis.del(...keys.slice(i, i + 200)); return; }
+  for (const k of keys) mem.delete(k);
+}
