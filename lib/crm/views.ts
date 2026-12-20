@@ -176,8 +176,13 @@ export async function clientDetail(id: string) {
   const payments = mine(d.payments);
   const balance = r2(sum(invoices.filter((i) => i.status === "sent").map((i) => i.balance)) - sum(payments.filter((p) => !p.invoiceId).map((p) => p.amount)));
   const { binsForClient } = await import("./bins");
+  const allClients = await list("clients");
+  const paid = (cid: string) => r2(sum(d.payments.filter((p) => p.clientId === cid && p.status !== "failed").map((p) => p.amount)));
+  const refd = allClients.filter((x) => x.referredBy === c.id);
+  const by = c.referredBy ? allClients.find((x) => x.id === c.referredBy) : undefined;
   return {
     client: { ...c, name: clientName(c) },
+    referrals: { by: by ? { id: by.id, name: clientName(by) } : null, via: c.referredVia, count: refd.length, value: r2(sum(refd.map((x) => paid(x.id)))), lifetime: paid(c.id) },
     bins: await binsForClient(c),
     drivePhotos: await (async () => {
       // Last seasons' takedown photos in the company Drive ("418-Doe.heic"), matched by bin or last name (Light DMV app only).

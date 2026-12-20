@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Btn, Input, inputCls, run, saveRec, Textarea, Toggle, useBoot } from "./ui";
+import { Btn, Input, inputCls, run, saveRec, Textarea, Toggle, useBoot, useView } from "./ui";
 import { CustomFieldInput, Float, FormPage, liveFields, SubHead } from "./jb";
 import { TERMS } from "@/lib/crm/money";
 import type { Client, Property } from "@/lib/crm/types";
@@ -16,6 +16,8 @@ export function ClientEditor({ initial, onCancel, onSaved }: { initial?: Partial
   const [c, setC] = useState<Partial<Client>>({});
   const [billSame, setBillSame] = useState(true);
   const [more, setMore] = useState(false);
+  const { data: others } = useView<any[]>("clients");
+  const [refText, setRefText] = useState("");
   useEffect(() => {
     const x = structuredClone(initial ?? {}) as Partial<Client>;
     if (!x.properties?.length) x.properties = [blankProp()];
@@ -58,6 +60,9 @@ export function ClientEditor({ initial, onCancel, onSaved }: { initial?: Partial
           <div className="mt-1.5"><Toggle checked={!c.remindersOff} onChange={(v) => set({ remindersOff: !v })} label="Send this client quote follow-ups and invoice reminders" /></div>
           <SubHead>Lead information</SubHead>
           <Float label="Lead source"><select className={inputCls} value={c.source ?? ""} onChange={(e) => set({ source: e.target.value || undefined })}><option value="">Choose</option>{s.leadSources.map((x) => <option key={x}>{x}</option>)}</select></Float>
+          <div className="mt-3"><Float label="Referred by"><Input list="crm-ref-clients" value={c.referredBy ? (others ?? []).find((o) => o.id === c.referredBy)?.name ?? "" : refText} onValue={(v) => { setRefText(v); const hit = (others ?? []).find((o) => o.name.toLowerCase() === v.trim().toLowerCase() && o.id !== c.id); set({ referredBy: hit?.id, referredVia: hit ? (c.referredVia === "link" && c.referredBy === hit.id ? "link" : "manual") : undefined, ...(hit && !c.source && s.leadSources.includes("Referral") ? { source: "Referral" } : {}) }); }} placeholder="Type a client's name" /></Float>
+            <datalist id="crm-ref-clients">{(others ?? []).filter((o) => o.id !== c.id).slice(0, 2000).map((o) => <option key={o.id} value={o.name} />)}</datalist>
+            {c.referredVia === "link" && <div className="mt-1 text-[12px] text-[var(--crm-muted)]">Came in through their referral link.</div>}</div>
           <div className="mt-5"><SubHead>Storage</SubHead><Float label="Bin number"><Input value={c.bin ?? ""} onValue={(v) => set({ bin: v })} placeholder="Where their lights are stored" /></Float></div>
           <SubHead>Tags</SubHead>
           <div className="flex flex-wrap items-center gap-1.5">

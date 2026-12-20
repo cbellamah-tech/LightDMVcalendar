@@ -2,7 +2,8 @@
 
 import { FormFields } from "./FormFields";
 import { useEffect, useMemo, useState } from "react";
-import { Check, CheckCircle2, X } from "lucide-react";
+import { Camera, Check, CheckCircle2, Copy, Play, Share2, X } from "lucide-react";
+import { uploadFile } from "./Camera";
 import { DocPreview } from "./editors";
 import { Btn, Field, fmt$, fmtDate, fmtTime, Input, Modal, NumInput, Pill, StatusPill, Textarea, Toggle, Toaster, toast } from "./ui";
 import { totals as calc } from "@/lib/crm/money";
@@ -19,7 +20,7 @@ async function hub<T = any>(token: string, body?: any): Promise<T> {
 export default function HubClient({ token, focus }: { token: string; focus: string }) {
   const [d, setD] = useState<any>(null);
   const [err, setErr] = useState("");
-  const [tab, setTab] = useState<"home" | "quote" | "invoice" | "request">("home");
+  const [tab, setTab] = useState<"home" | "quote" | "invoice" | "request" | "photos" | "service">("home");
   const [sel, setSel] = useState<string>("");
   const load = () => hub(token).then(setD).catch((e) => setErr(e.message));
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function HubClient({ token, focus }: { token: string; focus: stri
           <div className="text-right text-[13px] text-[var(--crm-text)]">Hi {d.client.firstName || d.client.name}</div>
         </div>
         <nav className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-4">
-          {[["home", "Overview"], ...(d.hub.showLists !== false || tab === "quote" ? [["quote", d.hub.showLists !== false ? `Quotes (${d.quotes.length})` : "Quote"]] : []), ...(d.hub.showLists !== false || tab === "invoice" ? [["invoice", d.hub.showLists !== false ? `Invoices (${d.invoices.length})` : "Invoice"]] : []), ...(d.hub.requestWork ? [["request", "Request work"]] : [])].map(([k, l]) => (
+          {[["home", "Overview"], ...(d.hub.showLists !== false || tab === "quote" ? [["quote", d.hub.showLists !== false ? `Quotes (${d.quotes.length})` : "Quote"]] : []), ...(d.hub.showLists !== false || tab === "invoice" ? [["invoice", d.hub.showLists !== false ? `Invoices (${d.invoices.length})` : "Invoice"]] : []), ...(d.photos?.length ? [["photos", `Photos (${d.photos.length})`]] : []), ...(d.hub.requestWork ? [["request", "Request work"]] : []), ...(d.serviceTickets ? [["service", "Report a problem"]] : [])].map(([k, l]) => (
             <button key={k} onClick={() => { if (k === tab && d.hub.showLists === false) return; setTab(k as any); setSel(""); }} className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-[14px] font-semibold ${tab === k ? "crm-accent-border crm-accent-text" : "border-transparent text-[var(--crm-muted)]"}`}>{l}</button>
           ))}
         </nav>
@@ -78,11 +79,15 @@ export default function HubClient({ token, focus }: { token: string; focus: stri
                 </div>
               )}
             </div>
+            {d.referral && <ReferralCard r={d.referral} company={d.company.name} />}
+            {d.serviceTickets && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"><div><div className="text-[15px] font-bold text-[var(--crm-ink)]">Something not working?</div><div className="text-[14px] text-[var(--crm-text)]">Send us a photo and we&apos;ll put a crew on it.</div></div><Btn onClick={() => setTab("service")}>Report a problem</Btn></div>}
             {d.done.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-4"><div className="mb-2 text-[15px] font-bold text-[var(--crm-ink)]">Work completed</div><ul className="space-y-1 text-[14px] text-[var(--crm-text)]">{d.done.map((v: any) => <li key={v.id}>{fmtDate(v.date, true)} · {v.title}</li>)}</ul></div>}
           </div>
         )}
         {tab === "quote" && (sel || d.hub.showLists === false ? <QuoteView d={d} q={d.quotes.find((x: any) => x.id === sel)} token={token} reload={load} back={() => setSel("")} /> : <DocList rows={d.quotes} kind="quote" onOpen={(id) => open("quote", id)} />)}
         {tab === "invoice" && (sel || d.hub.showLists === false ? <InvoiceView d={d} i={d.invoices.find((x: any) => x.id === sel)} token={token} back={() => setSel("")} /> : <DocList rows={d.invoices} kind="invoice" onOpen={(id) => open("invoice", id)} />)}
+        {tab === "photos" && <PhotoWall photos={d.photos} />}
+        {tab === "service" && <ServiceForm d={d} token={token} done={() => { setTab("home"); load(); }} />}
         {tab === "request" && <RequestForm d={d} token={token} done={() => { setTab("home"); load(); }} />}
       </main>
       <footer className="pb-8 text-center text-[12px] text-[var(--crm-muted)]">{d.company.name}{d.company.website ? ` · ${d.company.website}` : ""}</footer>
@@ -284,6 +289,95 @@ function RequestForm({ d, token, done }: { d: any; token: string; done: () => vo
         <Field label="A day that works"><Input type="date" value={r.preferredDate ?? ""} onValue={(v) => setR({ ...r, preferredDate: v })} /></Field>
         <div className="flex flex-wrap gap-4">{["morning", "afternoon", "evening"].map((t) => <Toggle key={t} checked={r.times.includes(t)} onChange={(v) => setR({ ...r, times: v ? [...r.times, t] : r.times.filter((x: string) => x !== t) })} label={t[0].toUpperCase() + t.slice(1)} />)}</div>
         <Btn kind="primary" onClick={async () => { try { await hub(token, { action: "request", ...r, ...(d.form ? { formId: d.form.id, answers: ans } : {}) }); toast("Got it. We'll be in touch soon."); done(); } catch (e: any) { toast(e.message, true); } }}>Send request</Btn>
+      </div>
+    </div>
+  );
+}
+
+const PHASE: Record<string, string> = { before: "Before", during: "During", after: "Finished", takedown: "Takedown", issue: "Problem", other: "" };
+const stamp = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** The client's own job photos, grouped by job, each with its caption and when it was taken. */
+function PhotoWall({ photos }: { photos: any[] }) {
+  const [big, setBig] = useState<any>(null);
+  const groups = new Map<string, any[]>();
+  for (const ph of photos) { const k = ph.fromClient ? "Photos you sent" : ph.job || "Your photos"; groups.set(k, [...(groups.get(k) ?? []), ph]); }
+  return (
+    <div className="space-y-6">
+      {[...groups.entries()].map(([k, list]) => (
+        <section key={k}>
+          <h2 className="mb-3 text-[18px] font-bold text-[var(--crm-ink)]">{k}</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {list.map((ph) => (
+              <button key={ph.id} onClick={() => setBig(ph)} className="overflow-hidden rounded-xl bg-white text-left shadow-sm">
+                <div className="relative">{ph.kind === "video" ? <><video src={ph.url} muted playsInline preload="metadata" className="aspect-square w-full bg-black object-cover" /><Play className="absolute inset-0 m-auto text-white drop-shadow" size={36} /></> : <img src={ph.url} alt={ph.caption || ""} loading="lazy" className="aspect-square w-full object-cover" />}
+                  {PHASE[ph.phase] && <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">{PHASE[ph.phase]}</span>}</div>
+                <div className="p-2.5"><div className="line-clamp-2 text-[13px] font-semibold text-[var(--crm-ink)]">{ph.caption || "Photo"}</div><div className="text-[12px] text-[var(--crm-muted)]">{stamp(ph.takenAt)}</div></div>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+      {big && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 p-3" onClick={() => setBig(null)}>
+          {big.kind === "video" ? <video src={big.url} controls autoPlay playsInline className="max-h-[80vh] max-w-full rounded-lg" onClick={(e) => e.stopPropagation()} /> : <img src={big.url} alt="" className="max-h-[80vh] max-w-full rounded-lg" />}
+          <div className="mt-3 text-center text-white"><div className="text-[15px] font-semibold">{big.caption}</div><div className="text-[13px] text-white/70">{stamp(big.takenAt)}</div></div>
+          <button aria-label="Close" className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white"><X size={22} /></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Refer a friend: the client's own link (it credits them when a friend books), with share and copy. */
+function ReferralCard({ r, company }: { r: { link: string; reward?: string; friendOffer?: string; count: number }; company: string }) {
+  const text = `I use ${company} for our lights.${r.friendOffer ? ` ${r.friendOffer}.` : ""} Book here: ${r.link}`;
+  const share = async () => { try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast("Copied. Paste it in a text."); } } catch { /* closed */ } };
+  return (
+    <div className="rounded-xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 to-white p-5">
+      <div className="text-[18px] font-extrabold text-[var(--crm-ink)]">Refer a friend</div>
+      <p className="mt-1 text-[14px] text-[var(--crm-text)]">{r.reward ? `${r.reward} for every friend who books with your link.` : "Share your link. We'll know it was you."}{r.friendOffer ? ` Your friend gets ${r.friendOffer.replace(/^./, (c) => c.toLowerCase())}.` : ""}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <code className="min-w-0 basis-full truncate rounded-lg sm:basis-0 sm:flex-1 border border-slate-200 bg-white px-3 py-2 text-[13px]">{r.link}</code>
+        <Btn kind="primary" onClick={share}><Share2 size={15} /> Share</Btn>
+        <Btn onClick={async () => { await navigator.clipboard.writeText(r.link).catch(() => {}); toast("Link copied"); }}><Copy size={15} /> Copy</Btn>
+      </div>
+      {r.count > 0 && <div className="mt-2 text-[13px] font-semibold text-emerald-700">{r.count} friend{r.count === 1 ? "" : "s"} booked with your link. Thank you!</div>}
+    </div>
+  );
+}
+
+/** Report a problem with photos: we book a crew for the next workday and keep it on the schedule until it's fixed. */
+function ServiceForm({ d, token, done }: { d: any; token: string; done: () => void }) {
+  const [what, setWhat] = useState("");
+  const [prop, setProp] = useState(d.client.properties[0]?.id);
+  const [shots, setShots] = useState<{ url: string; local: string; video: boolean }[]>([]);
+  const [busy, setBusy] = useState("");
+  const add = async (files: FileList) => {
+    for (const f of Array.from(files).slice(0, 12 - shots.length)) {
+      setBusy("Uploading…");
+      try { const url = await uploadFile(`/api/hub/${token}`, f, f.type || "image/jpeg", "hub"); setShots((x) => [...x, { url, local: URL.createObjectURL(f), video: f.type.startsWith("video") }]); }
+      catch (e: any) { toast(e.message, true); }
+    }
+    setBusy("");
+  };
+  const send = async () => {
+    setBusy("Sending…");
+    try { const r = await hub(token, { action: "service", details: what, propertyId: prop, photos: shots.map((s) => s.url) }); toast(r.date ? `Thanks. A crew is booked for ${fmtDate(r.date, true)}.` : "Thanks. We'll be in touch soon."); done(); }
+    catch (e: any) { toast(e.message, true); } finally { setBusy(""); }
+  };
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-5">
+      <div className="text-[17px] font-bold">Report a problem</div>
+      <p className="mb-4 mt-1 text-[14px] text-[var(--crm-text)]">A strand out, a timer acting up, something knocked loose? Tell us and add a photo. We&apos;ll book a crew for the next work day.</p>
+      <div className="space-y-4">
+        <Field label="What's wrong?"><Textarea rows={4} value={what} onValue={setWhat} placeholder="The lights on the left side of the roof aren't coming on." /></Field>
+        {d.client.properties.length > 1 && <Field label="Where"><select className="w-full rounded-lg border border-slate-300 px-3 py-2" value={prop} onChange={(e) => setProp(e.target.value)}>{d.client.properties.map((p: any) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></Field>}
+        <div className="flex flex-wrap gap-3">
+          {shots.map((s, i) => <div key={i} className="relative">{s.video ? <video src={s.local} className="h-24 w-24 rounded-lg object-cover" /> : <img src={s.local} alt="" className="h-24 w-24 rounded-lg object-cover" />}<button aria-label="Remove" onClick={() => setShots(shots.filter((_, k) => k !== i))} className="absolute -right-2 -top-2 rounded-full bg-slate-800 p-1 text-white"><X size={14} /></button></div>)}
+          <label className="flex h-24 w-24 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 text-[12px] font-semibold text-[var(--crm-muted)] hover:bg-slate-50"><Camera size={22} />Add photo<input type="file" accept="image/*,video/*" multiple className="hidden" onChange={(e) => e.target.files && add(e.target.files)} /></label>
+        </div>
+        <Btn kind="primary" disabled={!!busy || what.trim().length < 3} onClick={send}>{busy || "Send"}</Btn>
       </div>
     </div>
   );

@@ -44,6 +44,7 @@ export const REPORT_SECTIONS: { title: string; owner?: boolean; reports: RDef[] 
     { id: "lead_source", title: "Lead source", text: "Revenue by lead source", isNew: true },
     { id: "client_communications", title: "Client communications", text: "All quotes, invoices, reminders and receipts sent to clients" },
     { id: "client_contact_info", title: "Client contact info", text: "All clients and their contact info" },
+    { id: "referrals", title: "Referrals", text: "Who referred whom, by link or by hand, and what each referral is worth over time", isNew: true },
     { id: "property_list", title: "Property list", text: "All properties and their details" },
     { id: "client_reengagement", title: "Client re-engagement", text: "Detailed list of clients that haven't had a closed job in the past 12 months" },
   ] },

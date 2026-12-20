@@ -44,6 +44,18 @@ export async function tableReport(id: string, q: Record<string, string>, owner: 
   const money$ = (inv: Invoice) => invoiceMoney(inv, live, s);
 
   switch (id) {
+    /* ---------- Referrals: lifetime value = everything a client has paid (all time). ---------- */
+    case "referrals": {
+      const paidBy = new Map<string, number>();
+      for (const p of live) if (p.clientId) paidBy.set(p.clientId, r2((paidBy.get(p.clientId) ?? 0) + p.amount));
+      const rows = d.clients.filter((c) => c.referredBy && inRange((c.referredAt || c.createdAt).slice(0, 10), from, to)).map((c) => ({
+        _href: `/crm/clients/${c.id}`, _ref: `/crm/clients/${c.referredBy}`, date: (c.referredAt || c.createdAt).slice(0, 10), client: cn(c.id), referrer: cn(c.referredBy), via: c.referredVia === "link" ? "Referral link" : "Added by hand",
+        value: paidBy.get(c.id) ?? 0, referrerValue: paidBy.get(c.referredBy!) ?? 0, referrerCount: d.clients.filter((x) => x.referredBy === c.referredBy).length,
+      })).sort((a, b) => b.date.localeCompare(a.date));
+      return { id, title: "Referrals", dateLabel: "Referred within", filters: [{ key: "via", label: "How" }, { key: "referrer", label: "Referred by" }],
+        columns: [C("date", "Referred", "date"), C("client", "New client", undefined, { link: "_href" }), C("referrer", "Referred by", undefined, { link: "_ref" }), C("via", "How"), C("value", "New client's lifetime value", "money", { total: true }), C("referrerCount", "Referrer's referrals", "num"), C("referrerValue", "Referrer's own lifetime value", "money")], rows };
+    }
+
     /* ---------- Payments ---------- */
     case "transactions": {
       const rows = live.filter((p) => inRange(p.date, from, to)).map((p) => {

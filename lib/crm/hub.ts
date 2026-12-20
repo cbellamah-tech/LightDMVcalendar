@@ -16,7 +16,7 @@ export async function clientByToken(token: string): Promise<Client | null> {
   return (await list("clients")).find((c) => c.hubToken === token && !c.archived) ?? null;
 }
 
-export async function hubView(token: string) {
+export async function hubView(token: string, origin?: string) {
   const c = await clientByToken(token);
   if (!c) return null;
   const s = await getSettings();
@@ -34,7 +34,18 @@ export async function hubView(token: string) {
   const visits = s.hub.showVisits ? d.visits.filter((v) => v.clientId === c.id && v.date >= t && !v.completedAt).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 20).map((v) => ({ id: v.id, title: v.title, date: v.date, when: s.hub.showTimes === false ? "" : v.startTime ? arrivalText(s, v.startTime, (s.work?.arrivalWindow ?? 0) > 0 ? undefined : v.endTime) : "" })) : [];
   const done = d.visits.filter((v) => v.clientId === c.id && v.completedAt).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map((v) => ({ id: v.id, title: v.title, date: v.date }));
   const requests = d.requests.filter((r) => r.clientId === c.id && r.status !== "archived").map((r) => ({ id: r.id, num: r.num, title: r.title, createdAt: r.createdAt, status: r.status })).slice(0, 10);
+  // Their own job photos (anything the office hasn't hidden), newest first.
+  const photos = s.hub.photos === false ? [] : (await list("photos")).filter((ph) => ph.clientId === c.id && !ph.hideFromClient).sort((a, b) => b.takenAt.localeCompare(a.takenAt)).slice(0, 300)
+    .map((ph) => ({ id: ph.id, url: ph.url, kind: ph.kind, phase: ph.phase, caption: ph.caption, takenAt: ph.takenAt, job: d.jobs.find((j) => j.id === ph.jobId)?.title, fromClient: !!ph.fromClient }));
+  let referral: { link: string; reward?: string; friendOffer?: string; count: number } | null = null;
+  if (s.referral?.on) {
+    const { ensureRefCode, shortUrl } = await import("./links");
+    const withCode = await ensureRefCode(c);
+    const all = await list("clients");
+    referral = { link: shortUrl(origin || "", "ref", withCode.refCode!), reward: s.referral.reward, friendOffer: s.referral.friendOffer, count: all.filter((x) => x.referredBy === c.id).length };
+  }
   return {
+    photos, referral, serviceTickets: s.hub.serviceTickets !== false && s.hub.requestWork,
     company: s.hideAddress ? { ...s.company, address: undefined } : s.company, hub: s.hub, form: (await import("./forms")).pickForm(s) ?? null, hours: s.showHours ? s.hours : undefined, cardLimit: s.payments.cardLimit, paymentInstructions: s.paymentInstructions, taxRates: s.taxRates, online: !!(await stripeKey()) && s.hub.payOnline, payments: s.payments,
     client: { name: clientName(c), firstName: c.firstName, email: c.email, phone: c.phone, address: addressLine(c.properties[0] || c.billing), properties: c.properties.map((p) => ({ id: p.id, label: addressLine(p) })) },
     quotes, invoices, visits, done, requests,
@@ -85,6 +96,13 @@ export async function hubAct(token: string, action: string, p: any, origin: stri
       const title = String(p.title || answers.find((x) => x.a.length <= 120)?.a || "").trim().slice(0, 200) || form?.name || "New request";
       const r = await saveRecord("requests", { clientId: c.id, propertyId: c.properties.find((x) => x.id === p.propertyId)?.id || c.properties[0]?.id, title, details: String(p.details || answersText(answers)).slice(0, 4000), formId: form?.id, answers, preferredDate: p.preferredDate, preferredTimes: p.times, status: "new", fromHub: true, source: "Client hub" } as Partial<WorkRequest>, who);
       return { ok: true, id: r.id };
+    }
+    case "service": return serviceTicket(c, p, who);
+    case "sign": {
+      const { signedUpload } = await import("../photos");
+      const type = String(p.type || "");
+      if (!/^image\/(jpeg|png|webp|heic|heif)$|^video\/(mp4|quicktime|webm)$/.test(type)) throw new Error("Send a photo or a short video.");
+      return (await signedUpload(`hub/${c.id}`, type)) ?? { direct: true };
     }
     case "pay": return startCheckout(c, p, origin);
     case "confirm": return confirmCheckout(c, String(p.session || ""));
@@ -151,11 +169,45 @@ export async function publicRequest(p: any) {
   const addr = { street1: String(p.street1 || "").slice(0, 200), city: String(p.city || "").slice(0, 100), state: String(p.state || "").slice(0, 40), zip: String(p.zip || "").slice(0, 20) };
   const isNew = !c;
   if (!c) {
-    c = await saveRecord("clients", { firstName: first, lastName: last, email: email || undefined, phone: p.phone, properties: addr.street1 ? [addr as any] : [], tags: [], source: String(p.source || "Website").slice(0, 60) } as Partial<Client>, "Online request form");
+    const referrer = p.ref ? await (await import("./links")).refOwner(String(p.ref).slice(0, 20)) : undefined;
+    c = await saveRecord("clients", { firstName: first, lastName: last, email: email || undefined, phone: p.phone, properties: addr.street1 ? [addr as any] : [], tags: [], source: referrer ? "Referral" : String(p.source || "Website").slice(0, 60), ...(referrer ? { referredBy: referrer, referredVia: "link" } : {}) } as Partial<Client>, "Online request form");
   } else if (addr.street1 && !c.properties.some((x) => (x.street1 || "").toLowerCase() === addr.street1.toLowerCase())) {
     c = await saveRecord("clients", { ...c, properties: [...c.properties, addr as any] }, "Online request form");
   }
   const prop = c.properties.find((x) => (x.street1 || "").toLowerCase() === addr.street1.toLowerCase()) || c.properties[0];
   await saveRecord("requests", { clientId: c.id, propertyId: prop?.id, title: String(p.service || p.title || firstShort?.a || form?.name || "Website request").slice(0, 200), details: String(p.details || answersText(answers)).slice(0, 4000), preferredDate: p.preferredDate, preferredTimes: Array.isArray(p.times) ? p.times : [], source: String(p.source || "Website"), status: "new", fromHub: true, formId: form?.id, answers, needsApproval: isNew } as Partial<WorkRequest>, "Online request form");
   return { ok: true, company: s.company.name, confirmTitle: form?.confirmTitle, confirmBody: form?.confirmBody, confirmUrl: form?.confirmUrl };
+}
+
+/* A service ticket from the client hub ("a light is out", with photos): it becomes a request, a service job and a
+   visit on the next workday, given to the crew with the least booked that day. The visit is marked planned, so it
+   rolls forward each day until a crew completes it. Turn the auto-booking off in Settings > Client Hub. */
+async function serviceTicket(c: Client, p: any, who: string) {
+  const s = await getSettings();
+  if (!s.hub.requestWork || s.hub.serviceTickets === false) throw new Error("Please call us about a repair.");
+  const what = String(p.details || "").trim().slice(0, 3000);
+  if (what.length < 3) throw new Error("Tell us what needs fixing.");
+  const { isOurPhotoUrl } = await import("../photos");
+  const urls: string[] = (Array.isArray(p.photos) ? p.photos : []).filter((u: unknown) => typeof u === "string" && isOurPhotoUrl(u as string)).slice(0, 12);
+  const prop = c.properties.find((x) => x.id === p.propertyId) || c.properties[0];
+  const title = `Service: ${String(p.title || what.split(/[.\n]/)[0]).trim().slice(0, 80)}`;
+  const r = await saveRecord("requests", { clientId: c.id, propertyId: prop?.id, title, details: what, status: "new", fromHub: true, source: "Client hub" } as Partial<WorkRequest>, who);
+  const { addPhoto } = await import("./photos");
+  for (const u of urls) await addPhoto({ url: u, clientId: c.id, requestId: r.id, phase: "issue", caption: String(p.caption || "").slice(0, 300) || "From the client", kind: /\.(mp4|mov|webm)(\?|$)/i.test(u) ? "video" : "photo" }, { by: who, fromClient: true });
+  if (s.hub.serviceAutoBook === false) return { ok: true, id: r.id };
+  const { plannerDefaults } = await import("./planner");
+  const { addDays } = await import("./dates");
+  const { crewDefs } = await import("./routes");
+  const ps = plannerDefaults(s.planner);
+  let day = addDays(today(), 1);
+  for (let i = 0; i < 14 && !ps.workdays.includes(new Date(`${day}T12:00:00Z`).getUTCDay()); i++) day = addDays(day, 1);
+  const [members, visits] = await Promise.all([list("members"), list("visits")]);
+  const crews = crewDefs(s, members);
+  const load = (ids: string[]) => visits.filter((v) => v.date === day && !v.completedAt && v.assignees.some((a) => ids.includes(a))).length;
+  const crew = [...crews].sort((a, b) => load(a.memberIds) - load(b.memberIds))[0];
+  const job = await saveRecord("jobs", { clientId: c.id, propertyId: prop?.id, title, instructions: what, items: [], requestId: r.id, status: "active", startDate: day, assignees: crew?.memberIds ?? [] } as any, who);
+  for (const v of (await list("visits")).filter((v) => v.jobId === job.id)) await put("visits", { ...v, planned: true });
+  await put("requests", { ...r, status: "converted", jobId: job.id, updatedAt: nowIso() } as any);
+  await logActivity("service", `Service request booked for ${day}${crew ? ` with ${crew.name}` : ""}`, { col: "jobs", id: job.id }, c.id, who);
+  return { ok: true, id: r.id, date: day };
 }

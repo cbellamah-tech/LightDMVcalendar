@@ -20,7 +20,7 @@ export default function BookForm() {
   const submit = async () => {
     setBusy(true); setErr("");
     try {
-      const res = await fetch("/api/book", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...f, formId: info.form?.id, answers: ans }) });
+      const res = await fetch("/api/book", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...f, formId: info.form?.id, answers: ans, ref: new URLSearchParams(window.location.search).get("ref") || undefined }) });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error);
       if (j.confirmUrl && !embed && /^https?:\/\//.test(j.confirmUrl)) { window.location.href = j.confirmUrl; return; }

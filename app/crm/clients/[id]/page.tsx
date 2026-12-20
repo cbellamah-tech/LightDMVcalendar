@@ -80,6 +80,9 @@ export default function ClientPage() {
             facts={[
               ["Payment terms", TERMS.find((t) => t.id === (c.paymentTerms || boot.settings.defaultTerms))?.label + (c.paymentTerms ? "" : " (default)")],
               ["Lead source", c.source],
+              ["Lifetime value", fmt$(d.referrals?.lifetime ?? 0)],
+              ...(d.referrals?.by ? [["Referred by", <span key="rb"><Link className="crm-link" href={`/crm/clients/${d.referrals.by.id}`}>{d.referrals.by.name}</Link>{d.referrals.via === "link" ? " (link)" : ""}</span>] as [string, any]] : []),
+              ...(d.referrals?.count ? [["Referrals", `${d.referrals.count} client${d.referrals.count === 1 ? "" : "s"} · ${fmt$(d.referrals.value)} paid`] as [string, any]] : []),
               ["Ask for a review", c.askReview ? "Yes" : "No"],
               ["Client since", fmtDate(c.createdAt.slice(0, 10), true)],
               ...liveFields(boot.settings.customFields, "client").map((f): [string, string] => [f.label, customText(f, c.custom?.[f.id])]),

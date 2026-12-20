@@ -512,7 +512,7 @@ export type Settings = {
   leadSources: string[];
   clientTags: string[];
   customFields: CustomField[];
-  hub: { approveQuotes: boolean; requestChanges: boolean; requestWork: boolean; showVisits: boolean; payOnline: boolean; showLists?: boolean; requireSignature?: boolean; showTimes?: boolean };
+  hub: { approveQuotes: boolean; requestChanges: boolean; requestWork: boolean; showVisits: boolean; payOnline: boolean; showLists?: boolean; requireSignature?: boolean; showTimes?: boolean; photos?: boolean; serviceTickets?: boolean; serviceAutoBook?: boolean };
   payments: { quoteCard: boolean; quoteAch: boolean; invoiceCard: boolean; invoiceAch: boolean; tips: boolean; requireMethodOnFile?: boolean; cardLimit?: number };
   hours?: Record<string, { open: string; close: string } | null>;   // "0".."6", Sunday first; null = closed
   showHours?: boolean;
