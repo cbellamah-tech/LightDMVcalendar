@@ -44,8 +44,9 @@ export async function hubView(token: string, origin?: string) {
     const all = await list("clients");
     referral = { link: shortUrl(origin || "", "ref", withCode.refCode!), reward: s.referral.reward, friendOffer: s.referral.friendOffer, count: all.filter((x) => x.referredBy === c.id).length };
   }
+  const neighbors = s.hub.neighbors === false ? null : await (await import("./neighbors")).neighborsFor(c).catch(() => null);
   return {
-    photos, referral, serviceTickets: s.hub.serviceTickets !== false && s.hub.requestWork,
+    photos, referral, neighbors: neighbors && neighbors.dots.length ? neighbors : null, serviceTickets: s.hub.serviceTickets !== false && s.hub.requestWork,
     company: s.hideAddress ? { ...s.company, address: undefined } : s.company, hub: s.hub, form: (await import("./forms")).pickForm(s) ?? null, hours: s.showHours ? s.hours : undefined, cardLimit: s.payments.cardLimit, paymentInstructions: s.paymentInstructions, taxRates: s.taxRates, online: !!(await stripeKey()) && s.hub.payOnline, payments: s.payments,
     client: { name: clientName(c), firstName: c.firstName, email: c.email, phone: c.phone, address: addressLine(c.properties[0] || c.billing), properties: c.properties.map((p) => ({ id: p.id, label: addressLine(p) })) },
     quotes, invoices, visits, done, requests,

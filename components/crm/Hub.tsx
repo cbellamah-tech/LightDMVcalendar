@@ -79,6 +79,7 @@ export default function HubClient({ token, focus }: { token: string; focus: stri
                 </div>
               )}
             </div>
+            {d.neighbors && <NeighborsCard n={d.neighbors} company={d.company.name} />}
             {d.referral && <ReferralCard r={d.referral} company={d.company.name} />}
             {d.serviceTickets && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"><div><div className="text-[15px] font-bold text-[var(--crm-ink)]">Something not working?</div><div className="text-[14px] text-[var(--crm-text)]">Send us a photo and we&apos;ll put a crew on it.</div></div><Btn onClick={() => setTab("service")}>Report a problem</Btn></div>}
             {d.done.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-4"><div className="mb-2 text-[15px] font-bold text-[var(--crm-ink)]">Work completed</div><ul className="space-y-1 text-[14px] text-[var(--crm-text)]">{d.done.map((v: any) => <li key={v.id}>{fmtDate(v.date, true)} · {v.title}</li>)}</ul></div>}
@@ -177,6 +178,7 @@ function QuoteView({ d, q, token, reload, back }: { d: any; q: any; token: strin
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-[15px] text-emerald-800"><CheckCircle2 size={20} />Approved {fmtDate(q.approvedAt?.slice(0, 10), true)}{q.approvedBy ? ` by ${q.approvedBy}` : ""}. Thank you!</div>
       ) : q.status === "changes" ? <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50 p-4 text-[14px] text-violet-900">You asked for changes. We&apos;ll send an updated quote.</div> : q.view.key === "expired" ? <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-[14px] text-amber-900">This quote has expired. Ask us for an updated one.</div> : null}
       {(q.intro || q.message) && <p className="mt-5 whitespace-pre-line text-[16px] leading-relaxed text-[var(--crm-text)]">{q.intro || q.message}</p>}
+      {d.neighbors && !done && <div className="mt-6"><NeighborsCard n={d.neighbors} company={d.company.name} /></div>}
       {base.length > 0 && <>
         <h2 className="mb-3 mt-7 text-[20px] font-extrabold text-[var(--crm-ink)]">What&apos;s included</h2>
         <div className="grid items-start gap-4 sm:grid-cols-2">{base.map((l: any) => <Card key={l.id} l={l} />)}</div>
@@ -380,5 +382,40 @@ function ServiceForm({ d, token, done }: { d: any; token: string; done: () => vo
         <Btn kind="primary" disabled={!!busy || what.trim().length < 3} onClick={send}>{busy || "Send"}</Btn>
       </div>
     </div>
+  );
+}
+
+/** "We've done your neighbors": a dark map with a gold dot for each home nearby the business has lit (rough spots
+    only, no names or addresses) and a ring for theirs. Map tiles from OpenStreetMap. */
+function NeighborsCard({ n, company }: { n: { count: number; miles: number; closestBlocks?: number; center: { lat: number; lng: number }; dots: { lat: number; lng: number }[] }; company: string }) {
+  const W = 640, H = 340, z = 13, T = 256, scale = T * 2 ** z;
+  const px = (lat: number, lng: number) => { const s = Math.sin((lat * Math.PI) / 180); return { x: ((lng + 180) / 360) * scale, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * scale }; };
+  const c = px(n.center.lat, n.center.lng);
+  const x0 = c.x - W / 2, y0 = c.y - H / 2;
+  const tiles: { x: number; y: number }[] = [];
+  for (let tx = Math.floor(x0 / T); tx <= Math.floor((x0 + W) / T); tx++) for (let ty = Math.floor(y0 / T); ty <= Math.floor((y0 + H) / T); ty++) tiles.push({ x: tx, y: ty });
+  const dots = n.dots.map((d) => { const p = px(d.lat, d.lng); return { x: p.x - x0, y: p.y - y0 }; }).filter((p) => p.x > 4 && p.y > 4 && p.x < W - 4 && p.y < H - 4);
+  return (
+    <section className="overflow-hidden rounded-2xl bg-[#0B1A33] text-white shadow-lg">
+      <div className="relative">
+        <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img" aria-label={`${n.count} homes near you lit by ${company}`}>
+          <defs><radialGradient id="nb-glow"><stop offset="0" stopColor="#FCD34D" stopOpacity="0.95" /><stop offset="0.35" stopColor="#F59E0B" stopOpacity="0.55" /><stop offset="1" stopColor="#F59E0B" stopOpacity="0" /></radialGradient></defs>
+          <g style={{ filter: "grayscale(1) brightness(0.42) contrast(1.25)" }}>{tiles.map((t) => <image key={`${t.x}-${t.y}`} href={`https://tile.openstreetmap.org/${z}/${t.x}/${t.y}.png`} x={t.x * T - x0} y={t.y * T - y0} width={T} height={T} onError={(e) => { (e.currentTarget as SVGImageElement).style.display = "none"; }} />)}</g>
+          <rect width={W} height={H} fill="#0B1A33" opacity="0.35" />
+          {dots.map((p, i) => <g key={i}><circle cx={p.x} cy={p.y} r="14" fill="url(#nb-glow)" /><circle cx={p.x} cy={p.y} r="3.2" fill="#FFF7D6" /></g>)}
+          <circle cx={W / 2} cy={H / 2} r="16" fill="none" stroke="#fff" strokeWidth="2.5" opacity="0.9"><animate attributeName="r" values="12;20;12" dur="2.4s" repeatCount="indefinite" /><animate attributeName="opacity" values="0.95;0.35;0.95" dur="2.4s" repeatCount="indefinite" /></circle>
+          <circle cx={W / 2} cy={H / 2} r="6" fill="#fff" />
+        </svg>
+        <span className="absolute bottom-1.5 right-2 text-[10px] text-white/60">© OpenStreetMap contributors</span>
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-3 p-5">
+        <div>
+          <div className="text-[13px] font-semibold uppercase tracking-wider text-amber-300">Your neighbors trust us</div>
+          <div className="mt-1 text-[22px] font-extrabold leading-tight">We&apos;ve lit {n.count} homes within {n.miles} miles of you</div>
+          {n.closestBlocks ? <div className="mt-1 text-[14px] text-white/75">{n.closestBlocks <= 3 ? "Some are just a few blocks away." : "Every gold dot is a home we lit."}</div> : null}
+        </div>
+        <div className="flex items-center gap-4 text-[12px] text-white/70"><span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-amber-300 shadow-[0_0_8px_#F59E0B]" />Homes we lit</span><span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-2 border-white" />You</span></div>
+      </div>
+    </section>
   );
 }
