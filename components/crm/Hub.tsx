@@ -2,7 +2,7 @@
 
 import { FormFields } from "./FormFields";
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { Check, CheckCircle2, X } from "lucide-react";
 import { DocPreview } from "./editors";
 import { Btn, Field, fmt$, fmtDate, fmtTime, Input, Modal, NumInput, Pill, StatusPill, Textarea, Toggle, Toaster, toast } from "./ui";
 import { totals as calc } from "@/lib/crm/money";
@@ -105,47 +105,116 @@ function DocList({ rows, kind, onOpen }: { rows: any[]; kind: "quote" | "invoice
   );
 }
 
+/* The client's quote: their house first, then each part of the job as a big picture card. Included work is
+   marked plainly; extras are big tap-to-add cards (recommended ones come pre-added and say so). The total
+   updates as they tap, and the Approve / Request changes bar stays pinned at the bottom on phones. */
 function QuoteView({ d, q, token, reload, back }: { d: any; q: any; token: string; reload: () => void; back: () => void }) {
-  const [picked, setPicked] = useState<Set<string>>(new Set((q?.items ?? []).filter((l: any) => l.optional && l.selected).map((l: any) => l.id)));
+  const [picked, setPicked] = useState<Set<string>>(new Set((q?.items ?? []).filter((l: any) => l.optional && (l.selected || (l.recommended && !["approved", "converted"].includes(q.status)))).map((l: any) => l.id)));
   const [sign, setSign] = useState(false);
   const [name, setName] = useState("");
   const [changes, setChanges] = useState(false);
   const [note, setNote] = useState("");
+  const [big, setBig] = useState("");
+  const [doc, setDoc] = useState(false);
   const live = useMemo(() => q && ({ ...q, items: q.items.map((l: any) => (l.optional ? { ...l, selected: picked.has(l.id) } : l)) }), [q, picked]);
   if (!q) return <div className="text-[var(--crm-muted)]">That quote isn&apos;t available.</div>;
   const t = calc(live, { taxRates: d.taxRates });
   const canAct = ["sent", "changes"].includes(q.status) && q.view.key !== "expired";
-  const optional = q.items.filter((l: any) => l.optional);
+  const done = q.status === "approved" || q.status === "converted";
+  const base = q.items.filter((l: any) => !l.optional);
+  const extras = q.items.filter((l: any) => l.optional);
+  const hero = q.introImage || q.images?.[0] || q.items.find((l: any) => l.imageUrl)?.imageUrl;
+  const toggle = (id: string) => { if (!canAct) return; const n = new Set(picked); n.has(id) ? n.delete(id) : n.add(id); setPicked(n); };
+  const price = (l: any) => fmt$(l.qty * l.unitPrice);
+  const Card = ({ l, opt }: { l: any; opt?: boolean }) => {
+    const on = !opt || picked.has(l.id);
+    return (
+      <div role={opt && canAct ? "checkbox" : undefined} aria-checked={opt ? on : undefined} tabIndex={opt && canAct ? 0 : undefined} onKeyDown={(e) => { if (opt && (e.key === " " || e.key === "Enter")) { e.preventDefault(); toggle(l.id); } }} onClick={opt ? () => toggle(l.id) : undefined}
+        className={`overflow-hidden rounded-2xl border-2 bg-white transition ${opt && canAct ? "cursor-pointer" : ""} ${opt ? (on ? "crm-accent-border shadow-md" : "border-slate-200 hover:border-slate-300") : "border-transparent shadow-sm"}`}>
+        {l.imageUrl ? (
+          <div className="relative">
+            <img src={l.imageUrl} alt={l.name} className={`aspect-[16/10] w-full object-cover ${opt && !on ? "opacity-80" : ""}`} onClick={(e) => { if (!opt) { e.stopPropagation(); setBig(l.imageUrl); } }} />
+            {l.recommended && <span className="absolute left-3 top-3 rounded-full bg-amber-400 px-3 py-1 text-[12px] font-extrabold uppercase tracking-wide text-[#3B2A00] shadow">Recommended</span>}
+            {opt && <button type="button" aria-label="View larger" className="absolute bottom-3 right-3 rounded-full bg-black/55 px-3 py-1 text-[12px] font-semibold text-white" onClick={(e) => { e.stopPropagation(); setBig(l.imageUrl); }}>View larger</button>}
+          </div>
+        ) : l.recommended ? <div className="px-5 pt-4"><span className="rounded-full bg-amber-400 px-3 py-1 text-[12px] font-extrabold uppercase tracking-wide text-[#3B2A00]">Recommended</span></div> : null}
+        <div className="flex items-start gap-4 p-5">
+          {opt ? (
+            <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 ${on ? "crm-accent-bg border-transparent text-white" : "border-slate-300 bg-white"}`}>{on && <Check size={20} strokeWidth={3} />}</span>
+          ) : <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><Check size={18} strokeWidth={3} /></span>}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <div className="text-[18px] font-bold leading-snug text-[var(--crm-ink)]">{l.name}{l.qty !== 1 && q.show?.qty !== false ? <span className="font-semibold text-[var(--crm-muted)]"> × {l.qty}</span> : null}</div>
+              {q.show?.lineTotals !== false && <div className="text-[18px] font-bold tabular-nums text-[var(--crm-ink)]">{opt ? "+" : ""}{price(l)}</div>}
+            </div>
+            {l.description && <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed text-[var(--crm-text)]">{l.description}</p>}
+            <div className={`mt-2 text-[13px] font-semibold ${opt ? (on ? "crm-accent-text" : "text-[var(--crm-muted)]") : "text-emerald-700"}`}>{opt ? (canAct ? (on ? "Added to your quote · tap to remove" : "Tap to add this") : on ? "Added" : "Not added") : "Included"}</div>
+          </div>
+        </div>
+      </div>
+    );
+  };
   return (
-    <div>
+    <div className="pb-28 sm:pb-6">
       {d.hub.showLists !== false && <button onClick={back} className="mb-3 text-[13px] font-semibold text-[var(--crm-muted)]">← All quotes</button>}
-      {q.status === "approved" || q.status === "converted" ? (
-        <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-[14px] text-emerald-800"><CheckCircle2 size={18} />Approved {fmtDate(q.approvedAt?.slice(0, 10), true)}{q.approvedBy ? ` by ${q.approvedBy}` : ""}. Thank you!</div>
-      ) : q.status === "changes" ? <div className="mb-4 rounded-xl border border-violet-200 bg-violet-50 p-4 text-[14px] text-violet-900">You asked for changes. We&apos;ll send an updated quote.</div> : null}
-      {canAct && optional.length > 0 && (
-        <div className="mb-4 rounded-xl border border-violet-200 bg-white p-4">
-          <div className="mb-2 text-[15px] font-bold">Add any extras you&apos;d like</div>
-          <div className="space-y-2">{optional.map((l: any) => <div key={l.id}><Toggle checked={picked.has(l.id)} onChange={(v) => { const s = new Set(picked); v ? s.add(l.id) : s.delete(l.id); setPicked(s); }} label={<span><b>{l.name}</b> · {fmt$(l.qty * l.unitPrice)}</span>} /></div>)}</div>
+      <section className="overflow-hidden rounded-3xl bg-[#0B1A33] text-white shadow-lg">
+        {hero && <img src={hero} alt="Your home" className="aspect-[16/9] w-full object-cover sm:aspect-[21/9]" onClick={() => setBig(hero)} />}
+        <div className="flex flex-wrap items-end justify-between gap-3 p-5 sm:p-7">
+          <div className="min-w-0">
+            <div className="text-[13px] font-semibold uppercase tracking-wider text-white/70">Quote #{q.num} for {d.client.name}</div>
+            <h1 className="mt-1 text-[28px] font-extrabold leading-tight !text-white sm:text-[34px]">{q.title || "Your quote"}</h1>
+            {d.client.address && <div className="mt-1 text-[14px] text-white/80">{d.client.address}</div>}
+          </div>
+          <div className="text-right"><div className="text-[13px] text-white/70">Total</div><div className="text-[30px] font-extrabold tabular-nums">{fmt$(t.total)}</div></div>
         </div>
-      )}
-      <DocPreview kind="Quote" doc={live} client={{ name: d.client.name, email: d.client.email, phone: d.client.phone, address: d.client.address }} company={d.company} totals={t} taxRates={d.taxRates} />
+      </section>
+      {done ? (
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-[15px] text-emerald-800"><CheckCircle2 size={20} />Approved {fmtDate(q.approvedAt?.slice(0, 10), true)}{q.approvedBy ? ` by ${q.approvedBy}` : ""}. Thank you!</div>
+      ) : q.status === "changes" ? <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50 p-4 text-[14px] text-violet-900">You asked for changes. We&apos;ll send an updated quote.</div> : q.view.key === "expired" ? <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-[14px] text-amber-900">This quote has expired. Ask us for an updated one.</div> : null}
+      {(q.intro || q.message) && <p className="mt-5 whitespace-pre-line text-[16px] leading-relaxed text-[var(--crm-text)]">{q.intro || q.message}</p>}
+      {base.length > 0 && <>
+        <h2 className="mb-3 mt-7 text-[20px] font-extrabold text-[var(--crm-ink)]">What&apos;s included</h2>
+        <div className="grid items-start gap-4 sm:grid-cols-2">{base.map((l: any) => <Card key={l.id} l={l} />)}</div>
+      </>}
+      {extras.length > 0 && <>
+        <h2 className="mt-8 text-[20px] font-extrabold text-[var(--crm-ink)]">{canAct ? "Pick your add-ons" : "Add-ons"}</h2>
+        {canAct && <p className="mb-3 mt-1 text-[15px] text-[var(--crm-text)]">Tap a picture to add it or take it off. Your total updates as you go.</p>}
+        <div className="grid items-start gap-4 sm:grid-cols-2">{extras.map((l: any) => <Card key={l.id} l={l} opt />)}</div>
+      </>}
+      <section className="mt-8 rounded-2xl bg-white p-5 shadow-sm sm:ml-auto sm:max-w-sm">
+        <div className="space-y-1.5 text-[15px]">
+          <div className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{fmt$(t.subtotal)}</span></div>
+          {t.discount > 0 && <div className="flex justify-between text-emerald-700"><span>Discount</span><span className="tabular-nums">-{fmt$(t.discount)}</span></div>}
+          {t.tax > 0 && <div className="flex justify-between"><span>Tax</span><span className="tabular-nums">{fmt$(t.tax)}</span></div>}
+          <div className="flex justify-between border-t border-slate-200 pt-2 text-[20px] font-extrabold text-[var(--crm-ink)]"><span>Total</span><span className="tabular-nums">{fmt$(t.total)}</span></div>
+          {t.deposit > 0 && <div className="flex justify-between text-[var(--crm-muted)]"><span>Deposit to book</span><span className="tabular-nums">{fmt$(t.deposit)}</span></div>}
+        </div>
+        {canAct && <div className="mt-4 hidden gap-2 sm:flex">{d.hub.requestChanges && <Btn className="flex-1" onClick={() => setChanges(true)}>Request Changes</Btn>}{d.hub.approveQuotes && <Btn kind="primary" className="flex-1" onClick={() => setSign(true)}>Approve</Btn>}</div>}
+      </section>
+      {(q.contract || q.expiresAt) && <div className="mt-6 text-[12px] leading-relaxed text-[var(--crm-muted)]">{q.expiresAt && <div>Good until {fmtDate(q.expiresAt.slice(0, 10), true)}.</div>}{q.contract && <button className="crm-link mt-1" onClick={() => setDoc(!doc)}>{doc ? "Hide" : "Read"} the terms</button>}{doc && <p className="mt-2 whitespace-pre-line">{q.contract}</p>}</div>}
       {canAct && (
-        <div className="sticky bottom-0 mt-4 flex flex-wrap justify-end gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
-          {d.hub.requestChanges && <Btn onClick={() => setChanges(true)}>Ask for changes</Btn>}
-          {d.hub.approveQuotes && <Btn kind="primary" onClick={() => setSign(true)}>Approve {fmt$(t.total)}</Btn>}
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur sm:hidden">
+          <div className="mb-2 flex items-baseline justify-between text-[14px]"><span className="text-[var(--crm-muted)]">Total{extras.length ? ` with ${[...picked].length} add-on${picked.size === 1 ? "" : "s"}` : ""}</span><b className="text-[18px] tabular-nums text-[var(--crm-ink)]">{fmt$(t.total)}</b></div>
+          <div className="flex gap-2">{d.hub.requestChanges && <Btn className="flex-1" onClick={() => setChanges(true)}>Request Changes</Btn>}{d.hub.approveQuotes && <Btn kind="primary" className="flex-1" onClick={() => setSign(true)}>Approve</Btn>}</div>
         </div>
       )}
-      {(q.status === "approved" || q.status === "converted") && t.deposit > q.depositPaid && (
+      {done && t.deposit > q.depositPaid && (
         <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-[14px]">
           <div className="font-bold">Deposit to book: {fmt$(t.deposit - q.depositPaid)}</div>
           {d.online ? <div className="mt-2"><Btn kind="primary" onClick={async () => { try { const r = await hub(token, { action: "pay", kind: "quote", id: q.id }); window.location.href = r.url; } catch (e: any) { toast(e.message, true); } }}>Pay the deposit</Btn></div> : d.paymentInstructions && <p className="mt-1 whitespace-pre-line text-[var(--crm-text)]">{d.paymentInstructions}</p>}
         </div>
       )}
+      {big && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3" onClick={() => setBig("")}><img src={big} alt="" className="max-h-full max-w-full rounded-lg" /><button aria-label="Close" className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white"><X size={22} /></button></div>}
       <Modal open={sign} onClose={() => setSign(false)} title="Approve this quote" footer={<><Btn onClick={() => setSign(false)}>Cancel</Btn><Btn kind="primary" onClick={async () => { try { await hub(token, { action: "approve", id: q.id, signature: name, selected: [...picked] }); toast("Approved. Thank you!"); setSign(false); reload(); } catch (e: any) { toast(e.message, true); } }}>Approve</Btn></>}>
-        <p className="mb-3 text-[14px] text-[var(--crm-text)]">Total {fmt$(t.total)}{t.deposit ? `, with a ${fmt$(t.deposit)} deposit to book` : ""}.{d.hub.requireSignature !== false ? " Type your full name to sign." : ""}</p>
-        {d.hub.requireSignature !== false && <Field label="Your name"><Input value={name} onValue={setName} placeholder={d.client.name} /></Field>}
+        <div className="mb-3 space-y-1 text-[14px] text-[var(--crm-text)]">
+          {base.map((l: any) => <div key={l.id} className="flex justify-between gap-3"><span>{l.name}</span><span className="tabular-nums">{price(l)}</span></div>)}
+          {extras.filter((l: any) => picked.has(l.id)).map((l: any) => <div key={l.id} className="flex justify-between gap-3"><span>{l.name} <span className="text-[var(--crm-muted)]">(add-on)</span></span><span className="tabular-nums">{price(l)}</span></div>)}
+          <div className="flex justify-between border-t border-slate-200 pt-1.5 font-bold text-[var(--crm-ink)]"><span>Total</span><span className="tabular-nums">{fmt$(t.total)}</span></div>
+          {t.deposit > 0 && <div className="text-[var(--crm-muted)]">{fmt$(t.deposit)} deposit to book.</div>}
+        </div>
+        {d.hub.requireSignature !== false && <Field label="Type your full name to sign"><Input value={name} onValue={setName} placeholder={d.client.name} /></Field>}
       </Modal>
-      <Modal open={changes} onClose={() => setChanges(false)} title="Ask for changes" footer={<><Btn onClick={() => setChanges(false)}>Cancel</Btn><Btn kind="primary" onClick={async () => { try { await hub(token, { action: "changes", id: q.id, note }); toast("Sent. We'll update your quote."); setChanges(false); reload(); } catch (e: any) { toast(e.message, true); } }}>Send</Btn></>}>
+      <Modal open={changes} onClose={() => setChanges(false)} title="Request changes" footer={<><Btn onClick={() => setChanges(false)}>Cancel</Btn><Btn kind="primary" onClick={async () => { try { await hub(token, { action: "changes", id: q.id, note }); toast("Sent. We'll update your quote."); setChanges(false); reload(); } catch (e: any) { toast(e.message, true); } }}>Send</Btn></>}>
         <Field label="What would you like changed?"><Textarea rows={5} value={note} onValue={setNote} /></Field>
       </Modal>
     </div>

@@ -144,6 +144,7 @@ export function LineItemsEditor({ items, onChange, quote, showCost, serviceDates
   const { boot } = useBoot();
   const catalog = (boot?.items ?? []).filter((i) => i.active);
   const [costOpen, setCostOpen] = useState(false);
+  const [img, setImg] = useState<number | null>(null);
   const set = (i: number, patch: Partial<LineItem>) => onChange(items.map((l, k) => (k === i ? { ...l, ...patch } : l)));
   const pick = (i: number, name: string) => {
     const it = catalog.find((x) => x.name.toLowerCase() === name.toLowerCase());
@@ -167,8 +168,9 @@ export function LineItemsEditor({ items, onChange, quote, showCost, serviceDates
                 <LineMenu items={[
                   quote && { label: l.optional ? "Make it required" : "Mark as optional", onClick: () => set(i, { optional: !l.optional, selected: !l.optional ? false : undefined }) },
                   quote && l.optional && { label: l.selected ? "Unselect for the client" : "Select for the client", onClick: () => set(i, { selected: !l.selected }) },
+                  quote && l.optional && { label: l.recommended ? "Not recommended" : "Mark as recommended", onClick: () => set(i, { recommended: !l.recommended || undefined }) },
                   { label: l.taxable !== false ? "Not taxable" : "Taxable", onClick: () => set(i, { taxable: l.taxable === false }) },
-                  { label: l.imageUrl ? "Change image" : "Add image", onClick: () => { const u = prompt("Image link (https://…)", l.imageUrl || ""); if (u !== null) set(i, { imageUrl: u.trim() || undefined }); } },
+                  { label: l.imageUrl ? "Change image" : "Add image", onClick: () => setImg(i) },
                   showCost && { label: costOpen ? "Hide unit costs" : "Show unit costs", onClick: () => setCostOpen((o) => !o) },
                   { label: "Move up", onClick: () => move(i, -1) },
                   { label: "Move down", onClick: () => move(i, 1) },
@@ -180,6 +182,7 @@ export function LineItemsEditor({ items, onChange, quote, showCost, serviceDates
                 <div className="col-span-2 flex flex-wrap items-center gap-3 text-[13px] text-[var(--crm-text)] sm:col-span-12">
                   {l.imageUrl && <span className="flex items-center gap-2"><img src={l.imageUrl} alt="" className="h-12 w-12 rounded-md border object-cover" /><button type="button" className="crm-link" onClick={() => set(i, { imageUrl: undefined })}>Remove image</button></span>}
                   {l.optional && <Pill tone={l.selected ? "green" : "purple"}>{l.selected ? "Optional, selected" : "Optional"}</Pill>}
+                  {l.recommended && <Pill tone="amber">Recommended</Pill>}
                   {l.taxable === false && <Pill>Not taxable</Pill>}
                   {showCost && (costOpen || l.unitCost != null) && <label className="flex items-center gap-1.5">Unit cost <NumInput className="!w-24 !py-1" value={l.unitCost ?? ""} onValue={(v) => set(i, { unitCost: v === "" ? undefined : v })} /></label>}
                   {serviceDates && <label className="flex items-center gap-1.5">Service date <input type="date" className={`${inputCls} !w-40 !py-1`} value={l.serviceDate ?? ""} onChange={(e) => set(i, { serviceDate: e.target.value || undefined })} /></label>}
@@ -189,11 +192,36 @@ export function LineItemsEditor({ items, onChange, quote, showCost, serviceDates
           </div>
         ))}
       </div>
+      {img !== null && items[img] && <LineImageDialog line={items[img]} onClose={() => setImg(null)} onPick={(url) => { set(img, { imageUrl: url, mockup: url ? { status: "approved", by: "upload", at: new Date().toISOString() } : undefined }); setImg(null); }} />}
       <div className="mt-3 flex flex-wrap gap-2">
         <Btn small kind="primary" onClick={() => add()}>Add Line Item</Btn>
         {quote && <Btn small onClick={() => add(true)}>Add Optional Line Item</Btn>}
       </div>
     </div>
+  );
+}
+
+/** Picture on a line item: upload one (a mockup of the client's house sells best) or paste a link. This is the
+    one place a mockup tool or AI mockups would plug in later (line.mockup carries its review state). */
+function LineImageDialog({ line, onClose, onPick }: { line: LineItem; onClose: () => void; onPick: (url: string | undefined) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState(line.imageUrl ?? "");
+  const up = async (f: File) => {
+    setBusy(true);
+    try { const { uploadFile } = await import("./Camera"); onPick(await uploadFile("/api/crm/photos", f, f.type || "image/jpeg", "quotes")); }
+    catch (e: any) { toast(e.message || "Upload failed", true); } finally { setBusy(false); }
+  };
+  return (
+    <Modal open onClose={onClose} title={`Picture for ${line.name || "this line"}`} footer={<><Btn onClick={onClose}>Cancel</Btn>{line.imageUrl && <Btn onClick={() => onPick(undefined)}>Remove</Btn>}<Btn kind="primary" disabled={!/^https:\/\//.test(link)} onClick={() => onPick(link.trim())}>Use Link</Btn></>}>
+      <p className="mb-3 text-[14px] text-[var(--crm-text)]">Show the client what this looks like on their house. Clients see it big on their quote, so a mockup of their own home works best.</p>
+      <label className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#CFD3DA] p-6 text-center hover:bg-[#F4F5F6] ${busy ? "opacity-60" : ""}`}>
+        {line.imageUrl ? <img src={line.imageUrl} alt="" className="mb-2 max-h-40 rounded-lg" /> : null}
+        <span className="text-[15px] font-semibold text-[var(--crm-ink)]">{busy ? "Uploading…" : "Upload a picture or mockup"}</span>
+        <span className="text-[13px] text-[var(--crm-muted)]">JPG, PNG or WebP</span>
+        <input type="file" accept="image/*" className="hidden" disabled={busy} onChange={(e) => e.target.files?.[0] && up(e.target.files[0])} />
+      </label>
+      <div className="mt-4"><Field label="Or paste an image link"><Input value={link} onValue={setLink} placeholder="https://" /></Field></div>
+    </Modal>
   );
 }
 

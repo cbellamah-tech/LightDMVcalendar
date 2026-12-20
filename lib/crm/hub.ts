@@ -24,7 +24,7 @@ export async function hubView(token: string) {
   const t = today();
   const quotes = d.quotes.filter((q) => q.clientId === c.id && !["draft", "archived"].includes(q.status)).map((q) => ({
     id: q.id, num: q.num, title: q.title, status: q.status, view: quoteStatus(q, t), items: q.items, discount: q.discount, taxRateId: q.taxRateId, deposit: q.deposit,
-    message: q.message, sentAt: q.sentAt, approvedAt: q.approvedAt, approvedBy: q.approvedBy, expiresAt: q.expiresAt, totals: totals(q, s), changesNote: q.changesNote, intro: q.intro, introImage: q.introImage, contract: q.contract,
+    message: q.message, sentAt: q.sentAt, approvedAt: q.approvedAt, approvedBy: q.approvedBy, expiresAt: q.expiresAt, totals: totals(q, s), changesNote: q.changesNote, intro: q.intro, introImage: q.introImage, contract: q.contract, show: (q as any).show, images: (q as any).images,
     depositPaid: r2(d.payments.filter((p) => p.quoteId === q.id && p.status !== "failed").reduce((a, p) => a + p.amount, 0)),
   })).sort((a, b) => b.num - a.num);
   const invoices = d.invoices.filter((i) => i.clientId === c.id && ["sent", "bad_debt"].includes(i.status)).map((i) => {

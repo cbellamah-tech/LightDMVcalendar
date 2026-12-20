@@ -24,6 +24,8 @@ export function cleanItems(items: unknown): LineItem[] {
     taxable: l.taxable !== false,
     optional: !!l.optional || undefined,
     selected: l.optional ? !!l.selected : undefined,
+    recommended: l.optional && l.recommended ? true : undefined,
+    mockup: l.mockup && typeof l.mockup === "object" && ["draft", "review", "approved", "redo"].includes((l.mockup as any).status) ? { status: (l.mockup as any).status, by: ["ai", "designer", "upload"].includes((l.mockup as any).by) ? (l.mockup as any).by : undefined, note: str((l.mockup as any).note, 500), at: str((l.mockup as any).at, 40) } : undefined,
     accountId: str(l.accountId),
     imageUrl: str(l.imageUrl, 2000),
     serviceDate: isYmd(l.serviceDate) ? l.serviceDate : undefined,

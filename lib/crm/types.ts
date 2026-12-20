@@ -52,6 +52,8 @@ export type LineItem = {
   taxable?: boolean;
   optional?: boolean;             // quotes: the client may opt in
   selected?: boolean;             // quotes: optional item the client picked
+  recommended?: boolean;          // quotes: optional item shown pre-added with a "Recommended" badge
+  mockup?: { status: "draft" | "review" | "approved" | "redo"; by?: "ai" | "designer" | "upload"; note?: string; at?: string }; // design mockup on this line (for a mockup tool or AI review later)
   accountId?: string;             // income account override
   imageUrl?: string;
   serviceDate?: string;           // invoices: the day the work was done
