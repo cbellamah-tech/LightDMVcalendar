@@ -438,6 +438,7 @@ export type Expense = {
   method?: string;
   memo?: string;
   receiptUrl?: string;
+  noReceipt?: boolean;            // marked "no receipt" on the receipt prompt
   memberId?: string;              // who spent it (field expenses)
   reimburse?: boolean;
   bankTxnId?: string;
@@ -467,6 +468,8 @@ export type BankTxn = {
   suggestion?: { accountId?: string; vendorId?: string; ruleId?: string; match?: { kind: string; id: string; label: string } };
   batch: string;
   hash: string;
+  receiptUrl?: string;            // receipt snapped from the receipt prompt
+  noReceipt?: boolean;
   createdAt: string;
 };
 

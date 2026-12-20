@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CheckCircle2, ChevronRight, Circle } from "lucide-react";
-import { Avatar, Btn, doAct, fmt$, fmtDate, Loading, run, timeRange, useBoot, useView } from "@/components/crm/ui";
+import { Avatar, Btn, doAct, fmt$, fmtDate, Loading, run, timeRange, toast, useBoot, useView } from "@/components/crm/ui";
+import { uploadFile } from "@/components/crm/Camera";
 import { KIND, KindIcon, Trend } from "@/components/crm/jb";
 import { SendDialog, type Draft } from "@/components/crm/editors";
 
@@ -108,6 +109,7 @@ export default function CrmHome() {
             </>
           )}
           <SendDialog draft={draft} onClose={() => { setDraft(null); reload(); }} title="Send a follow-up" />
+          {(boot!.me.owner || (boot!.me.perms?.books ?? 0) >= 2) && <ReceiptsCard />}
           {d.reviewAsks?.length > 0 && (
             <>
               <h2 className="mb-4 mt-12 text-[24px] font-bold leading-[27px]">Ask for a review</h2>
@@ -205,5 +207,38 @@ function Perf({ title, sub, value, note, href, children }: { title: string; sub:
       </Link>
       {children}
     </div>
+  );
+}
+
+/** "Snap a receipt": every charge from the last 60 days with no receipt yet. One tap opens the camera; the photo
+    goes to photo storage and onto the bank line and its expense. Charges show here as soon as a statement is
+    imported (Bookkeeping > Banking), or live once a bank feed is connected. */
+function ReceiptsCard() {
+  const { data, reload } = useView<any[]>("receipts");
+  const [busy, setBusy] = useState("");
+  const [all, setAll] = useState(false);
+  if (!data?.length) return null;
+  const snap = async (r: any, f: File) => {
+    setBusy(r.id);
+    try { const url = await uploadFile("/api/crm/photos", f, f.type || "image/jpeg", "receipts"); if (await run(() => doAct("receipt.attach", { kind: r.kind, id: r.id, url }))) { toast("Receipt saved"); reload(); } }
+    catch (e: any) { toast(e.message || "Upload failed", true); } finally { setBusy(""); }
+  };
+  const rows = all ? data : data.slice(0, 6);
+  return (
+    <>
+      <h2 className="mb-1 mt-12 text-[24px] font-bold leading-[27px]">Snap your receipts</h2>
+      <p className="mb-4 text-[14px] text-[var(--crm-muted)]">{data.length} charge{data.length === 1 ? "" : "s"} in the last 60 days with no receipt. Your accountant will thank you.</p>
+      <div className="divide-y divide-[var(--crm-line)] rounded-lg border border-[var(--crm-line)] bg-white">
+        {rows.map((r) => (
+          <div key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+            <div className="min-w-0 flex-1"><div className="truncate text-[14px] font-semibold text-[var(--crm-ink)]">{r.payee}</div><div className="text-[12px] text-[var(--crm-muted)]">{fmtDate(r.date, true)}{r.account ? ` · ${r.account}` : ""}</div></div>
+            <b className="tabular-nums">{fmt$(r.amount)}</b>
+            <label className={`inline-flex h-8 cursor-pointer items-center rounded-lg bg-[var(--crm-accent)] px-3 text-[13px] font-semibold text-white ${busy === r.id ? "opacity-60" : ""}`}>{busy === r.id ? "Saving…" : "Snap Receipt"}<input type="file" accept="image/*" capture="environment" className="hidden" disabled={!!busy} onChange={(e) => e.target.files?.[0] && snap(r, e.target.files[0])} /></label>
+            <Btn small kind="ghost" onClick={async () => { if (await run(() => doAct("receipt.skip", { kind: r.kind, id: r.id }))) reload(); }}>No receipt</Btn>
+          </div>
+        ))}
+      </div>
+      {data.length > 6 && <button className="crm-link mt-2 text-[14px]" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${data.length}`}</button>}
+    </>
   );
 }

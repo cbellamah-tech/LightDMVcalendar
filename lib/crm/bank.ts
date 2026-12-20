@@ -174,7 +174,7 @@ export async function addTxn(id: string, p: { accountId: string; vendorId?: stri
     await put("transfers", tr);
     link = { kind: "transfer", id: tr.id };
   } else if (t.amount < 0) {
-    const e: Expense = { id: newId("ex_"), date: t.date, vendorId: p.vendorId, payee: p.payee || t.description, accountId: t.accountId, lines: [{ id: newId("sl_"), accountId: cat.id, amount: abs, description: p.memo || t.description, jobId: p.jobId }], ref: t.ref, memo: p.memo, bankTxnId: t.id, createdAt: nowIso() };
+    const e: Expense = { id: newId("ex_"), date: t.date, vendorId: p.vendorId, payee: p.payee || t.description, accountId: t.accountId, lines: [{ id: newId("sl_"), accountId: cat.id, amount: abs, description: p.memo || t.description, jobId: p.jobId }], ref: t.ref, memo: p.memo, bankTxnId: t.id, receiptUrl: t.receiptUrl, noReceipt: t.noReceipt, createdAt: nowIso() };
     await put("expenses", e);
     link = { kind: "expense", id: e.id };
   } else {

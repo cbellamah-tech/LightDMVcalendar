@@ -386,6 +386,20 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
       if (action === "payroll.week") return (await import("./payroll")).payWeek(String(p.week));
       if (action === "payroll.post") return (await import("./payroll")).postWeek(String(p.week), ctx.who, p.accountId);
       return (await import("./payroll")).unpostWeek(String(p.week));
+    case "receipt.attach":
+    case "receipt.skip": {
+      const { isOurPhotoUrl } = await import("../photos");
+      const url = action === "receipt.attach" ? String(p.url || "") : "";
+      if (action === "receipt.attach" && !isOurPhotoUrl(url)) throw new Error("Upload the receipt first.");
+      const set = (r: any) => (action === "receipt.attach" ? { ...r, receiptUrl: url, noReceipt: undefined } : { ...r, noReceipt: true });
+      if (p.kind === "txn") {
+        const x = await need<any>("banktxns", p.id);
+        await put("banktxns", set(x));
+        const ln = x.link ?? x.suggestion?.match;
+        if (ln?.kind === "expense") { const e = await get<any>("expenses", ln.id); if (e) await put("expenses", set(e)); }
+      } else await put("expenses", set(await need<any>("expenses", p.id)));
+      return { ok: true };
+    }
     case "job.addChecklist": {
       const j = await need<any>("jobs", p.id);
       const s = await getSettings();

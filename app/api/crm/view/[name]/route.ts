@@ -11,7 +11,7 @@ import { getSettings } from "@/lib/crm/setup";
 
 export const dynamic = "force-dynamic";
 
-const BOOKS = new Set(["rules", "accounts", "books", "banking", "undeposited", "vendors", "expenses", "journal", "bills", "rec", "bill", "expense", "vendor"]);
+const BOOKS = new Set(["rules", "accounts", "books", "banking", "undeposited", "vendors", "expenses", "journal", "bills", "rec", "bill", "expense", "vendor", "receipts"]);
 
 export async function GET(req: NextRequest, { params }: { params: { name: string } }) {
   const ctx = await crmCtx(req, "office");
@@ -68,6 +68,7 @@ export async function GET(req: NextRequest, { params }: { params: { name: string
       case "undeposited": data = await B.undepositedView(); break;
       case "vendors": data = await B.vendorsView(); break;
       case "expenses": data = await B.expensesView(); break;
+      case "receipts": data = await B.receiptsNeeded(); break;
       case "journal": data = await B.journalView(); break;
       case "bills": data = await V.billsView(); break;
       case "bill": {

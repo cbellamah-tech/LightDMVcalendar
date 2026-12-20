@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { SplitEditor } from "./editors";
-import { accountOptions, Btn, delRec, doAct, Field, fmt$, Input, Modal, NumInput, run, saveRec, Select, Textarea, Toggle, useBoot, useView } from "./ui";
+import { accountOptions, Btn, delRec, doAct, Field, fmt$, Input, Modal, NumInput, run, saveRec, Select, Textarea, toast, Toggle, useBoot, useView } from "./ui";
 import type { Account } from "@/lib/crm/types";
 
 /* Forms the books pages share: expense, bill, vendor, bill payment, transfer, journal entry, sales tax payment, deposit, account. */
@@ -48,7 +48,13 @@ export function ExpenseForm({ open, onClose, initial, onSaved }: { open: boolean
         <Field label="Date"><Input type="date" value={e.date} onValue={(v) => setE({ ...e, date: v })} /></Field>
         <Field label="How it was paid"><Select value={e.method} onValue={(v) => setE({ ...e, method: v })} options={["Card", "Check", "Cash", "Bank transfer", "Other"].map((x) => ({ id: x, label: x }))} /></Field>
         <Field label="Ref or check number"><Input value={e.ref ?? ""} onValue={(v) => setE({ ...e, ref: v })} /></Field>
-        <Field label="Receipt link"><Input value={e.receiptUrl ?? ""} onValue={(v) => setE({ ...e, receiptUrl: v })} placeholder="https://" /></Field>
+        <Field label="Receipt">
+          <div className="flex flex-wrap items-center gap-2">
+            {e.receiptUrl && <a href={e.receiptUrl} target="_blank" rel="noreferrer"><img src={e.receiptUrl} alt="Receipt" className="h-14 w-14 rounded border object-cover" /></a>}
+            <label className="inline-flex h-10 cursor-pointer items-center rounded-lg border border-[#CFD3DA] bg-white px-3 text-[14px] font-semibold hover:bg-[#F4F5F6]">{e.receiptUrl ? "Replace" : "Snap or upload"}<input type="file" accept="image/*" className="hidden" onChange={async (ev) => { const f = ev.target.files?.[0]; if (!f) return; try { const { uploadFile } = await import("./Camera"); setE({ ...e, receiptUrl: await uploadFile("/api/crm/photos", f, f.type || "image/jpeg", "receipts"), noReceipt: undefined }); } catch (x: any) { toast(x.message || "Upload failed", true); } }} /></label>
+            {e.receiptUrl && <button type="button" className="crm-link text-[14px]" onClick={() => setE({ ...e, receiptUrl: undefined })}>Remove</button>}
+          </div>
+        </Field>
       </div>
       <div className="mt-4 mb-1.5 text-[13px] font-semibold text-[var(--crm-text)]">What it was for</div>
       <SplitEditor lines={e.lines} onChange={(lines) => setE({ ...e, lines })} filter={isCost} jobs={jobs} />

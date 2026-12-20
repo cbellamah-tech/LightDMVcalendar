@@ -104,3 +104,30 @@ export async function journalView() {
     taxpays: d.taxpays.sort((a, b) => b.date.localeCompare(a.date)).map((x) => ({ ...x, accountName: as.get(x.accountId) })),
   };
 }
+
+/** Money that went out with no receipt yet (last 60 days): bank lines (imported statements, or a bank feed later)
+    and expenses. Home shows these as "Snap a receipt". Payroll, transfers and lines marked "no receipt" are left out. */
+const NO_RECEIPT = /\b(transfer|xfer|service fee|monthly fee|maintenance fee|interest|autopay|payment[- ]thank|online payment|loan payment|atm)\b/i;
+export async function receiptsNeeded() {
+  const t = today();
+  const from = (await import("./dates")).addDays(t, -60);
+  const d = await loadMany(["banktxns", "expenses", "vendors", "accounts"]);
+  const exp = new Map(d.expenses.map((e) => [e.id, e]));
+  const linked = new Set<string>();
+  const rows: { kind: "txn" | "expense"; id: string; date: string; payee: string; amount: number; account?: string }[] = [];
+  for (const x of d.banktxns) {
+    if (x.amount >= 0 || x.date < from || x.status === "excluded" || x.noReceipt || x.receiptUrl || NO_RECEIPT.test(x.description)) continue;
+    const ln = x.link ?? (x.status === "review" ? x.suggestion?.match : undefined);
+    const e = ln?.kind === "expense" ? exp.get(ln.id) : undefined;
+    if (e) linked.add(e.id);
+    if (e?.receiptUrl || e?.noReceipt || (ln && ln.kind !== "expense")) continue;
+    rows.push({ kind: "txn", id: x.id, date: x.date, payee: x.description, amount: -x.amount, account: d.accounts.find((a) => a.id === x.accountId)?.name });
+  }
+  for (const e of d.expenses) {
+    if (linked.has(e.id) || e.date < from || e.receiptUrl || e.noReceipt || e.method === "Payroll") continue;
+    const amount = r2(sum(e.lines.map((l) => l.amount)));
+    if (amount <= 0) continue;
+    rows.push({ kind: "expense", id: e.id, date: e.date, payee: e.payee || d.vendors.find((v) => v.id === e.vendorId)?.name || e.memo || "Expense", amount, account: d.accounts.find((a) => a.id === e.accountId)?.name });
+  }
+  return rows.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 100);
+}
