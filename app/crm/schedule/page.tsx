@@ -72,6 +72,7 @@ export default function SchedulePage() {
   return (
     <div>
       <ListHead title="Schedule" actions={<>
+        <Btn href="/crm/schedule/routes">Route Planner</Btn>
         <Btn href={`/crm/schedule/day-sheet?date=${date}`}>Day Sheet</Btn>
         <Btn href="/crm/jobs/new">New Job</Btn>
         <Btn kind="primary" onClick={() => setCreating({ title: "", date, assignees: [], kind: "task" })}>New Task</Btn>

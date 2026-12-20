@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
         const cur = await getSettings();
         const { mergeSettings } = await import("@/lib/crm/setup");
         const next: Settings = mergeSettings(cur, body.settings ?? {});
-        next.taxRates = (next.taxRates || []).filter((t) => t && t.name).map((t, i) => ({ id: t.id || `tx_${Date.now().toString(36)}${i}`, name: String(t.name).slice(0, 80), rate: Number(t.rate) || 0, isDefault: !!t.isDefault }));
+        next.taxRates = (next.taxRates || []).filter((t) => t && t.name).map((t, i) => ({ id: t.id || `tx_${Date.now().toString(36)}${i}`, name: String(t.name).slice(0, 80), rate: Number(t.rate) || 0, isDefault: !!t.isDefault, state: typeof t.state === "string" && /^[A-Z]{2}$/.test(t.state) ? t.state : undefined }));
         next.fiscalYearStart = Math.min(12, Math.max(1, Number(next.fiscalYearStart) || 1));
         const saved = await saveSettings(next);
         const changed = Object.keys(body.settings ?? {}).filter((k) => JSON.stringify((cur as any)[k]) !== JSON.stringify((saved as any)[k]));

@@ -365,6 +365,20 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
       const { installedFor, isTakedown, jobLines } = await import("./takedown");
       return isTakedown(j.title) ? installedFor(j.clientId, j.id) : jobLines(j);
     }
+    case "route.plan": return (await import("./routes")).planNow({ kind: p.kind, start: p.start, days: Number(p.days) || 30 });
+    case "route.apply": {
+      if (!p.plan?.days) throw new Error("Make a plan first.");
+      return (await import("./routes")).applyPlan(p.plan, ctx.who);
+    }
+    case "route.importLedger": {
+      if (!ctx.owner) throw new Error("Only an owner can import the ledger.");
+      return (await import("./ledgerImport")).importLedger(Number(p.year) || new Date().getFullYear(), ctx.who);
+    }
+    case "client.star": {
+      const c = await need<Client>("clients", p.id);
+      await put("clients", { ...c, starred: !p.undo || undefined, updatedAt: nowIso() });
+      return { ok: true };
+    }
     case "doc.link": {
       const kind = p.kind === "invoice" ? "invoice" : "quote";
       const doc = await need<any>(kind === "quote" ? "quotes" : "invoices", p.id);

@@ -30,6 +30,7 @@ export type Client = {
   paymentTerms?: string;          // overrides the default terms on new invoices
   askReview?: boolean;            // ask for a review after a job closes
   contacts?: { id: string; name: string; role?: string; phone?: string; email?: string }[];
+  starred?: boolean;              // priority client: goes first in a route
   refCode?: string;               // the client's own referral link (/ref/<code>)
   referredBy?: string;            // client id of whoever referred them
   referredVia?: "link" | "manual";
@@ -171,6 +172,8 @@ export type Job = {
   billing: "on_close" | "per_visit" | "none";
   checklist?: { id: string; text: string; done?: boolean; required?: boolean; photo?: boolean; photoIds?: string[]; doneBy?: string; doneAt?: string }[];
   checklistName?: string;
+  window?: { from?: string; to?: string; after?: string; text?: string }; // when the client wants it done (planner keeps to it)
+  minutes?: number;               // how long the work takes on site (empty = worked out from the job's size)
   notes?: string;
   status: JobStatus;
   closedAt?: string;
@@ -196,6 +199,8 @@ export type Visit = {
   kind?: "visit" | "task" | "event";
   manual?: boolean;               // added by hand on a job: the job's schedule never moves or removes it
   pickedUp?: string[];            // takedowns: install lines the crew has accounted for
+  planned?: boolean;              // booked by the route planner: rolls to the next workday until it's done
+  rolled?: number;                // how many times it rolled forward
   createdAt: string;
 };
 
@@ -482,6 +487,9 @@ export type CustomField = { id: string; entity: "client" | "property" | "request
 export type MessageSetting = { subject?: string; body?: string; sms?: string; on?: boolean; when?: string; channel?: "email" | "text" | "both" };
 export type Automation = { id: string; kind: "quote_followup" | "invoice_followup" | "archive_quotes" | "archive_requests" | "review_request"; days: number; active: boolean };
 
+/** The route planner (takedowns, service calls, any season-wide work). Bands: on-site minutes by job total. */
+export type PlannerSettings = { dayStart?: string; dayMinutes?: number; maxStops?: number; workdays?: number[]; bands?: { upTo: number; minutes: number }[]; perThousandOver?: number; startAddress?: string; crewIds?: string[] };
+
 export type TaxRate = { id: string; name: string; rate: number; isDefault?: boolean; state?: string }; // state: used automatically for work at addresses in that state (2 letters)
 
 export type Settings = {
@@ -492,7 +500,8 @@ export type Settings = {
   quoteMessage: string;
   invoiceMessage: string;
   paymentInstructions?: string;   // shown on invoices and in the client hub
-  reviewUrl?: string;             // where a review request sends the client (e.g. a Google review link)
+  reviewUrl?: string;
+  planner?: PlannerSettings;             // where a review request sends the client (e.g. a Google review link)
   referral?: { on?: boolean; reward?: string; friendOffer?: string }; // the client hub's Refer a Friend card
   quoteFollowUpDays: number;
   invoiceReminderDays: number;

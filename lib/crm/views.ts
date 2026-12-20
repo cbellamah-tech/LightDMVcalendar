@@ -291,6 +291,7 @@ export async function homeView(origin = "") {
     return [{ id: x.i.id, num: x.i.num, clientName: clientName(c), paidOn, phone: c.phone, email: c.email, ...r, channel: messageFor(s, "review_request").channel || "text", noLink: !s.reviewUrl }];
   });
   await runArchiveRules(s, d.quotes, d.requests, t);
+  await (await import("./routes")).rollForward().catch(() => 0);
   const reminders = reminderList(s, d, cs, t, origin);
   return {
     today: t,
