@@ -181,7 +181,7 @@ export default function ExpensesPage() {
       )}
 
       <div className="text-xs text-slate-500 space-y-1">
-        <p>Fills in by itself: crew pay on every install and takedown, crew receipts, review bonuses, yard sign pay, supplier orders on <a className="underline" href="/costs">Costs</a>, Facebook and Google ads, the radio and email deals, insurance (each policy's yearly price split by month), and receipts and invoices in the info@ inbox{d.email.lastAt ? ` (checked ${ago(d.email.lastAt)}, ${d.email.found} found)` : ""}.{d.email.error ? ` Email: ${d.email.error}.` : ""}</p>
+        <p>Fills in by itself: crew pay on every install and takedown, crew receipts, review bonuses, yard sign pay, supplier orders on <a className="underline" href="/costs">Costs</a>, Facebook and Google ads, the radio and email deals, insurance (each policy's yearly price split by month), and receipts and invoices in the info@ inbox{d.email.lastAt ? ` (checked ${ago(d.email.lastAt)}, ${d.email.found} found)` : ""}, and the CRM's bookkeeping (expenses, bills and bank lines waiting for review).{d.email.error ? ` Email: ${d.email.error}.` : ""}</p>
         <p>Gas, tolls, cash and anything else paid by card won't show until the card's statement is in: once a month, download it as a CSV from the bank's website and tap <b>Upload bank or card file</b>. Lines already counted from somewhere else are left out on their own.</p>
         {!d.google && <p>Connect Google on the Marketing tab to read receipts from email and keep the Google Sheet.</p>}
         {d.sheet?.syncedAt ? <p>Google Sheet "Light DMV expenses" updated {ago(d.sheet.syncedAt)}.</p> : null}

@@ -51,7 +51,9 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   const parts = cached ? jobParts(cached.lines) : [];
   // Google review bonuses: the office sees how each was placed; a crew sees who earned it.
   const reviews = (bonuses[job.id] ?? []).map((b) => (isOffice(s) ? b : { ...b, how: undefined }));
-  return NextResponse.json({ job, checklist, sop: SOPS[job.kind], progress: checklistProgress(checklist), detail, bring, pay, parts, reviews });
+  // The same job in the CRM (office only), so the page can link to it.
+  const crmJobId = isOffice(s) && job.source === "jobber" ? await import("@/lib/crm/appLinks").then((m) => m.crmJobForJobber(job.jobberJobId)).catch(() => undefined) : undefined;
+  return NextResponse.json({ job, checklist, sop: SOPS[job.kind], progress: checklistProgress(checklist), detail, bring, pay, parts, reviews, crmJobId });
 }
 
 /* Body: { itemId, done?, addPhotos?: string[], part?: string (which part of the job the photos show), removePhoto?: string, note?, counts?: { c9Feet, c7Bulbs, miniStrands, stakeFeet } } or { complete: true } or { reopen: true } */

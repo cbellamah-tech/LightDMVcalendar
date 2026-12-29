@@ -184,6 +184,7 @@ export async function clientDetail(id: string) {
     client: { ...c, name: clientName(c) },
     referrals: { by: by ? { id: by.id, name: clientName(by) } : null, via: c.referredVia, count: refd.length, value: r2(sum(refd.map((x) => paid(x.id)))), lifetime: paid(c.id) },
     bins: await binsForClient(c),
+    household: await (await import("./appLinks")).householdForClient(c),
     drivePhotos: await (async () => {
       // Last seasons' takedown photos in the company Drive ("418-Doe.heic"), matched by bin or last name (Light DMV app only).
       try { const { loadDriveIndex, driveFor } = await import("../drive"); const b = await binsForClient(c); return driveFor(await loadDriveIndex(), clientName(c), b.bins).photos; } catch { return []; }
@@ -218,6 +219,13 @@ export async function jobDetail(id: string, withCosts: boolean) {
     ...d.expenses.filter((e) => !e.void).flatMap((e) => e.lines.filter((l) => l.jobId === id).map((l) => ({ id: e.id, kind: "expense", date: e.date, description: l.description || e.memo || e.payee || "Expense", amount: l.amount }))),
     ...d.bills.filter((x) => !x.void).flatMap((x) => x.lines.filter((l) => l.jobId === id).map((l) => ({ id: x.id, kind: "bill", date: x.date, description: l.description || x.memo || "Bill", amount: l.amount }))),
   ];
+  // The crew's checklists for this job in the app (Jobber visits), and the receipts they turned in there.
+  const crew = await (await import("./appLinks")).crewVisitsForJob(job);
+  if (crew.some((v) => v.receipts)) {
+    const { getAllExpenses } = await import("../expenses");
+    const ex = await getAllExpenses();
+    for (const v of crew) for (const x of ex[v.id]?.items ?? []) expLines.push({ id: x.id, kind: "crew receipt", date: new Date(x.at).toISOString().slice(0, 10), description: `${x.note || "Crew receipt"} (${x.byName})`, amount: x.amount } as any);
+  }
   const expenses = sum(expLines.map((e) => e.amount));
   const lineCost = totals(job, s).cost;
   const revenue = invoices.length ? sum(invoices.filter((i) => i.status !== "void" && i.status !== "draft").map((i) => totals(i, s).subtotal - totals(i, s).discount)) : r2(totals(job, s).subtotal - totals(job, s).discount);
@@ -229,7 +237,7 @@ export async function jobDetail(id: string, withCosts: boolean) {
     view: jobStatus(job, d.visits, b.toInvoice > 0, t),
     quote: job.quoteId ? d.quotes.find((q) => q.id === job.quoteId) : undefined,
     costing: withCosts ? { revenue, lineCost, labor, expenses, cost, profit: r2(revenue - cost), margin: revenue ? Math.round(((revenue - cost) / revenue) * 1000) / 10 : 0, expLines, hours: r2(sum(time.map((x) => x.minutes)) / 60) } : null,
-    deposits,
+    deposits, crew,
     activity: d.activity.filter((a) => a.ref?.id === id || (a.ref?.col === "jobs" && a.ref.id === id)).sort((a, b) => b.at.localeCompare(a.at)),
   };
 }

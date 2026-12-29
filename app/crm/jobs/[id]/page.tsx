@@ -209,6 +209,18 @@ export default function JobPage() {
             ]} />
           </Section>
 
+          {data.crew?.length > 0 && (
+            <Section title="Crew checklists" pad={false}>
+              <div className="px-5 pb-2 text-[13px] text-[var(--crm-muted)]">The crew's install, takedown and fix visits for this job in the app: checklist, required photos and receipts.</div>
+              <Table rows={data.crew} href={(v: any) => `/jobs/${v.id}`} columns={[
+                { key: "visit", label: "Visit", render: (v: any) => <span className="crm-link">{v.kind === "install" ? "Install" : v.kind === "takedown" ? "Takedown" : "Fix"} · {fmtDate(v.start.slice(0, 10))}</span> },
+                { key: "crew", label: "Crew", render: (v: any) => (v.crew ? v.crew.replace("crew", "Crew ") : "—") },
+                { key: "status", label: "Status", render: (v: any) => (v.done ? "Done" : "Not done") },
+                { key: "photos", label: "Photos", render: (v: any) => v.photos, align: "right" },
+                { key: "receipts", label: "Receipts", render: (v: any) => (v.receipts ? `${v.receipts} · ${fmt$(v.receiptTotal)}` : "—"), align: "right" },
+              ]} />
+            </Section>
+          )}
           <TakedownCard jobId={j.id} />
           <PhotosPanel target={{ jobId: j.id }} title="Job photos" defaultPhase={/take\s?-?down/i.test(j.title) ? "takedown" : "during"} markupTitle={[data.bin, data.client?.lastName].filter(Boolean).join("-")} />
 

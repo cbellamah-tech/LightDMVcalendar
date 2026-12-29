@@ -16,7 +16,7 @@ import Expenses from "./Expenses";
 import ReviewBonus from "./ReviewBonus";
 import OnMyWay from "./OnMyWay";
 
-type Data = { job: Job; checklist: Checklist; sop: { title: string; items: SopItem[] }; progress: Progress; pay?: CrewPay; reviews?: Bonus[]; parts?: { name: string; images: { url: string; name: string }[] }[] };
+type Data = { job: Job; checklist: Checklist; sop: { title: string; items: SopItem[] }; progress: Progress; pay?: CrewPay; reviews?: Bonus[]; parts?: { name: string; images: { url: string; name: string }[] }[]; crmJobId?: string };
 
 export default function JobPage({ params }: { params: { id: string } }) {
   const [d, setD] = useState<Data | null>(null);
@@ -63,7 +63,10 @@ export default function JobPage({ params }: { params: { id: string } }) {
 
   return (
     <div className="max-w-2xl mx-auto p-4 space-y-3">
-      <Link href="/jobs" className="text-sm text-slate-500 flex items-center gap-1"><ArrowLeft size={16} /> All jobs</Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/jobs" className="text-sm text-slate-500 flex items-center gap-1"><ArrowLeft size={16} /> All jobs</Link>
+        {d.crmJobId && <Link href={`/crm/jobs/${d.crmJobId}`} className="text-sm font-semibold rounded-lg border border-slate-200 bg-white px-3 py-1.5" style={{ color: NAVY }}>Open in CRM</Link>}
+      </div>
       <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-1">
         <div className="text-xs font-bold text-slate-400">
           {fmtDay(job.start)} {fmtTime(job.start)} · {job.crew ? CREW_LABEL[job.crew] : job.assignedNames.join(", ") || "Unassigned"}

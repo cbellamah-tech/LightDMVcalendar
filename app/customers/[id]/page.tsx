@@ -13,6 +13,7 @@ type Photo = { url: string; label: string; year?: number; group: "design" | "ins
 type Bin = { bin: string; year?: number; status?: string; source: string };
 type Profile = {
   bins: Bin[];
+  crmClientId?: string;
   id: string; name: string; aka: string[]; status: string; total: number; seasons: number[];
   phones: string[]; emails: string[]; addresses: string[]; tags: string[]; links: { label: string; url: string }[];
   seasons_: Season[]; photos: Photo[]; timeline: Event[]; jobberTexts: boolean; ghl: boolean; refreshing: boolean;
@@ -46,7 +47,10 @@ export default function CustomerPage({ params }: { params: { id: string } }) {
 
   return (
     <div className="max-w-3xl mx-auto p-4 space-y-4">
-      <Link href="/customers" className="text-sm font-semibold flex items-center gap-1" style={{ color: NAVY }}><ArrowLeft size={16} /> Customers</Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/customers" className="text-sm font-semibold flex items-center gap-1" style={{ color: NAVY }}><ArrowLeft size={16} /> Customers</Link>
+        {p.crmClientId && <Link href={`/crm/clients/${p.crmClientId}`} className="text-sm font-semibold rounded-lg border border-slate-200 bg-white px-3 py-1.5" style={{ color: NAVY }}>Open in CRM</Link>}
+      </div>
       <div>
         <h1 className="text-2xl font-extrabold" style={{ color: NAVY }}>{p.name}</h1>
         {p.aka.length > 0 && <p className="text-sm text-slate-500">Also in our records as {p.aka.join(", ")}</p>}

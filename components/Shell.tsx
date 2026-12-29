@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, LayoutGrid, LogOut, Search, X } from "lucide-react";
 import { getMe, Me } from "./ui";
 import CrewGps from "./CrewGps";
+import CrmFrame from "./crm/Frame";
+import { BootProvider, Toaster } from "./crm/ui";
 import { groupsFor, moreGroups, primaryTabs, ROLE_LABEL, Tab, TABS } from "@/lib/nav";
 
 type Groups = ReturnType<typeof groupsFor>;
@@ -17,16 +19,23 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [me, setMe] = useState<Me | null>(null);
   const [sheet, setSheet] = useState(false);
-  const bare = path.startsWith("/login") || path.startsWith("/t/") || path.startsWith("/crm") || path.startsWith("/hub/") || path === "/book"; // /t/ is a customer's tracker link; the CRM, client hub and request form have their own frame
+  const bare = path.startsWith("/login") || path.startsWith("/t/") || path.startsWith("/hub/") || path === "/book"; // /t/ is a customer's tracker link; the client hub and request form are customers' pages
+  const isCrm = /^\/crm(\/|$)/.test(path);
+  // The last role seen on this device, so the right frame shows at once instead of after /api/me answers.
+  const [seen, setSeen] = useState<Me["role"] | null>(null);
+  useEffect(() => { const r = localStorage.getItem("ldmv:role"); if (r) setSeen(r as Me["role"]); }, []);
 
   useEffect(() => {
-    if (!bare) getMe().then(setMe).catch(() => {});
+    if (!bare) getMe().then((m) => { setMe(m); localStorage.setItem("ldmv:role", m.role); }).catch(() => {});
   }, [bare]);
   useEffect(() => setSheet(false), [path]);
 
   if (bare) return <>{children}</>;
+  const known = me?.role ?? seen;
+  // The office (owners and the manager) get one frame for everything: the CRM's sidebar with every app page in it.
+  if (known === "owner" || known === "manager" || (!known && isCrm)) return <CrmFrame>{children}</CrmFrame>;
   // Until we know who this is, show only what a crew member gets, so a crew phone never flashes owner tabs.
-  const role = me?.role ?? "crew";
+  const role = me?.role ?? seen ?? "crew";
   const tabs = primaryTabs(role);
   const groups = groupsFor(role);
   const more = moreGroups(role);
@@ -37,7 +46,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     .sort((a, b) => b.href.length - a.href.length)[0];
   const active = (href: string) => current?.href === href;
   const moreActive = more.some((g) => g.tabs.some((t) => active(t.href)));
-  const signOut = async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/login"; };
+  const signOut = async () => { localStorage.removeItem("ldmv:role"); await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/login"; };
 
   return (
     <div className="min-h-screen pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-64">
@@ -89,7 +98,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="page-in">{children}</main>
+      <main className="page-in">{isCrm ? <BootProvider><div className="crm-root min-h-[60vh] bg-white px-4 py-4 sm:p-6">{children}</div><Toaster /></BootProvider> : children}</main>
       {me?.role === "lead" && <CrewGps />}
 
       {/* Phone and tablet: tabs along the bottom */}
