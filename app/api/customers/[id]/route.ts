@@ -33,5 +33,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     }, 60_000);
   }
   const { contactIds: _ids, ...shown } = p;
-  return NextResponse.json({ ...shown, summary, ai, refreshing });
+  // The same customer in the CRM, so the profile can open it.
+  const crmClientId = await import("@/lib/crm/appLinks").then((m) => m.clientForHousehold(params.id, p.phone, p.email)).catch(() => undefined);
+  return NextResponse.json({ ...shown, summary, ai, refreshing, crmClientId });
 }

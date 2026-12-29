@@ -39,5 +39,7 @@ export async function POST(req: Request) {
   if (b.pin) u.pinHash = hashPin(b.pin);
   if (b.clearPin) u.pinHash = undefined;
   await saveUsers(users);
+  // The CRM's team follows the People page (new person, rename, phone, turned off).
+  await import("@/lib/crm/setup").then((m) => m.syncTeamFromUsers()).catch(() => 0);
   return NextResponse.json(toPublic(u));
 }

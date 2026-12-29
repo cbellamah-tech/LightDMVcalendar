@@ -78,6 +78,7 @@ export default function ClientPage() {
               ["Bin number", bins.bin ? <span className="font-bold">{bins.bin}{bins.bins.length > 1 ? <span className="font-normal text-[var(--crm-muted)]"> (also {bins.bins.filter((b: string) => b !== bins.bin).join(", ")})</span> : null}</span> : <button className="crm-link" onClick={() => setEdit(true)}>Add bin</button>],
             ]} />}
             facts={[
+              ...(d.household && boot.me.owner ? [["Customer history", <Link key="h" href={`/customers/${d.household}`} className="crm-link">Every season, text and note</Link>] as [string, any]] : []),
               ["Payment terms", TERMS.find((t) => t.id === (c.paymentTerms || boot.settings.defaultTerms))?.label + (c.paymentTerms ? "" : " (default)")],
               ["Lead source", c.source],
               ["Lifetime value", fmt$(d.referrals?.lifetime ?? 0)],

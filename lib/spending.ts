@@ -33,11 +33,18 @@ export const CATS = {
 export type Cat = keyof typeof CATS;
 const isCat = (c: unknown): c is Cat => typeof c === "string" && c in CATS;
 
-export type Source = "crew-pay" | "review" | "signs" | "receipt" | "order" | "ads" | "deal" | "insurance" | "email" | "bank" | "manual";
+export type Source = "crew-pay" | "review" | "signs" | "receipt" | "order" | "ads" | "deal" | "insurance" | "email" | "bank" | "manual" | "crm";
 export const SOURCE_LABEL: Record<Source, string> = {
   "crew-pay": "Crew pay on the job", review: "Review bonus", signs: "Yard sign pay", receipt: "Crew receipt",
   order: "Supplier order (Costs)", ads: "Ad account", deal: "Marketing deal", insurance: "Insurance policy",
-  email: "Found in email", bank: "Bank or card file", manual: "Added by hand",
+  email: "Found in email", bank: "Bank or card file", manual: "Added by hand", crm: "CRM bookkeeping",
+};
+
+// CRM chart of accounts -> the Expenses page's buckets.
+const ACCOUNT_CAT: Record<string, Cat> = {
+  acc_materials: "materials", acc_tools: "materials", acc_inventory: "materials", acc_equipment: "materials",
+  acc_job_labor: "crew", acc_subcontractors: "crew", acc_wages: "crew", acc_payroll_tax: "payroll", acc_payroll_liab: "payroll",
+  acc_advertising: "marketing", acc_insurance: "insurance", acc_vehicle: "vans", acc_vehicles: "vans", acc_office: "software", acc_rent: "rent",
 };
 
 export type Spend = {
@@ -354,10 +361,38 @@ export async function allSpending(): Promise<Spend[]> {
     }
   }
 
+  // The CRM's bookkeeping: expenses and bills typed or matched there, and its bank lines still waiting for review.
+  let crmBank: { id: string; day: string; amount: number; desc: string }[] = [];
+  try {
+    const { loadMany } = await import("./crm/db");
+    const d = await loadMany(["expenses", "bills", "banktxns", "vendors"]);
+    const vendorName = new Map(d.vendors.map((v) => [v.id, v.name]));
+    for (const e of d.expenses) {
+      if (e.void) continue;
+      const payroll = e.method === "Payroll";
+      for (const l of e.lines) {
+        if (!(l.amount > 0)) continue;
+        const who = (e.vendorId && vendorName.get(e.vendorId)) || e.payee || "Expense";
+        const what = l.description || e.memo || who;
+        add({ id: `crm_${e.id}_${l.id}`, day: e.date, amount: l.amount, cat: ACCOUNT_CAT[l.accountId] ?? guessCat(`${who} ${what}`), vendor: who, what, source: "crm",
+          link: "/crm/books/expenses", photo: e.receiptUrl, skipped: payroll || undefined, why: payroll ? "Crew pay is already counted from the jobs" : undefined });
+      }
+    }
+    for (const b of d.bills) {
+      if ((b as any).void) continue;
+      const who = vendorName.get(b.vendorId) || "Bill";
+      for (const l of b.lines) if (l.amount > 0) add({ id: `crmb_${b.id}_${l.id}`, day: b.date, amount: l.amount, cat: ACCOUNT_CAT[l.accountId] ?? guessCat(`${who} ${l.description ?? ""}`), vendor: who, what: l.description || (b as any).memo || `Bill from ${who}`, source: "crm", link: `/crm/books/bills?open=${b.id}` });
+    }
+    crmBank = d.banktxns.filter((t) => t.status === "review" && t.amount < 0).map((t) => ({ id: `crmt_${t.id}`, day: t.date, amount: Math.round(-t.amount * 100) / 100, desc: t.description }));
+  } catch { /* no CRM in this install */ }
+
   // Bank and card lines last: one that matches something already counted (same amount within 4 days) or a bill
   // that already has its own source (ads, radio, insurance, payroll by ADP from email) shows as already counted.
   const counted = out.map((s) => ({ amount: s.amount, t: Date.parse(s.day) }));
-  for (const b of bank?.rows ?? []) {
+  // The same statement can be in both the CRM's Banking and this page's bank upload: count it once.
+  const appBank = (bank?.rows ?? []).map((b) => ({ amount: b.amount, t: Date.parse(b.day) }));
+  const crmOnly = crmBank.filter((c) => !appBank.some((a) => Math.abs(a.amount - c.amount) < 0.01 && Math.abs(a.t - Date.parse(c.day)) <= 86400_000));
+  for (const b of [...(bank?.rows ?? []), ...crmOnly]) {
     const vendor = merchant(b.desc);
     const cat = guessCat(b.desc);
     const t = Date.parse(b.day);

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bad, crmCtx, isRes } from "@/lib/crm/access";
 import { loadMany } from "@/lib/crm/db";
-import { getSettings, ensureChart } from "@/lib/crm/setup";
+import { getSettings, ensureChart, syncTeamFromUsers } from "@/lib/crm/setup";
 import { today } from "@/lib/crm/dates";
 import { kickCrmSync, syncStatus } from "@/lib/crm/jobberSync";
 
@@ -15,6 +15,7 @@ export async function GET(req: NextRequest) {
   try {
     const settings = await getSettings();
     if (ctx.owner) await ensureChart();
+    if (ctx.office) await syncTeamFromUsers().catch(() => 0);
     // Keep the CRM filled from Jobber: the first visit brings everything in, then once a day (in the background).
     let jobber: Awaited<ReturnType<typeof syncStatus>> | null = null;
     if (ctx.office) {

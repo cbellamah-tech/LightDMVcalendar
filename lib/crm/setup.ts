@@ -151,6 +151,34 @@ async function firstRun(): Promise<Settings> {
   return settings;
 }
 
+/** The People page is who signs in; the CRM team follows it: a new login gets a team member, a rename or new phone
+    carries over, and a login that's turned off or removed turns its member off. Roles and pay set in the CRM stay. */
+export async function syncTeamFromUsers(): Promise<number> {
+  let users: { id: string; name: string; role: string; phone?: string; active: boolean }[];
+  try { users = (await (await import("../users")).listUsers()).filter((u) => u.role !== "signs"); } catch { return 0; } // standalone: no app users
+  const members = await list("members");
+  const byUser = new Map(members.filter((m) => m.appUserId).map((m) => [m.appUserId!, m]));
+  const role = (r: string): Member["role"] => (r === "owner" ? "admin" : r === "manager" ? "manager" : "worker");
+  const out: Member[] = [];
+  let n = members.length;
+  for (const u of users) {
+    const m = byUser.get(u.id);
+    if (!m) { if (u.active) out.push({ id: `m_${u.id}`, name: u.name, phone: u.phone, role: role(u.role), color: memberColor(n++), appUserId: u.id, active: true, createdAt: nowIso() }); continue; }
+    const next = { ...m, name: u.name || m.name, phone: u.phone || m.phone, active: u.active ? m.active : false };
+    if (next.name !== m.name || next.phone !== m.phone || next.active !== m.active) out.push(next);
+  }
+  const ids = new Set(users.map((u) => u.id));
+  for (const m of members) if (m.appUserId && !ids.has(m.appUserId) && m.active) out.push({ ...m, active: false });
+  // Someone added by hand in the CRM with the same name as a new login: link them instead of adding a second person.
+  for (const o of out) {
+    if (o.id !== `m_${o.appUserId}` || members.some((m) => m.id === o.id)) continue;
+    const twin = members.find((m) => !m.appUserId && m.name.trim().toLowerCase() === o.name.trim().toLowerCase());
+    if (twin) Object.assign(o, { ...twin, appUserId: o.appUserId, phone: twin.phone || o.phone, active: true });
+  }
+  if (out.length) await putMany("members", out);
+  return out.length;
+}
+
 export async function ensureChart() {
   const have = new Set((await list("accounts")).map((a) => a.id));
   const missing: Account[] = CHART.filter(([id]) => !have.has(id)).map(([id, code, name, type, sub, system, description]) => ({
