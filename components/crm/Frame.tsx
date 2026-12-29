@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart3, BookOpen, CalendarDays, ChevronDown, ChevronsLeft, ChevronsRight, Clock, CreditCard, FileText, HardHat, Home, Inbox, Landmark, ListTree,
-  LogOut, Menu as MenuIcon, NotebookPen, Plus, Receipt, ScrollText, Search, Settings, Sun, Tag, Users, Wallet, Wrench, X,
+  LogOut, Menu as MenuIcon, PackageOpen, NotebookPen, Plus, Receipt, ScrollText, Search, Settings, Sun, Tag, Users, Wallet, Wrench, X,
 } from "lucide-react";
 import { groupsFor, TABS, type Tab } from "@/lib/nav";
 import { BootProvider, Toaster, useBoot, view } from "./ui";
@@ -53,7 +53,7 @@ const RENAME: Record<string, string> = { "/jobs": "Crew checklists", "/customers
 /** The Light DMV pages outside the CRM that this person can open, grouped as in lib/nav.ts. */
 export function appGroups(owner: boolean) {
   return groupsFor(owner ? "owner" : "manager")
-    .map((g) => ({ title: g.title, tabs: g.tabs.filter((t) => !t.href.startsWith("/crm")).map((t) => (RENAME[t.href] ? { ...t, label: RENAME[t.href] } : t)) }))
+    .map((g) => ({ title: g.title, tabs: g.tabs.filter((t) => !t.href.startsWith("/crm") && t.href !== "/takedown").map((t) => (RENAME[t.href] ? { ...t, label: RENAME[t.href] } : t)) }))
     .filter((g) => g.tabs.length);
 }
 
@@ -92,7 +92,7 @@ function Inner({ children }: { children: ReactNode }) {
   const isActive = (n: NavItem) => (n.exact ? path === n.href : path === n.href || path.startsWith(n.href + "/"));
   const groups = appGroups(!!boot?.me.owner);
   // The deepest page that matches wins, so /install/team is Crew training, not Installer Training.
-  const appCurrent = isCrm ? undefined : [TABS.today, ...groups.flatMap((g) => g.tabs)]
+  const appCurrent = isCrm ? undefined : [TABS.today, TABS.takedown, ...groups.flatMap((g) => g.tabs)]
     .filter((t) => (t.href === "/" ? path === "/" : path === t.href || path.startsWith(`${t.href}/`)))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
   useEffect(() => { document.querySelector("aside [aria-current=page]")?.scrollIntoView({ block: "nearest" }); }, [path, boot]);
@@ -108,6 +108,7 @@ function Inner({ children }: { children: ReactNode }) {
           <CreateMenu mini={m} />
           {TOP.filter((n) => see(n.href)).map((n) => <NavLink key={n.href} n={n} on={isActive(n)} mini={m} />)}
           <NavLink n={{ href: "/", label: "Today", icon: Sun }} on={appCurrent === "/"} mini={m} />
+          <NavLink n={{ href: "/takedown", label: "Takedown", icon: PackageOpen }} on={appCurrent === "/takedown"} mini={m} />
           <Divider />
           {WORK.filter((n) => see(n.href)).map((n) => <NavLink key={n.href} n={n} on={isActive(n)} mini={m} count={n.badge ? boot?.badges[n.badge] : undefined} />)}
           <Divider />
@@ -147,7 +148,8 @@ function Inner({ children }: { children: ReactNode }) {
       <header className="crm-root fixed inset-x-0 top-0 z-30 flex h-[60px] items-center gap-2 bg-[var(--crm-shell)] px-3 lg:px-4">
         <button className="rounded-lg p-2 text-[var(--crm-text)] hover:bg-[#DCDAD5] lg:hidden" aria-label="Menu" onClick={() => setOpen(true)}><MenuIcon size={20} /></button>
         <Brand name={boot?.settings.company.name} logo={boot?.settings.company.logoUrl} />
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex min-w-0 items-center gap-1.5">
+          {!worker && <Link href="/takedown" className={`flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-[13px] font-bold lg:hidden ${path === "/takedown" ? "bg-[#112E5B] text-white" : "bg-white text-[var(--crm-ink)] shadow-sm"}`}><PackageOpen size={16} />Takedown</Link>}
           {!worker && <GlobalSearch />}
           {!worker && <div className="lg:hidden"><CreateMenu compact /></div>}
           {boot?.me.office && <Link href="/crm/settings" title="Settings" className={`rounded-full p-2 hover:bg-[#DCDAD5] ${path.startsWith("/crm/settings") ? "bg-white text-[var(--crm-ink)] shadow-sm" : "text-[var(--crm-text)]"}`}><Settings size={19} /></Link>}
@@ -325,11 +327,11 @@ function GlobalSearch() {
   const go = (href: string) => { setOpen(false); setQ(""); router.push(href); };
   const color: Record<string, string> = { Client: "#1D4380", Request: KIND.request.color, Quote: KIND.quote.color, Job: KIND.job.color, Invoice: KIND.invoice.color };
   return (
-    <div className="relative w-[46vw] max-w-[320px] sm:w-[320px]">
+    <div className="relative w-[26vw] max-w-[320px] sm:w-[320px]">
       <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--crm-muted)]" />
       <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => { if (e.key === "ArrowDown") setHi((h) => Math.min(h + 1, res.length - 1)); if (e.key === "ArrowUp") setHi((h) => Math.max(h - 1, 0)); if (e.key === "Enter" && res[hi]) go(res[hi].href); if (e.key === "Escape") input.current?.blur(); }}
-        placeholder="Search pages and records (press /)" aria-label="Search" className="w-full h-10 rounded-lg border border-transparent bg-[#DCDAD5] pl-9 pr-3 text-[14px] placeholder:text-[var(--crm-muted)] focus:border-[#CFD3DA] focus:bg-white" />
+        placeholder="Search" aria-label="Search" className="w-full h-10 rounded-lg border border-transparent bg-[#DCDAD5] pl-9 pr-3 text-[14px] placeholder:text-[var(--crm-muted)] focus:border-[#CFD3DA] focus:bg-white" />
       {open && res.length > 0 && (
         <div className="absolute right-0 z-50 mt-1 max-h-[60vh] w-[min(420px,90vw)] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
           {res.map((r, i) => (

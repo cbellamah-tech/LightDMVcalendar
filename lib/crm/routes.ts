@@ -5,6 +5,7 @@ import { getSettings } from "./setup";
 import { addressLine, clientName } from "./status";
 import { pointsFor } from "./geo";
 import { isTakedown } from "./takedown";
+import { learnedMinutes, savedOnSite } from "./onsite";
 import { minutesForTotal, planRoutes, plannerDefaults, type Crew, type Plan, type Stop } from "./planner";
 import type { Job, Settings, Visit } from "./types";
 
@@ -46,8 +47,11 @@ export async function planNow(opts: { kind?: PlanKind; start?: string; days?: nu
   const pts = await pointsFor(props.map((p) => ({ address: addressLine(p), lat: p?.lat, lng: p?.lng })));
   const homeAddr = s.planner?.startAddress || addressLine(s.company.address);
   const [home] = await pointsFor([{ address: homeAddr }]);
+  // Learned time on site (finished visits of this kind and size) wins over the set price bands once there are enough.
+  const learned = await savedOnSite().catch(() => null);
+  const sizeMin = (j: Job) => { const t = installTotal(j); return learnedMinutes(learned, isTakedown(j.title) ? "takedown" : "install", t) ?? minutesForTotal(t, s.planner); };
   const stops: Stop[] = jobs.map((j, i) => ({
-    id: j.id, pt: pts[i], minutes: j.minutes || minutesForTotal(installTotal(j), s.planner), starred: !!cs.get(j.clientId)?.starred,
+    id: j.id, pt: pts[i], minutes: j.minutes || sizeMin(j), starred: !!cs.get(j.clientId)?.starred,
     from: j.window?.from && j.window.from > start ? j.window.from : undefined, to: j.window?.to, after: j.window?.after,
   }));
   // Time already booked on each crew's days (other work) comes off the day.

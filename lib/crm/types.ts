@@ -137,6 +137,7 @@ export type Quote = {
   expiresAt?: string;             // yyyy-mm-dd
   jobId?: string;
   linkCode?: string;              // the quote's own short link (/q/<code>), made the first time it is sent
+  renewalFor?: string;            // next-season renewal drafted from last season (lib/crm/renewals.ts): the season year
   importedFrom?: string;
   syncedAt?: string;
   createdAt: string;

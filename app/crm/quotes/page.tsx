@@ -49,6 +49,7 @@ export default function QuotesPage() {
         <Btn kind="primary" href="/crm/quotes/new">New Quote</Btn>
         <MoreBtn label="More Actions" items={[
           { label: "Templates", onClick: () => setTpl(true) },
+          { label: "Renewal quotes for next season", href: "/crm/quotes/renewals" },
           { label: "Export to CSV", onClick: () => downloadCsv("quotes.csv", [["Quote", "Client", "Title", "Property", "Created", "Status", "Total"], ...rows.map((x) => [x.num, x.clientName, x.title, x.address, x.createdAt.slice(0, 10), x.view.label, x.total])]) },
         ]} />
       </>} />
