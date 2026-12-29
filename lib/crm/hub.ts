@@ -190,12 +190,28 @@ async function serviceTicket(c: Client, p: any, who: string) {
   if (what.length < 3) throw new Error("Tell us what needs fixing.");
   const { isOurPhotoUrl } = await import("../photos");
   const urls: string[] = (Array.isArray(p.photos) ? p.photos : []).filter((u: unknown) => typeof u === "string" && isOurPhotoUrl(u as string)).slice(0, 12);
+  return bookServiceCall(c, { what, title: p.title, propertyId: p.propertyId, photos: urls, caption: p.caption, fromHub: true }, who);
+}
+
+/** A repair or warranty call, from the client hub or typed in by the office from a phone call: a request, a service
+    job and a visit on the next workday for the least busy crew (rolls forward until done). A client whose lights we
+    put up this season is a warranty call: titled "Warranty", noted no charge. */
+export async function bookServiceCall(c: Client, p: { what: string; title?: string; propertyId?: string; photos?: string[]; caption?: string; fromHub?: boolean }, who: string) {
+  const s = await getSettings();
+  const what = p.what;
+  const urls = p.photos ?? [];
   const prop = c.properties.find((x) => x.id === p.propertyId) || c.properties[0];
-  const title = `Service: ${String(p.title || what.split(/[.\n]/)[0]).trim().slice(0, 80)}`;
-  const r = await saveRecord("requests", { clientId: c.id, propertyId: prop?.id, title, details: what, status: "new", fromHub: true, source: "Client hub" } as Partial<WorkRequest>, who);
+  const { isTakedown } = await import("./takedown");
+  const t0 = today(), season = `${Number(t0.slice(5, 7)) >= 8 ? t0.slice(0, 4) : Number(t0.slice(0, 4)) - 1}-08-01`;
+  const install = (await list("jobs")).filter((j) => j.clientId === c.id && !isTakedown(j.title) && j.items.length && !/^(service|warranty)\b/i.test(j.title) && (j.startDate || j.createdAt.slice(0, 10)) >= season)
+    .sort((a, b) => (b.startDate || b.createdAt).localeCompare(a.startDate || a.createdAt))[0];
+  const head = install ? "Warranty" : "Service";
+  const title = `${head}: ${String(p.title || what.split(/[.\n]/)[0]).trim().slice(0, 80)}`;
+  const note = install ? `Warranty: installed this season (job #${install.num}). No charge for bulbs, clips or repairs to our work.` : "";
+  const r = await saveRecord("requests", { clientId: c.id, propertyId: prop?.id, title, details: what, status: "new", fromHub: !!p.fromHub, source: p.fromHub ? "Client hub" : "Phone" } as Partial<WorkRequest>, who);
   const { addPhoto } = await import("./photos");
-  for (const u of urls) await addPhoto({ url: u, clientId: c.id, requestId: r.id, phase: "issue", caption: String(p.caption || "").slice(0, 300) || "From the client", kind: /\.(mp4|mov|webm)(\?|$)/i.test(u) ? "video" : "photo" }, { by: who, fromClient: true });
-  if (s.hub.serviceAutoBook === false) return { ok: true, id: r.id };
+  for (const u of urls) await addPhoto({ url: u, clientId: c.id, requestId: r.id, phase: "issue", caption: String(p.caption || "").slice(0, 300) || "From the client", kind: /\.(mp4|mov|webm)(\?|$)/i.test(u) ? "video" : "photo" }, { by: who, fromClient: !!p.fromHub });
+  if (p.fromHub && s.hub.serviceAutoBook === false) return { ok: true, id: r.id, warranty: !!install };
   const { plannerDefaults } = await import("./planner");
   const { addDays } = await import("./dates");
   const { crewDefs } = await import("./routes");
@@ -206,9 +222,9 @@ async function serviceTicket(c: Client, p: any, who: string) {
   const crews = crewDefs(s, members);
   const load = (ids: string[]) => visits.filter((v) => v.date === day && !v.completedAt && v.assignees.some((a) => ids.includes(a))).length;
   const crew = [...crews].sort((a, b) => load(a.memberIds) - load(b.memberIds))[0];
-  const job = await saveRecord("jobs", { clientId: c.id, propertyId: prop?.id, title, instructions: what, items: [], requestId: r.id, status: "active", startDate: day, assignees: crew?.memberIds ?? [] } as any, who);
+  const job = await saveRecord("jobs", { clientId: c.id, propertyId: prop?.id, title, instructions: note ? `${what}\n\n${note}` : what, notes: note || undefined, items: [], requestId: r.id, status: "active", startDate: day, assignees: crew?.memberIds ?? [] } as any, who);
   for (const v of (await list("visits")).filter((v) => v.jobId === job.id)) await put("visits", { ...v, planned: true });
   await put("requests", { ...r, status: "converted", jobId: job.id, updatedAt: nowIso() } as any);
-  await logActivity("service", `Service request booked for ${day}${crew ? ` with ${crew.name}` : ""}`, { col: "jobs", id: job.id }, c.id, who);
-  return { ok: true, id: r.id, date: day };
+  await logActivity("service", `${head} call booked for ${day}${crew ? ` with ${crew.name}` : ""}`, { col: "jobs", id: job.id }, c.id, who);
+  return { ok: true, id: r.id, jobId: job.id, date: day, warranty: !!install };
 }

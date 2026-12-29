@@ -68,6 +68,12 @@ export default function ClientPage() {
             { label: "Job", href: `/crm/jobs/new?client=${c.id}`, icon: <KindIcon plain kind="job" size={20} /> },
             { label: "Invoice", href: `/crm/invoices/new?client=${c.id}`, icon: <KindIcon plain kind="invoice" size={20} /> },
             { label: "Collect Payment", href: `/crm/payments/collect?client=${c.id}`, icon: <KindIcon plain kind="payment" size={20} /> },
+            { label: "Warranty / repair call", icon: <KindIcon plain kind="job" size={20} />, onClick: async () => {
+              const what = prompt("What needs fixing? (books a visit for the next workday)");
+              if (!what?.trim()) return;
+              const r: any = await run(() => doAct("client.serviceCall", { id: c.id, details: what }));
+              if (r?.jobId) { toast(`${r.warranty ? "Warranty" : "Service"} visit booked for ${r.date}`); router.push(`/crm/jobs/${r.jobId}`); }
+            } },
           ]} /></>} onEdit={() => setEdit(true)} kind="client" status={<>{c.archived ? <Pill>Archived</Pill> : d.lead ? <Pill tone="amber">Lead</Pill> : <Pill tone="green">Active</Pill>}{c.tags.map((t: string) => <Pill key={t} tone="blue">{t}</Pill>)}</>}
             title={<>{c.title ? `${c.title} ` : ""}{c.name}<button title={c.starred ? "Priority client (goes first on routes). Tap to unstar" : "Star as a priority client (goes first on routes)"} className="ml-2 inline-flex align-middle" onClick={async () => { if (await run(() => doAct("client.star", { id: c.id, undo: !!c.starred }))) reload(); }}><Star size={22} className={c.starred ? "fill-amber-400 text-amber-400" : "text-[#C3C9CD] hover:text-amber-400"} /></button>{c.companyName && !c.useCompany && <span className="block text-[16px] font-semibold text-[var(--crm-muted)]">{c.companyName}</span>}<span className="mt-1 block text-[16px] font-bold text-[var(--crm-text)]">{bins.bin ? <>Bin <span className="text-[var(--crm-ink)]">{bins.bin}</span>{bins.bins.length > 1 ? <span className="font-normal text-[var(--crm-muted)]"> (also {bins.bins.filter((b: string) => b !== bins.bin).join(", ")})</span> : null}</> : <button className="crm-link text-[14px] font-semibold" onClick={() => setEdit(true)}>Add bin number</button>}</span></>}
             left={<Facts rows={[

@@ -61,6 +61,7 @@ export default function RoutePlanner() {
               {owner && cfg && <Btn small kind="primary" onClick={saveCfg}>Save</Btn>}
             </div>
           </div>
+          <Learned />
         </div>
         <div>
           {!r ? <div className="rounded-lg border border-dashed border-[#CFD3DA] bg-white p-10 text-center text-[14px] text-[var(--crm-muted)]">Pick what to plan and press Plan Routes. Nothing is booked until you press Book.<br />Crews come from Settings &gt; Team &gt; Crews; starred clients go first in their day.</div> : (
@@ -91,6 +92,31 @@ export default function RoutePlanner() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Real time on site from finished visits (crew checklists arrival to done, and clock-ins). The planner uses a
+    band's learned minutes once it has 4 or more visits. */
+function Learned() {
+  const [t, setT] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const learn = async () => { setBusy(true); const x = await run(() => doAct("onsite.learn", {})); setBusy(false); if (x) setT(x); };
+  const rows = (t?.rows ?? []).filter((r: any) => r.n > 0);
+  return (
+    <div className="rounded-lg border border-[var(--crm-line)] bg-white p-4">
+      <h2 className="mb-1 text-[20px] font-bold">Learned time on site</h2>
+      <p className="mb-3 text-[13px] text-[var(--crm-muted)]">From finished visits: crew checklists (arrival photo to done) and clock-ins. Once a size has 4 or more visits, the planner uses the real time instead of the number above. Updated every morning.</p>
+      {!t ? <Btn small onClick={learn} disabled={busy}>{busy ? "Working…" : "Show learned times"}</Btn> : (
+        <div className="space-y-3 text-[14px]">
+          <div className="text-[13px] text-[var(--crm-muted)]">{t.samples} finished visits counted.</div>
+          {!rows.length ? <div className="text-[var(--crm-muted)]">No finished visits with times yet.</div> : (
+            <table className="w-full"><thead><tr className="text-left text-[12px] text-[var(--crm-muted)]"><th>Kind</th><th>Size</th><th className="text-right">Visits</th><th className="text-right">Real</th><th className="text-right">Set</th></tr></thead>
+              <tbody>{rows.map((r: any, i: number) => <tr key={i} className="border-t border-[var(--crm-line)]"><td className="py-1 capitalize">{r.kind}</td><td>{r.label}</td><td className="text-right">{r.n}</td><td className={`text-right font-semibold ${r.n >= 4 ? "" : "text-[var(--crm-muted)]"}`}>{r.median} min</td><td className="text-right text-[var(--crm-muted)]">{r.set} min</td></tr>)}</tbody></table>
+          )}
+          {t.crews?.length > 0 && <div><div className="mb-1 text-[12px] font-bold uppercase text-[var(--crm-muted)]">By crew (1.00 = typical, lower is faster)</div>{t.crews.map((c: any) => <div key={c.crew} className="flex justify-between"><span>{c.crew}</span><span>{c.speed.toFixed(2)} · {c.n} visits</span></div>)}</div>}
+        </div>
+      )}
     </div>
   );
 }

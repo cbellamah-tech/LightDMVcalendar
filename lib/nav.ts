@@ -1,6 +1,6 @@
 // Who sees which tab, in what order, and how the tabs group. The Shell (top bar, phone bar, More menu) and the
 // home page both read this, so a tab only has to be added here once. The middleware still does the real gating.
-import { BookOpen, Briefcase, CreditCard, FileText, Inbox, Route, Wrench, Bot, CalendarDays, Filter, Wallet, Truck, Contact, ClipboardCheck, GraduationCap, Hammer, Home, MapPin, Megaphone, Newspaper, PhoneCall, Receipt, Settings, ShieldCheck, Star, UserCheck, Users } from "lucide-react";
+import { PackageOpen, BookOpen, Briefcase, CreditCard, FileText, Inbox, Route, Wrench, Bot, CalendarDays, Filter, Wallet, Truck, Contact, ClipboardCheck, GraduationCap, Hammer, Home, MapPin, Megaphone, Newspaper, PhoneCall, Receipt, Settings, ShieldCheck, Star, UserCheck, Users } from "lucide-react";
 import type { Me } from "@/components/ui";
 
 export type Role = Me["role"];
@@ -11,6 +11,7 @@ const OWNER: Role[] = ["owner"];
 const EVERYONE: Role[] = ["owner", "manager", "lead", "crew"];
 
 export const TABS: Record<string, Tab> = {
+  takedown: { href: "/takedown", label: "Takedown", text: "Every takedown this season: bins, what to bring back, checklist, photos and routes.", icon: PackageOpen, roles: OFFICE },
   crm: { href: "/crm", label: "CRM home", short: "CRM", text: "Clients, requests, quotes, jobs, schedule, invoices and payments in one place.", icon: Briefcase, roles: OFFICE },
   crmSchedule: { href: "/crm/schedule", label: "Schedule", text: "Every visit on a calendar: day, week, month, by crew.", icon: CalendarDays, roles: OFFICE },
   crmClients: { href: "/crm/clients", label: "Clients", text: "Every client with their properties, bin, quotes, jobs and invoices.", icon: Users, roles: OFFICE },
@@ -45,8 +46,8 @@ export const TABS: Record<string, Tab> = {
 
 /** The bottom bar on a phone (and the first tabs on a computer), in the order each person uses them. */
 const PRIMARY: Record<Role, (keyof typeof TABS)[]> = {
-  owner: ["today", "jobs", "marketing", "calendar"],
-  manager: ["today", "jobs", "marketing", "signs"],
+  owner: ["today", "takedown", "jobs", "marketing"],
+  manager: ["today", "takedown", "jobs", "marketing"],
   lead: ["today", "jobs", "install", "crewTraining"],
   crew: ["today", "jobs", "install"],
   signs: ["signs"],
@@ -54,7 +55,7 @@ const PRIMARY: Record<Role, (keyof typeof TABS)[]> = {
 
 /** Everything else, grouped by what it's for. A group a role can't see anything in disappears. */
 const GROUPS: { title: string; tabs: (keyof typeof TABS)[] }[] = [
-  { title: "CRM", tabs: ["crm", "crmSchedule", "crmClients", "crmRequests", "crmQuotes", "crmJobs", "crmInvoices", "crmRoutes"] },
+  { title: "CRM", tabs: ["takedown", "crm", "crmSchedule", "crmClients", "crmRequests", "crmQuotes", "crmJobs", "crmInvoices", "crmRoutes"] },
   { title: "Run the day", tabs: ["myWork", "jobs", "tracker", "calendar", "signs"] },
   { title: "Bring in work", tabs: ["calls", "customers", "marketing", "cleanup", "briefing", "bots", "training"] },
   { title: "Money and papers", tabs: ["books", "expenses", "costs", "insurance"] },

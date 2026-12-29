@@ -370,6 +370,15 @@ export async function act(action: string, p: any, ctx: { who: string; origin: st
       const { installedFor, isTakedown, jobLines } = await import("./takedown");
       return isTakedown(j.title) ? installedFor(j.clientId, j.id) : jobLines(j);
     }
+    case "onsite.learn": return (await import("./onsite")).learnOnSite();
+    case "renewal.list": return (await import("./renewals")).renewalCandidates();
+    case "renewal.create": return (await import("./renewals")).createRenewals(Array.isArray(p.ids) ? p.ids.map(String) : undefined, Number(p.discountPct) || 0, ctx.who);
+    case "client.serviceCall": {
+      const c = await need<Client>("clients", p.id);
+      const what = String(p.details || "").trim().slice(0, 3000);
+      if (what.length < 3) throw new Error("Say what needs fixing.");
+      return (await import("./hub")).bookServiceCall(c, { what, title: p.title, propertyId: p.propertyId }, ctx.who);
+    }
     case "route.plan": return (await import("./routes")).planNow({ kind: p.kind, start: p.start, days: Number(p.days) || 30 });
     case "route.apply": {
       if (!p.plan?.days) throw new Error("Make a plan first.");
