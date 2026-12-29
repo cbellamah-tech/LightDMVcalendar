@@ -33,6 +33,8 @@ export type Boot = {
   me: { name: string; owner: boolean; office: boolean; memberId?: string; perms?: Record<string, any> };
   settings: Settings; today: string; members: Member[]; items: Item[]; accounts: Account[]; vendors: Vendor[];
   badges: { requests?: number; review?: number };
+  /** The automatic Jobber refresh (office only). */
+  jobber?: { state: { phase: string; startedAt?: string; finishedAt?: string; error?: string; note?: string; fetched?: Record<string, number>; counts?: Record<string, number> } | null; sample: boolean; running: boolean } | null;
 };
 const BootCtx = createContext<{ boot: Boot | null; reload: () => Promise<void> }>({ boot: null, reload: async () => {} });
 export function BootProvider({ children }: { children: ReactNode }) {

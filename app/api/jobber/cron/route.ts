@@ -16,6 +16,9 @@ export async function GET(req: Request) {
   const reviews = await scanReviews().catch((e) => ({ error: e.message }));
   // The owners' customer database (Jobber and GoHighLevel), in the background.
   await kickCustomers(new URL(req.url).origin, 0).catch(() => {});
+  // The CRM's copy of Jobber (clients, quotes, jobs, invoices, payments), refreshed once a day.
+  const { kickCrmSync } = await import("@/lib/crm/jobberSync");
+  await kickCrmSync(new URL(req.url).origin, true).catch(() => {});
   if (!jobberConfigured() || !(await isConnected())) return NextResponse.json({ skipped: "Jobber not connected", reviews });
   try {
     return NextResponse.json({ count: await syncJobber(40) });

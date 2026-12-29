@@ -71,7 +71,14 @@ export async function putMany<K extends Col>(col: K, recs: (CollectionMap[K] & {
   if (hit) { for (const r of recs) hit.rows.set(r.id, structuredClone(r)); hit.rev = rev; }
 }
 
+/** Records brought in from Jobber have ids like "j_" + 14 hex characters (see jobberImport.jid). */
+export const fromJobberId = (id: string) => /^[cqjvip]_[0-9a-f]{14}$/.test(id);
+const GONE = `${P}meta:jobber:gone`;
+/** Jobber records someone deleted in the CRM: the daily Jobber refresh must not bring them back. */
+export const jobberGone = async () => new Set((await kvGet<string[]>(GONE)) ?? []);
+
 export async function remove(col: Col, id: string) {
+  if (fromJobberId(id)) { const g = await jobberGone(); if (!g.has(id)) { g.add(id); await kvSet(GONE, [...g]); } }
   await kvDel(recKey(col, id));
   const rev = await bump(col);
   const hit = cache.get(col);
@@ -112,4 +119,5 @@ export async function wipeAll(cols: Col[]) {
     await bump(c);
     cache.delete(c);
   }
+  await kvDel(GONE);
 }

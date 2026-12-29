@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, ChevronRight, Circle } from "lucide-react";
 import { Avatar, Btn, doAct, fmt$, fmtDate, Loading, run, timeRange, toast, useBoot, useView } from "@/components/crm/ui";
 import { uploadFile } from "@/components/crm/Camera";
@@ -37,7 +37,8 @@ export default function CrmHome() {
         <h1 className="text-[28px] font-black leading-[1.08] sm:text-[36px]">Good {hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}, {boot?.me.name.split(" ")[0] ?? ""}</h1>
       </div>
 
-      {empty && (
+      <JobberBanner onDone={reload} />
+      {empty && !(boot?.jobber?.running || (boot?.jobber?.state && boot.jobber.state.phase !== "done")) && (
         <div className="mb-6 rounded-lg border border-[var(--crm-line)] bg-[#F7F7F4] p-5">
           <div className="text-[17px] font-extrabold text-[var(--crm-ink)]">Get started</div>
           <p className="mt-1 text-[14px] text-[var(--crm-text)]">Add your first client, or bring everything over from Jobber in one step. You can also try it with made-up sample data first.</p>
@@ -241,4 +242,52 @@ function ReceiptsCard() {
       {data.length > 6 && <button className="crm-link mt-2 text-[14px]" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${data.length}`}</button>}
     </>
   );
+}
+
+/** Your Jobber data coming into the CRM: shown while the first load runs, when it failed, or when sample data is in the way. */
+function JobberBanner({ onDone }: { onDone: () => void }) {
+  const { boot, reload } = useBoot();
+  const [sure, setSure] = useState(false);
+  const j = boot?.jobber;
+  const busy = !!j && !j.sample && (j.running || (!!j.state && j.state.phase !== "done" && !j.state.error));
+  useEffect(() => {
+    if (!busy) return;
+    const t = setInterval(() => { reload().then(onDone).catch(() => {}); }, 8000);
+    return () => clearInterval(t);
+  }, [busy, reload, onDone]);
+  if (!j) return null;
+  const box = "mb-6 rounded-lg border border-[var(--crm-line)] bg-[#F7F7F4] p-5";
+  if (j.sample) {
+    if (!boot?.me.owner) return null;
+    return (
+      <div className={box}>
+        <div className="text-[17px] font-extrabold text-[var(--crm-ink)]">This CRM is showing made-up sample data</div>
+        <p className="mt-1 text-[14px] text-[var(--crm-text)]">The sample clients and jobs are keeping your real Jobber data out. Erase the sample and your Jobber clients, quotes, jobs, invoices and payments come in by themselves. Jobber is only read, never changed.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {!sure ? <Btn kind="primary" onClick={() => setSure(true)}>Erase sample data and load my Jobber data</Btn>
+            : <Btn kind="primary" onClick={async () => { await run(() => doAct("wipe.all", { confirm: "ERASE" }), "Sample erased. Loading Jobber…"); setSure(false); await reload(); onDone(); }}>Tap again to erase the sample</Btn>}
+        </div>
+      </div>
+    );
+  }
+  const st = j.state;
+  if (busy) {
+    const got = st?.fetched ? Object.entries(st.fetched).map(([k, v]) => `${v} ${k}`).join(", ") : "";
+    return (
+      <div className={box}>
+        <div className="text-[17px] font-extrabold text-[var(--crm-ink)]">Bringing in your Jobber data…</div>
+        <p className="mt-1 text-[14px] text-[var(--crm-text)]">Clients, quotes, jobs, invoices and payments. This page fills in by itself as it goes{got ? ` (read so far: ${got})` : ""}. After this it refreshes from Jobber once a day.</p>
+      </div>
+    );
+  }
+  if (st?.error) {
+    return (
+      <div className={box}>
+        <div className="text-[17px] font-extrabold text-[var(--crm-ink)]">Jobber didn't finish loading</div>
+        <p className="mt-1 text-[14px] text-[var(--crm-text)]">{st.error}</p>
+        {boot?.me.owner && <div className="mt-3"><Btn kind="primary" onClick={async () => { await run(() => doAct("import.jobber", {})); await reload(); onDone(); }}>Try again</Btn></div>}
+      </div>
+    );
+  }
+  return null;
 }
