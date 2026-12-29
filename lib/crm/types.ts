@@ -37,6 +37,7 @@ export type Client = {
   referredAt?: string;
   archived?: boolean;
   importedFrom?: string;          // e.g. "jobber:<id>"
+  syncedAt?: string;              // last time the Jobber refresh wrote it (an updatedAt after this = edited in the CRM)
   createdAt: string;
   updatedAt?: string;
 };
@@ -137,6 +138,7 @@ export type Quote = {
   jobId?: string;
   linkCode?: string;              // the quote's own short link (/q/<code>), made the first time it is sent
   importedFrom?: string;
+  syncedAt?: string;
   createdAt: string;
   updatedAt?: string;
 };
@@ -180,6 +182,7 @@ export type Job = {
   status: JobStatus;
   closedAt?: string;
   importedFrom?: string;
+  syncedAt?: string;
   createdAt: string;
   updatedAt?: string;
 };
@@ -238,6 +241,7 @@ export type Invoice = {
   linkCode?: string;              // the invoice's own short link (/i/<code>)
   reviewAskedAt?: string;         // a review request went out for this invoice
   importedFrom?: string;
+  syncedAt?: string;
   createdAt: string;
   updatedAt?: string;
 };
