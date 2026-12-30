@@ -122,7 +122,7 @@ function Stop({ r }: { r: Row }) {
           <span className="flex items-center gap-0.5"><Camera size={12} />{r.photos}</span>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <Link href={`/jobs/${r.id}`} className="flex h-11 items-center justify-center gap-1.5 rounded-lg bg-[#112E5B] text-sm font-bold text-white"><ClipboardCheck size={16} /> Checklist</Link>
+          <Link href={`/jobs/${r.id}`} className="flex h-11 items-center justify-center gap-1.5 rounded-lg bg-[#112E5B] text-sm font-bold text-white"><ClipboardCheck size={16} /> Checklist + photos</Link>
           <button onClick={() => setOpen((o) => !o)} className="flex h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-800">
             <Package size={16} /> What to pick up <ChevronDown size={14} className={`transition ${open ? "rotate-180" : ""}`} />
           </button>
