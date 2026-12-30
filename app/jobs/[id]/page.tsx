@@ -15,6 +15,9 @@ import PayLine from "./PayLine";
 import Expenses from "./Expenses";
 import ReviewBonus from "./ReviewBonus";
 import OnMyWay from "./OnMyWay";
+import TakedownMarkup from "./TakedownMarkup";
+import { MarkupEditor } from "@/components/crm/Markup";
+import { uploadBlob } from "@/components/PhotoButton";
 
 type Data = { job: Job; checklist: Checklist; sop: { title: string; items: SopItem[] }; progress: Progress; pay?: CrewPay; reviews?: Bonus[]; parts?: { name: string; images: { url: string; name: string }[] }[]; crmJobId?: string };
 
@@ -23,6 +26,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
   const [viewer, setViewer] = useState("");
+  const [marking, setMarking] = useState("");
   const busy = useRef(0);
   const [detail, setDetail] = useState<JobDetail | null>(null);
   const [bring, setBring] = useState<BringList | null>(null);
@@ -52,6 +56,13 @@ export default function JobPage({ params }: { params: { id: string } }) {
   if (!d) return <div className="p-6 text-slate-500 flex gap-2">{err || <><Loader2 className="animate-spin" /> Loading job...</>}</div>;
   const { job, checklist: c, sop, progress } = d;
   const parts = d.parts ?? [];
+  const takedown = job.kind === "takedown";
+  const bins = [...new Set([...(detail?.drive?.bins ?? []).map((b) => b.bin), ...(detail?.bins ?? [])])];
+  const last = (job.client || "").replace(/^sample:\s*/i, "").trim().split(/\s+/).pop() || "";
+  const markTitle = [bins[0] ? `Bin ${bins[0]}` : "", last].filter(Boolean).join(" · ");
+  const markLabels = [...new Set((detail?.lines ?? []).map((l) => l.name).filter((n) => n && !/discount|deposit|tax|fee\b|travel|trip charge|warranty|service call/i.test(n)))].slice(0, 30);
+  const tdItem = sop.items.find((i) => i.id === "takedown-photos");
+  const saveMarked = (urls: string[]) => tdItem && update({ itemId: tdItem.id, addPhotos: urls, done: true });
 
   const thumb = (itemId: string, u: string) => (
     <div key={u} className="relative">
@@ -92,6 +103,10 @@ export default function JobPage({ params }: { params: { id: string } }) {
           {c.completedAt ? <>{c.arrivedAt ? " · " : ""}Done {fmtTime(new Date(c.completedAt).toISOString())}</> : null}
           {c.arrivedAt && c.completedAt ? <> · {dur(c.completedAt - c.arrivedAt)} on site</> : null}
         </div>
+      )}
+
+      {takedown && tdItem && !c.completedAt && (
+        <TakedownMarkup jobId={job.id} address={job.address} title={markTitle} labels={markLabels} shots={c.items[tdItem.id]?.photos.length ?? 0} onSaved={saveMarked} />
       )}
 
       {bring && <Bring lists={[bring.items]} repeatBins={detail?.repeat ? detail.drive.bins.map((b) => b.bin) : undefined} />}
@@ -184,6 +199,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
                 <div className="flex gap-2 flex-wrap items-center">
                   {e.photos.map((u) => thumb(item.id, u))}
                   <PhotoButton folder={`jobs/${job.id}/${item.id}`} label={e.photos.length ? "More" : "Add photo"} className="text-sm py-2"
+                    markup={takedown && item.id === "takedown-photos" ? { title: markTitle, labels: markLabels } : undefined}
                     onUploaded={(urls) => update({ itemId: item.id, addPhotos: urls, ...(item.photo ? { done: true } : {}) })} />
                 </div>
               )}
@@ -209,9 +225,16 @@ export default function JobPage({ params }: { params: { id: string } }) {
       <Expenses jobId={job.id} done={!!c.completedAt} onView={setViewer} />
 
       {viewer && (
-        <div className="fixed inset-0 z-[2000] bg-black/90 flex items-center justify-center p-4" onClick={() => setViewer("")}>
-          <img src={viewer} alt="" className="max-w-full max-h-full" />
+        <div className="fixed inset-0 z-[2000] bg-black/90 flex flex-col items-center justify-center gap-3 p-4" onClick={() => setViewer("")}>
+          <img src={viewer} alt="" className="max-w-full min-h-0 flex-1 object-contain" />
+          {takedown && tdItem && (
+            <button onClick={(ev) => { ev.stopPropagation(); setMarking(viewer); setViewer(""); }} className="rounded-lg bg-white px-5 py-3 font-bold" style={{ color: NAVY }}>Mark up this photo</button>
+          )}
         </div>
+      )}
+      {marking && (
+        <MarkupEditor src={marking} title={markTitle} labels={markLabels} onCancel={() => setMarking("")}
+          onDone={async (b) => { setMarking(""); try { saveMarked([await uploadBlob(b, `jobs/${job.id}/takedown-photos`)]); } catch (e: any) { setToast(e.message); } }} />
       )}
     </div>
   );
