@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Camera, CheckCircle2, ChevronDown, ClipboardCheck, Loader2, MapPin, MessageSquare, Route, Settings2, Sparkles, Undo2, Wand2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, Loader2, MapPin, MessageSquare, Route, Settings2, Sparkles, Undo2, Wand2, X } from "lucide-react";
 import { api } from "@/components/ui";
 
 /* Takedown, for the office: every holiday install this season becomes a takedown stop with its own checklist
@@ -16,13 +16,16 @@ type Row = {
   title: string; cls: string; why: string; lines: Line[]; c: Counts; minutes: number; photoCheck: "none" | "some" | "all"; hasPhone: boolean;
   slot: { date: string; lead: string; order: number; start: string } | null; done: boolean; started: boolean; photos: number; picked: number; toPick: number;
 };
-type Lead = { id: string; name: string; crew: string; on: boolean };
+type Lead = { id: string; name: string; crew: string; on: boolean; color?: string };
 type Settings = { leads: Lead[]; startAddress: string; dayStart: string; dayMinutes: number; maxStops: number; workdays: number[] };
 type Day = { date: string; lead: string; stops: { id: string; start: string; end: string; driveMin: number }[]; driveMin: number; minutes: number };
 type Data = { rows: Row[]; source: string; noMapPoint?: number; settings: Settings; plan: { at: number; by: string; start: string; days: Day[] }; leaveUp: Row[]; skipped: { id: string; client: string; title: string; why: string; jobNumber?: number }[] };
-type Tab = "routes" | "unplanned" | "leave" | "done" | "skipped";
+type Tab = "calendar" | "routes" | "unplanned" | "leave" | "done" | "skipped";
 
 const NAVY = "#112E5B";
+/* Crew colors: each lead's own pick (Leads button), else this palette in lead order. Same list as lib/takedown/plan.ts. */
+const PALETTE = ["#2563EB", "#DC2626", "#059669", "#D97706", "#7C3AED", "#DB2777", "#0891B2", "#65A30D", "#475569"];
+const colorOf = (leads: Lead[], id: string) => { const i = leads.findIndex((l) => l.id === id); return leads[i]?.color || PALETTE[(i < 0 ? 8 : i) % PALETTE.length]; };
 const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
 const t12 = (hm: string) => { const [h, m] = hm.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")}${h < 12 ? "am" : "pm"}`; };
 const todayEt = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
@@ -41,7 +44,8 @@ const mapsRoute = (home: string, addrs: string[]) => {
 export default function TakedownPage() {
   const [d, setD] = useState<Data | null>(null);
   const [err, setErr] = useState("");
-  const [tab, setTab] = useState<Tab>("routes");
+  const [tab, setTab] = useState<Tab>("calendar");
+  const [onlyDay, setOnlyDay] = useState("");
   const [lead, setLead] = useState("all");
   const [busy, setBusy] = useState("");
   const [toast, setToast] = useState("");
@@ -73,9 +77,9 @@ export default function TakedownPage() {
   const leadName = useCallback((id: string) => d?.settings.leads.find((l) => l.id === id)?.name ?? id, [d]);
   const days = useMemo(() => {
     const m = new Map<string, Day[]>();
-    for (const x of d?.plan.days ?? []) if (lead === "all" || x.lead === lead) m.set(x.date, [...(m.get(x.date) ?? []), x]);
+    for (const x of d?.plan.days ?? []) if ((lead === "all" || x.lead === lead) && (!onlyDay || x.date === onlyDay)) m.set(x.date, [...(m.get(x.date) ?? []), x]);
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [d, lead]);
+  }, [d, lead, onlyDay]);
 
   if (err) return <div className="p-4 text-sm text-red-700">{err} <button className="underline" onClick={load}>Try again</button></div>;
   if (!d) return <div className="flex items-center gap-2 p-6 text-slate-500"><Loader2 className="animate-spin" size={18} /> Building this season's takedowns from Jobber…</div>;
@@ -89,7 +93,7 @@ export default function TakedownPage() {
   const noPics = all.filter((r) => r.photoCheck === "none").length;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 p-3 pb-24 sm:p-6">
+    <div className={`mx-auto space-y-4 p-3 pb-24 sm:p-6 ${tab === "calendar" ? "max-w-6xl" : "max-w-4xl"}`}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black text-[#112E5B]">Takedown</h1>
@@ -119,8 +123,8 @@ export default function TakedownPage() {
       {toast && <div className="rounded-lg bg-slate-100 p-2 text-sm text-slate-800">{toast}</div>}
 
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {([["routes", `Routes ${planned.length}`], ["unplanned", `Not planned ${unplanned.length}`], ["leave", `Not taking down ${d.leaveUp.length}`], ["done", `Done ${done.length}`], ["skipped", `Left off ${d.skipped.length}`]] as [Tab, string][]).map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)} className={`h-10 shrink-0 rounded-full px-4 text-sm font-semibold ${tab === k ? "bg-[#112E5B] text-white" : "border border-slate-300 bg-white text-slate-700"}`}>{l}</button>
+        {([["calendar", "Calendar"], ["routes", `Routes ${planned.length}`], ["unplanned", `Not planned ${unplanned.length}`], ["leave", `Not taking down ${d.leaveUp.length}`], ["done", `Done ${done.length}`], ["skipped", `Left off ${d.skipped.length}`]] as [Tab, string][]).map(([k, l]) => (
+          <button key={k} onClick={() => { setTab(k); setOnlyDay(""); }} className={`h-10 shrink-0 rounded-full px-4 text-sm font-semibold ${tab === k ? "bg-[#112E5B] text-white" : "border border-slate-300 bg-white text-slate-700"}`}>{l}</button>
         ))}
         {tab === "routes" && (
           <select value={lead} onChange={(e) => setLead(e.target.value)} className="h-10 shrink-0 rounded-full border border-slate-300 bg-white px-3 text-sm font-semibold">
@@ -129,6 +133,14 @@ export default function TakedownPage() {
         )}
       </div>
 
+      {tab === "calendar" && (
+        <CalendarView d={d} byId={byId} lead={lead} onLead={setLead} onColors={() => setSetup(true)}
+          onOpenDay={(date) => { setOnlyDay(date); setTab("routes"); }} onText={(date) => setTexting({ date })} />
+      )}
+
+      {tab === "routes" && onlyDay && (
+        <div className="flex items-center justify-between rounded-lg bg-slate-100 px-3 py-2 text-sm"><span>Showing {dayName(onlyDay)} only</span><button onClick={() => setOnlyDay("")} className="font-semibold text-[#112E5B] underline">Show every day</button></div>
+      )}
       {tab === "routes" && (
         <div className="space-y-5">
           {!days.length && <Empty text={unplanned.length ? `Nothing planned yet. Press Plan routes to put ${unplanned.length} houses on routes for the leads.` : "No routes."} />}
@@ -139,7 +151,7 @@ export default function TakedownPage() {
                 <button onClick={() => setTexting({ date })} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800"><MessageSquare size={15} /> Text everyone this day</button>
               </div>
               {routes.map((r) => (
-                <RouteCard key={r.lead} r={r} lead={leadName(r.lead)} rows={r.stops.map((x) => byId.get(x.id)).filter(Boolean) as Row[]} times={r.stops} home={d.settings.startAddress}
+                <RouteCard key={r.lead} r={r} lead={leadName(r.lead)} color={colorOf(d.settings.leads, r.lead)} rows={r.stops.map((x) => byId.get(x.id)).filter(Boolean) as Row[]} times={r.stops} home={d.settings.startAddress}
                   leads={d.settings.leads} busy={busy} onText={() => setTexting({ date, lead: r.lead })}
                   onOptimize={() => act({ action: "optimize", date: r.date, lead: r.lead }, `opt:${r.date}:${r.lead}`)}
                   onMove={(id, to) => act({ action: "move", id, ...to }, `mv:${id}`)} onUnplan={(id) => act({ action: "unplan", id }, `mv:${id}`)} />
@@ -187,18 +199,18 @@ export default function TakedownPage() {
   );
 }
 
-function RouteCard({ r, lead, rows, times, home, leads, busy, onOptimize, onMove, onUnplan, onText }: {
-  r: Day; lead: string; rows: Row[]; times: Day["stops"]; home: string; leads: Lead[]; busy: string;
+function RouteCard({ r, lead, color, rows, times, home, leads, busy, onOptimize, onMove, onUnplan, onText }: {
+  r: Day; lead: string; color: string; rows: Row[]; times: Day["stops"]; home: string; leads: Lead[]; busy: string;
   onOptimize: () => void; onMove: (id: string, to: { date: string; lead: string; index?: number }) => void; onUnplan: (id: string) => void; onText: () => void;
 }) {
   const trees = rows.reduce((t, x) => t + x.c.trees, 0), wreaths = rows.reduce((t, x) => t + x.c.wreaths, 0);
   const doneN = rows.filter((x) => x.done).length;
   const link = mapsRoute(home, rows.filter((x) => !x.done).map((x) => x.address));
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white">
+    <div className="overflow-hidden rounded-2xl border border-slate-200 border-l-[6px] bg-white" style={{ borderLeftColor: color }}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-3">
         <div>
-          <div className="text-lg font-black text-[#112E5B]">{lead}</div>
+          <div className="flex items-center gap-2 text-lg font-black" style={{ color }}><span className="h-3 w-3 rounded-full" style={{ background: color }} />{lead}</div>
           <div className="text-xs text-slate-500">{rows.length} houses · {doneN} done · {Math.round(r.minutes / 60 * 10) / 10} h with {r.driveMin} min driving · {trees} trees · {wreaths} wreaths</div>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -210,7 +222,7 @@ function RouteCard({ r, lead, rows, times, home, leads, busy, onOptimize, onMove
       <ol className="divide-y divide-slate-100">
         {rows.map((x, i) => (
           <li key={x.id} className="p-2">
-            <StopCard r={x} n={i + 1} time={times[i] ? `${t12(times[i].start)}` : ""} leads={leads} flat busy={busy === `mv:${x.id}`}
+            <StopCard r={x} n={i + 1} color={color} time={times[i] ? `${t12(times[i].start)}` : ""} leads={leads} flat busy={busy === `mv:${x.id}`}
               onMove={(to) => onMove(x.id, to)} onUnplan={() => onUnplan(x.id)}
               onUp={i > 0 ? () => onMove(x.id, { date: r.date, lead: r.lead, index: i - 1 }) : undefined}
               onDown={i < rows.length - 1 ? () => onMove(x.id, { date: r.date, lead: r.lead, index: i + 1 }) : undefined} />
@@ -221,8 +233,8 @@ function RouteCard({ r, lead, rows, times, home, leads, busy, onOptimize, onMove
   );
 }
 
-function StopCard({ r, n, time, leads, flat, busy, note, onMove, onUnplan, onUp, onDown }: {
-  r: Row; n?: number; time?: string; leads: Lead[]; flat?: boolean; busy?: boolean; note?: string;
+function StopCard({ r, n, color, time, leads, flat, busy, note, onMove, onUnplan, onUp, onDown }: {
+  r: Row; n?: number; color?: string; time?: string; leads: Lead[]; flat?: boolean; busy?: boolean; note?: string;
   onMove?: (to: { date: string; lead: string }) => void; onUnplan?: () => void; onUp?: () => void; onDown?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -231,7 +243,7 @@ function StopCard({ r, n, time, leads, flat, busy, note, onMove, onUnplan, onUp,
   return (
     <div className={flat ? "" : `rounded-xl border bg-white p-3 ${r.done ? "border-emerald-200" : "border-slate-200"}`}>
       <div className="flex items-start gap-2">
-        {n != null && <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-black ${r.done ? "bg-emerald-600 text-white" : "bg-[#112E5B] text-white"}`}>{r.done ? <CheckCircle2 size={16} /> : n}</div>}
+        {n != null && <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-black text-white ${r.done ? "bg-emerald-600" : "bg-[#112E5B]"}`} style={!r.done && color ? { background: color } : undefined}>{r.done ? <CheckCircle2 size={16} /> : n}</div>}
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
@@ -354,22 +366,163 @@ function SetupCard({ s, busy, onSave }: { s: Settings; busy: boolean; onSave: (s
   return (
     <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
       <div className="font-bold text-slate-900">Crew leads</div>
+      <p className="text-xs text-slate-500">Tap the color square to pick each crew&apos;s color on the calendar and routes.</p>
       <div className="space-y-2">
         {leads.map((l, i) => (
           <div key={l.id} className="flex items-center gap-2">
-            <input value={l.name} onChange={(e) => setLeads(leads.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} className="h-10 flex-1 rounded-lg border border-slate-300 px-2 text-sm" />
+            <input type="color" aria-label={`${l.name || "Lead"} color`} value={l.color || PALETTE[i % PALETTE.length]} onChange={(e) => setLeads(leads.map((x, k) => (k === i ? { ...x, color: e.target.value } : x)))} className="h-10 w-10 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-1" />
+            <input value={l.name} onChange={(e) => setLeads(leads.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 px-2 text-sm" />
             <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={l.on} onChange={(e) => setLeads(leads.map((x, k) => (k === i ? { ...x, on: e.target.checked } : x)))} /> Working</label>
             <IconBtn label="Remove" onClick={() => setLeads(leads.filter((_, k) => k !== i))}><X size={14} /></IconBtn>
           </div>
         ))}
-        <button onClick={() => setLeads([...leads, { id: `lead${Date.now()}`, name: "", crew: `crew${leads.length + 1}`, on: true }])} className="text-sm font-semibold text-[#112E5B] underline">Add a lead</button>
+        <button onClick={() => setLeads([...leads, { id: `lead${Date.now()}`, name: "", crew: `crew${leads.length + 1}`, on: true, color: PALETTE[leads.length % PALETTE.length] }])} className="text-sm font-semibold text-[#112E5B] underline">Add a lead</button>
       </div>
       <label className="block text-sm"><span className="text-xs font-semibold text-slate-500">Vans start from (warehouse address)</span><input value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="Street, city, state" className="mt-1 block h-10 w-full rounded-lg border border-slate-300 px-2" /></label>
       <div className="flex flex-wrap gap-3 text-sm">
         <label className="block"><span className="text-xs font-semibold text-slate-500">Day starts</span><input type="time" value={start} onChange={(e) => setStart(e.target.value)} className="mt-1 block h-10 rounded-lg border border-slate-300 px-2" /></label>
         <label className="block"><span className="text-xs font-semibold text-slate-500">Most houses a day</span><input type="number" min={1} max={30} value={max} onChange={(e) => setMax(Number(e.target.value) || 1)} className="mt-1 block h-10 w-20 rounded-lg border border-slate-300 px-2" /></label>
       </div>
-      <button disabled={busy} onClick={() => onSave({ leads, startAddress: addr, maxStops: max, dayStart: start })} className="h-10 rounded-lg bg-[#112E5B] px-4 text-sm font-bold text-white disabled:opacity-50">{busy ? "Saving…" : "Save"}</button>
+      <button disabled={busy} onClick={() => onSave({ leads: leads.map((l, i) => ({ ...l, color: l.color || PALETTE[i % PALETTE.length] })), startAddress: addr, maxStops: max, dayStart: start })} className="h-10 rounded-lg bg-[#112E5B] px-4 text-sm font-bold text-white disabled:opacity-50">{busy ? "Saving…" : "Save"}</button>
+    </div>
+  );
+}
+
+const monthOf = (d: string) => d.slice(0, 7);
+const shiftMonth = (m: string, n: number) => { const [y, mo] = m.split("-").map(Number); const t = new Date(Date.UTC(y, mo - 1 + n, 1)); return t.toISOString().slice(0, 7); };
+const monthTitle = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+
+function CalendarView({ d, byId, lead, onLead, onColors, onOpenDay, onText }: {
+  d: Data; byId: Map<string, Row>; lead: string; onLead: (id: string) => void; onColors: () => void; onOpenDay: (date: string) => void; onText: (date: string) => void;
+}) {
+  const leads = d.settings.leads;
+  const now = todayEt();
+  const dates = d.plan.days.map((x) => x.date).sort();
+  const first = dates.find((x) => x >= now) || dates[dates.length - 1] || now;
+  const [month, setMonth] = useState(monthOf(first));
+  const [pick, setPick] = useState(dates.includes(now) ? now : first);
+  const byDate = useMemo(() => {
+    const m = new Map<string, Day[]>();
+    for (const x of d.plan.days) if (lead === "all" || x.lead === lead) m.set(x.date, [...(m.get(x.date) ?? []), x]);
+    for (const v of m.values()) v.sort((a, b) => leads.findIndex((l) => l.id === a.lead) - leads.findIndex((l) => l.id === b.lead));
+    return m;
+  }, [d, lead, leads]);
+  // Monday-first weeks covering the month.
+  const start = new Date(`${month}-01T12:00:00Z`);
+  const lead0 = (start.getUTCDay() + 6) % 7;
+  const cells: string[] = [];
+  for (let i = -lead0; cells.length < 42; i++) { const t = new Date(start); t.setUTCDate(1 + i); cells.push(t.toISOString().slice(0, 10)); }
+  while (cells.length > 35 && cells.slice(-7).every((c) => monthOf(c) !== month)) cells.splice(-7);
+  const name = (id: string) => leads.find((l) => l.id === id)?.name ?? id;
+  const picked = byDate.get(pick) ?? [];
+  const monthHouses = [...byDate.entries()].filter(([k]) => monthOf(k) === month).reduce((n, [, v]) => n + v.reduce((t, r) => t + r.stops.length, 0), 0);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button onClick={() => onLead("all")} className={`h-9 rounded-full px-3 text-sm font-semibold ${lead === "all" ? "bg-slate-800 text-white" : "border border-slate-300 bg-white text-slate-700"}`}>Every crew</button>
+        {leads.map((l) => {
+          const c = colorOf(leads, l.id), on = lead === l.id;
+          return (
+            <button key={l.id} onClick={() => onLead(on ? "all" : l.id)} className="inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-bold"
+              style={on ? { background: c, borderColor: c, color: "#fff" } : { borderColor: c, color: c, background: "#fff" }}>
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: on ? "#fff" : c }} />{l.name}
+            </button>
+          );
+        })}
+        <button onClick={onColors} className="h-9 px-2 text-sm font-semibold text-[#112E5B] underline">Change colors</button>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-white">
+        <div className="flex items-center justify-between border-b border-slate-100 p-2">
+          <button onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Last month" className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300"><ChevronLeft size={16} /></button>
+          <div className="text-center">
+            <div className="font-black text-slate-900">{monthTitle(month)}</div>
+            <div className="text-xs text-slate-500">{monthHouses} houses on routes</div>
+          </div>
+          <button onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month" className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300"><ChevronRight size={16} /></button>
+        </div>
+        <div className="grid grid-cols-7 border-b border-slate-100 text-center text-[11px] font-bold uppercase text-slate-500">
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((x) => <div key={x} className="py-1">{x}</div>)}
+        </div>
+        <div className="grid grid-cols-7">
+          {cells.map((c) => {
+            const routes = byDate.get(c) ?? [];
+            const inMonth = monthOf(c) === month;
+            return (
+              <button key={c} onClick={() => setPick(c)}
+                className={`flex min-h-[64px] min-w-0 flex-col items-stretch justify-start border-b border-r border-slate-100 p-1 text-left sm:min-h-[120px] ${inMonth ? "bg-white" : "bg-slate-50"} ${pick === c ? "ring-2 ring-inset ring-[#112E5B]" : ""}`}>
+                <div className={`mb-0.5 text-xs font-bold ${c === now ? "inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white" : inMonth ? "text-slate-700" : "text-slate-400"}`}>{Number(c.slice(8))}</div>
+                <div className="space-y-1">
+                  {routes.map((r) => {
+                    const col = colorOf(leads, r.lead);
+                    const rows = r.stops.map((x) => byId.get(x.id)).filter(Boolean) as Row[];
+                    const left = rows.filter((x) => !x.done).length;
+                    return (
+                      <div key={r.lead} className="overflow-hidden rounded" style={{ background: `${col}14`, borderLeft: `3px solid ${col}` }}>
+                        <div className="truncate px-1 text-[11px] font-black" style={{ color: col }}><span className="hidden sm:inline">{name(r.lead)} </span><span className="sm:hidden">{name(r.lead).slice(0, 1)}</span> <span className="font-semibold">{rows.length}{left < rows.length ? ` · ${rows.length - left}✓` : ""}</span></div>
+                        <ul className="hidden px-1 pb-0.5 sm:block">
+                          {rows.slice(0, 6).map((x) => (
+                            <li key={x.id} className={`flex items-center justify-between gap-1 text-[11px] leading-4 ${x.done ? "text-slate-400 line-through" : "text-slate-800"}`}>
+                              <span className="truncate">{x.client}</span>{x.bin && <span className="shrink-0 rounded bg-amber-100 px-0.5 text-[10px] font-bold text-amber-900">{x.bin}</span>}
+                            </li>
+                          ))}
+                          {rows.length > 6 && <li className="text-[10px] font-semibold text-slate-500">+{rows.length - 6} more</li>}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className={`text-base font-black ${pick === now ? "text-emerald-700" : "text-slate-900"}`}>{pick === now ? "Today · " : ""}{dayName(pick)} <span className="text-sm font-normal text-slate-500">· {picked.reduce((n, r) => n + r.stops.length, 0)} houses</span></h2>
+          {picked.length > 0 && (
+            <div className="flex gap-1.5">
+              <button onClick={() => onText(pick)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800"><MessageSquare size={15} /> Text everyone</button>
+              <button onClick={() => onOpenDay(pick)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#112E5B] px-3 text-sm font-bold text-white"><CalendarDays size={15} /> Edit this day</button>
+            </div>
+          )}
+        </div>
+        {!picked.length && <p className="text-sm text-slate-500">No takedowns this day{lead !== "all" ? ` for ${name(lead)}` : ""}.</p>}
+        <div className="grid gap-2 md:grid-cols-2">
+          {picked.map((r) => {
+            const col = colorOf(leads, r.lead);
+            return (
+              <div key={r.lead} className="overflow-hidden rounded-xl border border-slate-200" style={{ borderLeft: `6px solid ${col}` }}>
+                <div className="flex items-center justify-between px-2 py-1.5" style={{ background: `${col}14` }}>
+                  <span className="font-black" style={{ color: col }}>{name(r.lead)}</span>
+                  <span className="text-xs text-slate-600">{r.stops.length} houses · {Math.round((r.minutes / 60) * 10) / 10} h</span>
+                </div>
+                <ol className="divide-y divide-slate-100">
+                  {r.stops.map((s, i) => {
+                    const x = byId.get(s.id);
+                    if (!x) return null;
+                    return (
+                      <li key={s.id}>
+                        <Link href={`/jobs/${x.id}`} className="flex items-center gap-2 px-2 py-1.5 text-sm">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-black text-white" style={{ background: x.done ? "#059669" : col }}>{x.done ? "✓" : i + 1}</span>
+                          <span className="w-14 shrink-0 text-xs font-semibold text-slate-500">{t12(s.start)}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className={`block truncate font-semibold ${x.done ? "text-slate-400 line-through" : "text-slate-900"}`}>{x.client}</span>
+                            <span className="block truncate text-xs text-slate-500">{x.address}</span>
+                          </span>
+                          {x.bin ? <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900">Bin {x.bin}</span> : <span className="shrink-0 text-[11px] text-slate-400">no bin</span>}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

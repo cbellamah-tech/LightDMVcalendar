@@ -23,7 +23,7 @@ export async function POST(req: Request) {
       const x = b.settings as Partial<Settings>;
       const next: Settings = {
         ...cur,
-        leads: Array.isArray(x.leads) ? x.leads.filter((l) => l?.name?.trim()).map((l, i) => ({ id: l.id || l.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-"), name: l.name.trim().slice(0, 40), crew: l.crew || `crew${i + 1}`, on: l.on !== false })) : cur.leads,
+        leads: Array.isArray(x.leads) ? x.leads.filter((l) => l?.name?.trim()).map((l, i) => ({ id: l.id || l.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-"), name: l.name.trim().slice(0, 40), crew: l.crew || `crew${i + 1}`, on: l.on !== false, color: /^#[0-9a-fA-F]{6}$/.test(l.color || "") ? l.color : undefined })) : cur.leads,
         startAddress: typeof x.startAddress === "string" ? x.startAddress.slice(0, 200) : cur.startAddress,
         dayStart: /^\d\d:\d\d$/.test(x.dayStart || "") ? x.dayStart! : cur.dayStart,
         dayMinutes: Number(x.dayMinutes) >= 120 && Number(x.dayMinutes) <= 900 ? Number(x.dayMinutes) : cur.dayMinutes,

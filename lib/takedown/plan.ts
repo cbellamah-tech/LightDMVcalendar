@@ -12,7 +12,9 @@ const loadSeason = async () => { const r = await loadFresh(); await saveSeasonCa
    A planned stop becomes a takedown checklist on the crew's Jobs tab (id td_..., source "takedown"), linked to the
    install job it takes down, so the crew sees the install's line items, design pictures and bin. */
 
-export type Lead = { id: string; name: string; crew: string; on: boolean };
+export type Lead = { id: string; name: string; crew: string; on: boolean; color?: string };
+/** Default crew colors on the calendar and routes, in lead order; each lead can pick their own under Leads. */
+export const LEAD_COLORS = ["#2563EB", "#DC2626", "#059669", "#D97706", "#7C3AED", "#DB2777", "#0891B2", "#65A30D", "#475569"];
 export type Settings = { leads: Lead[]; startAddress: string; dayStart: string; dayMinutes: number; maxStops: number; workdays: number[] };
 export type DayRoute = { date: string; lead: string; stops: { id: string; start: string; end: string; driveMin: number }[]; driveMin: number; minutes: number };
 export type PlanDoc = { days: DayRoute[]; at: number; by: string; start: string };
@@ -27,7 +29,7 @@ export async function getSettings(): Promise<Settings> {
   const users = await listUsers().catch(() => [] as User[]);
   const leads = DEFAULT_LEADS.map((name, i) => {
     const u = users.find((x) => x.name.toLowerCase() === name.toLowerCase() || x.jobberName?.toLowerCase() === name.toLowerCase());
-    return { id: name.toLowerCase(), name, crew: u?.crew || `crew${i + 1}`, on: true };
+    return { id: name.toLowerCase(), name, crew: u?.crew || `crew${i + 1}`, on: true, color: LEAD_COLORS[i % LEAD_COLORS.length] };
   });
   return { leads, startAddress: s?.startAddress || "", dayStart: "08:30", dayMinutes: 540, maxStops: 12, workdays: [1, 2, 3, 4, 5, 6], ...(s ?? {}), ...(s?.leads?.length ? {} : { leads }) };
 }
