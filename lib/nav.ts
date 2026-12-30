@@ -19,7 +19,7 @@ export const TABS: Record<string, Tab> = {
   crmQuotes: { href: "/crm/quotes", label: "Quotes", text: "Picture quotes: draft, send, approved, changes requested.", icon: FileText, roles: OFFICE },
   crmJobs: { href: "/crm/jobs", label: "CRM jobs", short: "Jobs", text: "Every job with its takedown list, checklist and photos.", icon: Wrench, roles: OFFICE },
   crmInvoices: { href: "/crm/invoices", label: "Invoices", text: "Invoices and who owes what.", icon: CreditCard, roles: OFFICE },
-  crmRoutes: { href: "/crm/schedule/routes", label: "Takedown routes", short: "Routes", text: "Plan takedown (or any) routes by crew and day.", icon: Route, roles: OFFICE },
+  crmRoutes: { href: "/takedown", label: "Takedown routes", short: "Routes", text: "Every takedown this season, planned into routes for each crew lead.", icon: Route, roles: OFFICE },
   books: { href: "/crm/books", label: "Books", text: "Accounting: bank, bills, expenses, profit and loss, balance sheet, sales tax.", icon: BookOpen, roles: OWNER },
   myWork: { href: "/crm/work", label: "My work", text: "My visits this week and my time clock.", icon: ClipboardCheck, roles: ["lead", "crew"] },
   today: { href: "/", label: "Today", text: "What's happening today.", icon: Home, roles: EVERYONE },
@@ -55,7 +55,7 @@ const PRIMARY: Record<Role, (keyof typeof TABS)[]> = {
 
 /** Everything else, grouped by what it's for. A group a role can't see anything in disappears. */
 const GROUPS: { title: string; tabs: (keyof typeof TABS)[] }[] = [
-  { title: "CRM", tabs: ["takedown", "crm", "crmSchedule", "crmClients", "crmRequests", "crmQuotes", "crmJobs", "crmInvoices", "crmRoutes"] },
+  { title: "CRM", tabs: ["takedown", "crm", "crmSchedule", "crmClients", "crmRequests", "crmQuotes", "crmJobs", "crmInvoices"] },
   { title: "Run the day", tabs: ["myWork", "jobs", "tracker", "calendar", "signs"] },
   { title: "Bring in work", tabs: ["calls", "customers", "marketing", "cleanup", "briefing", "bots", "training"] },
   { title: "Money and papers", tabs: ["books", "expenses", "costs", "insurance"] },

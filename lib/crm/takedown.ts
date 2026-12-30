@@ -9,7 +9,8 @@ import type { Job, LineItem, Quote } from "./types";
 export type InstalledLine = { id: string; qty: number; name: string; description?: string; owner: "ours" | "customer"; guessed: boolean; from: string };
 
 const CUSTOMER = /\b(customer|client|homeowner)('?s)?[- ]?(own(ed)?|provided|supplied)\b|\b(your|their|customer'?s|client'?s)\s+(own\s+)?(lights?|wreaths?|garland|decor(ations)?|strands?|inflatables?|trees?)\b|\binstall(ation)?\s+(of\s+)?(your|existing|customer)\b|\bexisting\s+(lights?|wreaths?|garland)\b|\b(leave|stays?)\s+(at|with)\s+(the\s+)?(house|home|customer)\b/i;
-export const isTakedown = (title?: string) => /take\s?-?down|removal|tear\s?down/i.test(title || "");
+/** A takedown job: says takedown and isn't the install ("Installation, Maintenance, Takedown, and Storage" is the install). */
+export const isTakedown = (title?: string) => /take\s?-?down|removal|tear\s?down/i.test(title || "") && !/install|permanent|bistro|no\s*take\s?-?down/i.test(title || "");
 
 export function ownerOf(l: Pick<LineItem, "name" | "description" | "owner">): { owner: "ours" | "customer"; guessed: boolean } {
   if (l.owner) return { owner: l.owner, guessed: false };

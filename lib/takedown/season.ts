@@ -1,0 +1,168 @@
+import { createHash } from "node:crypto";
+import { kvGetMany, kvGetPrefix } from "../store";
+import { buildLines, classifyJob, counts, takedownMinutes, type SrcLine, type TdClass, type TdLine } from "./classify";
+
+/* Every holiday install of this season, as a takedown stop: who, where, bin, phone (server side, for texts),
+   the takedown checklist lines (job + invoice, with the line's design pictures and what the design shows) and
+   whether it goes on a route, on the "Not taking down" list, or nowhere (permanent, bistro, service).
+   Source: the CRM's copy of Jobber (clients, properties with map points, jobs, invoices); when the CRM has no
+   Jobber data yet, the Customers page's raw copy of Jobber. Never prices out of the server. */
+
+export type Stop = {
+  id: string;                 // "td_" + hash of the Jobber job id
+  jobberJobId?: string; jobNumber?: number; crmJobId?: string; crmClientId?: string;
+  client: string; last: string; address: string; lat?: number; lng?: number; bin?: string;
+  phone?: string;             // server only (texts); stripped before it leaves the API
+  installedOn?: string;       // yyyy-mm-dd
+  installDone: boolean;       // the install is marked done in Jobber
+  title: string; cls: TdClass; why: string;
+  lines: TdLine[]; c: ReturnType<typeof counts>; minutes: number;
+  total?: number;             // server only (route sizing)
+  photoCheck: "none" | "some" | "all"; // line design pictures we have
+};
+
+export const SEASON_KEY = "ldmv:td:seasonCache";
+export const IMG = "ldmv:td:img:";   // Jobber job id -> line pictures read off Jobber's job page (browser pass)
+export const VIS = "ldmv:td:vis:";   // picture url hash -> what Claude counted in it
+export type Harvest = { at: number; lines: { name: string; images: string[] }[] };
+export type Vision = { at: number; trees?: number; wreaths?: number; note?: string; error?: string };
+export const urlKey = (u: string) => createHash("sha1").update(u.split("?")[0]).digest("hex").slice(0, 16);
+export const stopId = (jobberJobId: string) => "td_" + createHash("sha1").update(jobberJobId).digest("hex").slice(0, 12);
+
+export function seasonRange(now = new Date()) {
+  const y = now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+  return { from: `${y}-08-01`, to: `${y + 1}-01-20`, year: y };
+}
+
+const last = (name: string) => name.replace(/\(.*?\)/g, "").trim().split(/\s+/).pop() || name;
+const ymd = (s?: string) => (s ? s.slice(0, 10) : undefined);
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+type Raw = { jobberJobId?: string; jobNumber?: number; crmJobId?: string; crmClientId?: string; client: string; address: string; lat?: number; lng?: number; bin?: string; phone?: string;
+  start?: string; done: boolean; title: string; lines: SrcLine[]; invoice: SrcLine[]; total?: number };
+
+async function fromCrm(range: { from: string; to: string }): Promise<Raw[] | null> {
+  try {
+    const { loadMany } = await import("../crm/db");
+    const { clientName, addressLine } = await import("../crm/status");
+    const d = await loadMany(["jobs", "clients", "invoices"]);
+    const jobs = d.jobs.filter((j) => j.importedFrom?.startsWith("jobber:"));
+    if (!jobs.length) return null;
+    const cs = new Map(d.clients.map((c) => [c.id, c]));
+    let bins = new Map<string, string>();
+    try { const { binsForClients } = await import("../crm/bins"); bins = await binsForClients(d.clients); } catch { /* none */ }
+    const invByJob = new Map<string, typeof d.invoices>();
+    for (const i of d.invoices) if (i.status !== "void") for (const jid of i.jobIds) invByJob.set(jid, [...(invByJob.get(jid) ?? []), i]);
+    return jobs.filter((j) => { const s = j.startDate || j.createdAt.slice(0, 10); return s >= range.from && s <= range.to; }).map((j) => {
+      const c = cs.get(j.clientId);
+      const p = c?.properties.find((x) => x.id === j.propertyId) || c?.properties[0];
+      const inv = (invByJob.get(j.id) ?? []).flatMap((i) => i.items);
+      return {
+        jobberJobId: j.importedFrom!.slice(7), jobNumber: j.num, crmJobId: j.id, crmClientId: c?.id,
+        client: c ? clientName(c) : "Client", address: addressLine(p), lat: p?.lat, lng: p?.lng, bin: c ? bins.get(c.id) : undefined, phone: c?.phone || c?.phone2,
+        start: j.startDate, done: j.status !== "active" || !!j.closedAt, title: j.title,
+        lines: j.items.filter((l) => !l.optional || l.selected).map((l) => ({ name: l.name, description: l.description, qty: l.qty, unitPrice: l.unitPrice, owner: l.owner, images: l.imageUrl ? [l.imageUrl] : [] })),
+        invoice: inv.map((l) => ({ name: l.name, description: l.description, qty: l.qty, unitPrice: l.unitPrice, owner: l.owner })),
+        total: j.items.reduce((t, l) => t + (l.qty || 0) * (l.unitPrice || 0), 0),
+      };
+    });
+  } catch { return null; }
+}
+
+async function fromCx(range: { from: string; to: string }): Promise<Raw[]> {
+  const { JC, JJ } = await import("../cxJobber");
+  const [jobs, clients] = await Promise.all([kvGetPrefix<any>(JJ), kvGetPrefix<any>(JC)]);
+  const cs = new Map(clients.map(([, c]) => [c.id, c]));
+  return jobs.map(([, j]) => j).filter((j) => { const s = ymd(j.startAt || j.createdAt) || ""; return s >= range.from && s <= range.to; }).map((j) => {
+    const c = cs.get(j.clientId);
+    return {
+      jobberJobId: j.id, jobNumber: Number(j.num) || undefined, client: c?.name || "Client", address: j.address || c?.addresses?.[0] || "", phone: c?.phones?.[0],
+      start: ymd(j.startAt), done: !!j.completedAt || /archived|complete/i.test(j.status || ""), title: j.title || "",
+      lines: (j.lines ?? []).map((l: any) => ({ name: l.name, description: l.description, qty: l.qty, unitPrice: l.unit })), invoice: [], total: j.total,
+    };
+  });
+}
+
+/** Pictures for each line: Jobber's own line pictures (browser pass) first, then the quote-note photos the app already matched. */
+function attachImages(lines: TdLine[], h: Harvest | null, detail: { lines?: { name: string; images?: { url: string }[] }[] } | null) {
+  const pools = [h?.lines.map((l) => ({ name: l.name, images: l.images })), detail?.lines?.map((l) => ({ name: l.name, images: (l.images ?? []).map((i) => i.url) }))];
+  for (const pool of pools) {
+    if (!pool?.length) continue;
+    const used = new Set<number>();
+    for (const l of lines) {
+      if (l.images.length) continue;
+      const i = pool.findIndex((p, k) => !used.has(k) && p.images.length && (norm(p.name).includes(norm(l.name)) || norm(l.name).includes(norm(p.name).replace(/ optional.*$/, ""))));
+      if (i >= 0) { used.add(i); l.images = pool[i].images.slice(0, 4); }
+    }
+  }
+}
+
+export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: Stop[]; source: "crm" | "jobber copy"; range: { from: string; to: string } }> {
+  const range = seasonRange(opts.now);
+  const crm = await fromCrm(range);
+  const raw = crm ?? (await fromCx(range));
+  const ids = raw.map((r) => r.jobberJobId || "");
+  const [harvests, details] = await Promise.all([
+    kvGetMany<Harvest>(ids.map((id) => (id ? IMG + id : "ldmv:none"))),
+    kvGetMany<any>(ids.map((id) => (id ? `ldmv:jobdetail:${id}` : "ldmv:none"))),
+  ]);
+  const stops: Stop[] = raw.map((r, i) => {
+    const { cls, why } = classifyJob(r.title, r.lines);
+    const lines = buildLines(r.title, r.lines, r.invoice);
+    attachImages(lines, harvests[i], details[i]);
+    const bin = r.bin || details[i]?.bins?.[0];
+    return {
+      id: stopId(r.jobberJobId || r.crmJobId || `${r.client}|${r.address}`), jobberJobId: r.jobberJobId, jobNumber: r.jobNumber, crmJobId: r.crmJobId, crmClientId: r.crmClientId,
+      client: r.client, last: last(r.client), address: r.address, lat: r.lat, lng: r.lng, bin, phone: r.phone, installedOn: r.start, installDone: r.done,
+      title: r.title.replace(/-?\s*click line item photos to view/i, "").trim(), cls, why, lines, c: counts(lines), minutes: takedownMinutes(lines), total: r.total,
+      photoCheck: "none" as const,
+    };
+  });
+  // What Claude counted in each design picture (trees, wreaths), on the line it belongs to.
+  const urls = [...new Set(stops.flatMap((s) => s.lines.flatMap((l) => l.images.slice(0, 1))))];
+  const vis = urls.length ? await kvGetMany<Vision>(urls.map((u) => VIS + urlKey(u))) : [];
+  const byUrl = new Map(urls.map((u, i) => [u, vis[i]]));
+  for (const s of stops) {
+    for (const l of s.lines) {
+      const v = l.images[0] ? byUrl.get(l.images[0]) : null;
+      if (v && !v.error) l.designCount = l.cat === "tree" ? v.trees : l.cat === "wreath" ? v.wreaths : undefined;
+    }
+    s.c = counts(s.lines);
+    const gear = s.lines.filter((l) => l.action !== "stays");
+    const pics = gear.filter((l) => l.images.length).length;
+    s.photoCheck = !pics ? "none" : pics === gear.length ? "all" : "some";
+  }
+  // One stop per house: a second install job for the same house this season (an add-on) folds into the first.
+  const byHouse = new Map<string, Stop>();
+  const out: Stop[] = [];
+  for (const s of stops.sort((a, b) => (a.installedOn || "").localeCompare(b.installedOn || ""))) {
+    const k = norm(s.address).split(" ").slice(0, 3).join(" ") || s.id;
+    const first = byHouse.get(k);
+    if (first && first.cls === "takedown" && s.cls === "takedown") {
+      first.lines.push(...s.lines); first.c = counts(first.lines); first.minutes = takedownMinutes(first.lines);
+      first.title = `${first.title} + job #${s.jobNumber ?? ""}`.trim();
+      continue;
+    }
+    if (s.cls === "takedown") byHouse.set(k, s);
+    out.push(s);
+  }
+  return { stops: out, source: crm ? "crm" : "jobber copy", range };
+}
+
+/** What may leave the server: no phone numbers, no money. */
+export const publicStop = ({ phone, total, ...s }: Stop) => ({ ...s, hasPhone: !!phone });
+export type PublicStop = ReturnType<typeof publicStop>;
+
+/** The season, saved for 15 minutes so a crew phone opening one stop doesn't rebuild every house. */
+export async function cachedSeason(maxAgeMs = 15 * 60_000) {
+  const { kvGet: get, kvSet: set } = await import("../store");
+  const c = await get<{ at: number; stops: Stop[] }>(SEASON_KEY);
+  if (c && Date.now() - c.at < maxAgeMs) return c.stops;
+  const { stops } = await loadSeason();
+  await set(SEASON_KEY, { at: Date.now(), stops });
+  return stops;
+}
+export async function saveSeasonCache(stops: Stop[]) {
+  const { kvSet: set } = await import("../store");
+  await set(SEASON_KEY, { at: Date.now(), stops });
+}

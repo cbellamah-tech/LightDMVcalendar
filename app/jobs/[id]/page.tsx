@@ -16,6 +16,8 @@ import Expenses from "./Expenses";
 import ReviewBonus from "./ReviewBonus";
 import OnMyWay from "./OnMyWay";
 import TakedownMarkup from "./TakedownMarkup";
+import TakedownLines from "./TakedownLines";
+import { cleanName } from "@/lib/takedown/classify";
 import { MarkupEditor } from "@/components/crm/Markup";
 import { uploadBlob } from "@/components/PhotoButton";
 
@@ -27,6 +29,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
   const [toast, setToast] = useState("");
   const [viewer, setViewer] = useState("");
   const [marking, setMarking] = useState("");
+  const [linesDone, setLinesDone] = useState(true);
   const busy = useRef(0);
   const [detail, setDetail] = useState<JobDetail | null>(null);
   const [bring, setBring] = useState<BringList | null>(null);
@@ -60,7 +63,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
   const bins = [...new Set([...(detail?.drive?.bins ?? []).map((b) => b.bin), ...(detail?.bins ?? [])])];
   const last = (job.client || "").replace(/^sample:\s*/i, "").trim().split(/\s+/).pop() || "";
   const markTitle = [bins[0] ? `Bin ${bins[0]}` : "", last].filter(Boolean).join(" · ");
-  const markLabels = [...new Set((detail?.lines ?? []).map((l) => l.name).filter((n) => n && !/discount|deposit|tax|fee\b|travel|trip charge|warranty|service call/i.test(n)))].slice(0, 30);
+  const markLabels = [...new Set((detail?.lines ?? []).map((l) => cleanName(l.name)).filter((n) => n && !/discount|deposit|tax|fee\b|travel|trip charge|warranty|service call/i.test(n)))].slice(0, 30);
   const tdItem = sop.items.find((i) => i.id === "takedown-photos");
   const saveMarked = (urls: string[]) => tdItem && update({ itemId: tdItem.id, addPhotos: urls, done: true });
 
@@ -81,7 +84,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
       <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-1">
         <div className="text-xs font-bold text-slate-400">
           {fmtDay(job.start)} {fmtTime(job.start)} · {job.crew ? CREW_LABEL[job.crew] : job.assignedNames.join(", ") || "Unassigned"}
-          {job.jobNumber ? ` · Jobber #${job.jobNumber}` : ""}{job.source === "sample" ? " · sample" : ""}
+          {job.jobNumber ? ` · ${job.source === "takedown" ? "install " : ""}Jobber #${job.jobNumber}` : ""}{job.source === "sample" ? " · sample" : ""}
         </div>
         <h1 className="text-xl font-extrabold" style={{ color: NAVY }}>{job.client || job.title}</h1>
         <div className="text-sm text-slate-600">{job.title}</div>
@@ -95,7 +98,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
         <ReviewBonus items={d.reviews} onChange={load} />
       </div>
 
-      {job.source === "jobber" && <OnMyWay jobId={job.id} open={!c.arrivedAt && !c.completedAt} />}
+      {job.source !== "sample" && <OnMyWay jobId={job.id} open={!c.arrivedAt && !c.completedAt} />}
 
       {(c.arrivedAt || c.completedAt) && (
         <div className="text-sm text-slate-600 bg-white rounded-xl border border-slate-200 px-4 py-2">
@@ -108,6 +111,8 @@ export default function JobPage({ params }: { params: { id: string } }) {
       {takedown && tdItem && !c.completedAt && (
         <TakedownMarkup jobId={job.id} address={job.address} title={markTitle} labels={markLabels} shots={c.items[tdItem.id]?.photos.length ?? 0} onSaved={saveMarked} />
       )}
+
+      {takedown && <TakedownLines jobId={job.id} onView={setViewer} onChange={setLinesDone} />}
 
       {bring && <Bring lists={[bring.items]} repeatBins={detail?.repeat ? detail.drive.bins.map((b) => b.bin) : undefined} />}
       {detail && <JobInfo d={detail} onView={setViewer} />}
@@ -216,9 +221,9 @@ export default function JobPage({ params }: { params: { id: string } }) {
           <button className="text-sm underline" onClick={() => update({ reopen: true })}>Reopen</button>
         </div>
       ) : (
-        <button onClick={() => update({ complete: true })} disabled={progress.requiredLeft.length > 0}
+        <button onClick={() => update({ complete: true })} disabled={progress.requiredLeft.length > 0 || (takedown && !linesDone)}
           className="w-full rounded-xl py-3.5 font-bold text-white disabled:opacity-40" style={{ background: "#1F9D55" }}>
-          {progress.requiredLeft.length ? `${progress.requiredLeft.length} required box${progress.requiredLeft.length > 1 ? "es" : ""} left` : "Mark job done"}
+          {progress.requiredLeft.length ? `${progress.requiredLeft.length} required box${progress.requiredLeft.length > 1 ? "es" : ""} left` : takedown && !linesDone ? "Tick off every line above first" : "Mark job done"}
         </button>
       )}
 
