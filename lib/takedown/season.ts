@@ -184,6 +184,13 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
   const raw = crm ?? (await fromCx(range));
   const ids = raw.map((r) => r.jobberJobId || "");
   const late = await lateJobIds();
+  // Time on site from the job's price (the CRM's price-to-time bands, or learned takedown times once there are
+  // enough), plus 5 minutes to pack up. A job with no price falls back to counting its pieces.
+  const [{ getSettings: crmSettings }, { minutesForTotal }, { learnedMinutes, savedOnSite }] = await Promise.all([import("../crm/setup"), import("../crm/planner"), import("../crm/onsite")]);
+  const [crmS, learned] = await Promise.all([crmSettings().catch(() => null), savedOnSite().catch(() => null)]);
+  const PACK_UP = 5;
+  const siteMin = (total: number | undefined, lines: TdLine[]) =>
+    (total && total > 0 ? learnedMinutes(learned, "takedown", total) ?? minutesForTotal(total, crmS?.planner) : takedownMinutes(lines)) + PACK_UP;
   const { loadDriveIndex, driveFor } = await import("../drive");
   const dIdx = await loadDriveIndex().catch(() => null);
   const { kvGet: getOk } = await import("../store");
@@ -203,7 +210,7 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
     return {
       id: stopId(r.jobberJobId || r.crmJobId || `${r.client}|${r.address}`), jobberJobId: r.jobberJobId, jobNumber: r.jobNumber, crmJobId: r.crmJobId, crmClientId: r.crmClientId,
       client: r.client, last: last(r.client), address: r.address, lat: r.lat, lng: r.lng, bin, phone: r.phone, installedOn: r.start, installDone: r.done, notInstalled: never, partial: !!r.jobberJobId && ok[r.jobberJobId] === "partial",
-      title: r.title.replace(/-?\s*click line item photos to view/i, "").trim(), cls, why, lines, c: counts(lines), minutes: takedownMinutes(lines), total: r.total,
+      title: r.title.replace(/-?\s*click line item photos to view/i, "").trim(), cls, why, lines, c: counts(lines), minutes: siteMin(r.total, lines), total: r.total,
       photoCheck: "none" as const,
       past: dIdx ? pastPhotos(driveFor(dIdx, r.client, bin ? [bin] : [], r.address)) : [],
     };
@@ -240,7 +247,7 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
     const k = s.address ? `${houseKey(s.address)}|${norm(s.last)}` : s.id;
     const first = byHouse.get(k);
     if (first && first.cls === "takedown" && s.cls === "takedown") {
-      first.lines = mergeLines(first.lines, s.lines); first.notInstalled = first.notInstalled && s.notInstalled; first.c = counts(first.lines); first.minutes = takedownMinutes(first.lines);
+      first.lines = mergeLines(first.lines, s.lines); first.notInstalled = first.notInstalled && s.notInstalled; first.c = counts(first.lines); first.total = (first.total ?? 0) + (s.total ?? 0); first.minutes = siteMin(first.total, first.lines);
       first.title = `${first.title} + job #${s.jobNumber ?? ""}`.trim();
       first.merged = [...(first.merged ?? []), { jobNumber: s.jobNumber, client: s.client, title: s.title }];
       continue;

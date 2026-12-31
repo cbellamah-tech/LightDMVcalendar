@@ -17,7 +17,7 @@ type Row = {
   title: string; cls: string; why: string; lines: Line[]; c: Counts; minutes: number; photoCheck: "none" | "some" | "all"; hasPhone: boolean;
   slot: { date: string; lead: string; order: number; start: string } | null; done: boolean; started: boolean; photos: number; picked: number; toPick: number;
 };
-type Lead = { id: string; name: string; crew: string; on: boolean; color?: string };
+type Lead = { id: string; name: string; crew: string; on: boolean; color?: string; speed?: number };
 type Settings = { leads: Lead[]; startAddress: string; dayStart: string; dayMinutes: number; maxStops: number; workdays: number[] };
 type Day = { date: string; lead: string; stops: { id: string; start: string; end: string; driveMin: number }[]; driveMin: number; minutes: number };
 type Data = { rows: Row[]; source: string; noMapPoint?: number; settings: Settings; plan: { at: number; by: string; start: string; days: Day[] }; leaveUp: Row[]; jobsInSeason?: number;
@@ -431,7 +431,7 @@ function PlannerCard({ d, busy, unplanned, onPlan }: { d: Data; busy: boolean; u
   return (
     <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
       <div className="font-bold text-slate-900">Plan takedown routes</div>
-      <p className="text-sm text-slate-600">Each lead gets a full day of houses close together, in driving order from the start address, up to {d.settings.maxStops} houses. Days already planned stay as they are unless you start over. Houses a crew has started or finished never move.</p>
+      <p className="text-sm text-slate-600">Each lead gets their own part of the map for the whole takedown, cut into full days of next-door houses (8 AM to 6 PM: time on site from the job&apos;s price, 5 minutes to pack up, and the drive between houses), in driving order, up to {d.settings.maxStops} houses. Days already planned stay as they are unless you start over. Houses a crew has started or finished never move.</p>
       <div className="flex flex-wrap gap-2">
         {d.settings.leads.map((l) => (
           <button key={l.id} onClick={() => setOn((x) => (x.includes(l.id) ? x.filter((y) => y !== l.id) : [...x, l.id]))}
@@ -459,12 +459,15 @@ function SetupCard({ s, busy, onSave }: { s: Settings; busy: boolean; onSave: (s
   return (
     <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
       <div className="font-bold text-slate-900">Crew leads</div>
-      <p className="text-xs text-slate-500">Tap the color square to pick each crew&apos;s color on the calendar and routes.</p>
+      <p className="text-xs text-slate-500">Tap the color square to pick each crew&apos;s color on the calendar and routes. A quicker lead gets a bigger area and a house or two more a day.</p>
       <div className="space-y-2">
         {leads.map((l, i) => (
           <div key={l.id} className="flex items-center gap-2">
             <input type="color" aria-label={`${l.name || "Lead"} color`} value={l.color || PALETTE[i % PALETTE.length]} onChange={(e) => setLeads(leads.map((x, k) => (k === i ? { ...x, color: e.target.value } : x)))} className="h-10 w-10 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-1" />
             <input value={l.name} onChange={(e) => setLeads(leads.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 px-2 text-sm" />
+            <select aria-label={`${l.name || "Lead"} speed`} value={String(l.speed || 1)} onChange={(e) => setLeads(leads.map((x, k) => (k === i ? { ...x, speed: Number(e.target.value) } : x)))} className="h-10 rounded-lg border border-slate-300 bg-white px-1 text-sm">
+              <option value="1">Normal pace</option><option value="1.1">A bit quicker</option><option value="1.2">Quicker (+1 to 2 houses)</option><option value="1.3">Fastest</option>
+            </select>
             <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={l.on} onChange={(e) => setLeads(leads.map((x, k) => (k === i ? { ...x, on: e.target.checked } : x)))} /> Working</label>
             <IconBtn label="Remove" onClick={() => setLeads(leads.filter((_, k) => k !== i))}><X size={14} /></IconBtn>
           </div>

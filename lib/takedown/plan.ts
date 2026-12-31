@@ -12,7 +12,10 @@ const loadSeason = async () => { const r = await loadFresh(); await saveSeasonCa
    A planned stop becomes a takedown checklist on the crew's Jobs tab (id td_..., source "takedown"), linked to the
    install job it takes down, so the crew sees the install's line items, design pictures and bin. */
 
-export type Lead = { id: string; name: string; crew: string; on: boolean; color?: string };
+/** speed: how much faster than a normal crew (1.2 = 20% quicker on site, about 1 to 2 more houses a day). */
+export type Lead = { id: string; name: string; crew: string; on: boolean; color?: string; speed?: number };
+/** chris, 2026-12-31: Kenny is the quickest and can do an extra 1 or 2 houses a day. */
+const DEFAULT_SPEED: Record<string, number> = { kenny: 1.2 };
 /** Default crew colors on the calendar and routes, in lead order; each lead can pick their own under Leads. */
 export const LEAD_COLORS = ["#2563EB", "#DC2626", "#059669", "#D97706", "#7C3AED", "#DB2777", "#0891B2", "#65A30D", "#475569"];
 export type Settings = { leads: Lead[]; startAddress: string; dayStart: string; dayMinutes: number; maxStops: number; workdays: number[] };
@@ -25,13 +28,18 @@ const DEFAULT_LEADS = ["Gary", "Sayed", "Kenny", "Lupe", "Chris", "Liam"];
 
 export async function getSettings(): Promise<Settings> {
   const s = await kvGet<Settings>(SET);
-  if (s?.leads?.length) return s;
+  if (s?.leads?.length) {
+    // Crews work 8 AM to 6 PM (chris, 2026-12-31): move settings still on the first defaults (8:30, 9 hours).
+    if (s.dayStart === "08:30" && s.dayMinutes === 540) { s.dayStart = "08:00"; s.dayMinutes = 600; }
+    s.leads = s.leads.map((l) => (l.speed == null && DEFAULT_SPEED[l.id] ? { ...l, speed: DEFAULT_SPEED[l.id] } : l));
+    return s;
+  }
   const users = await listUsers().catch(() => [] as User[]);
   const leads = DEFAULT_LEADS.map((name, i) => {
     const u = users.find((x) => x.name.toLowerCase() === name.toLowerCase() || x.jobberName?.toLowerCase() === name.toLowerCase());
-    return { id: name.toLowerCase(), name, crew: u?.crew || `crew${i + 1}`, on: true, color: LEAD_COLORS[i % LEAD_COLORS.length] };
+    return { id: name.toLowerCase(), name, crew: u?.crew || `crew${i + 1}`, on: true, color: LEAD_COLORS[i % LEAD_COLORS.length], speed: DEFAULT_SPEED[name.toLowerCase()] };
   });
-  return { leads, startAddress: s?.startAddress || "", dayStart: "08:30", dayMinutes: 540, maxStops: 12, workdays: [1, 2, 3, 4, 5, 6], ...(s ?? {}), ...(s?.leads?.length ? {} : { leads }) };
+  return { leads, startAddress: s?.startAddress || "", dayStart: "08:00", dayMinutes: 600, maxStops: 12, workdays: [1, 2, 3, 4, 5, 6], ...(s ?? {}), ...(s?.leads?.length ? {} : { leads }) };
 }
 export const saveSettings = (s: Settings) => kvSet(SET, s);
 export const getPlan = async () => (await kvGet<PlanDoc>(PLAN)) ?? { days: [], at: 0, by: "", start: today() };
@@ -106,9 +114,9 @@ export async function makePlan(opts: { start?: string; days?: number; leads?: st
   const busy: Record<string, number> = {};
   for (const d of keepDays) busy[`${d.date}|${d.lead}`] = (busy[`${d.date}|${d.lead}`] ?? 0) + d.minutes;
   const crews: Crew[] = leads.map((l) => ({ id: l.id, name: l.name, skills: [] }));
-  const pstops: PStop[] = todo.map((x, i) => ({ id: x.id, pt: pts[i], minutes: x.minutes }));
+  const pstops: AStop[] = todo.map((x, i) => ({ id: x.id, pt: pts[i], minutes: x.minutes, zip: x.address.match(/\b(\d{5})\b(?!.*\d{5})/)?.[1] }));
   const days = Math.min(Math.max(opts.days || 21, 1), 90);
-  const plan = planBalanced({ stops: pstops, leads: crews.map((c) => c.id), start, days, home, busy, s });
+  const plan = planAreas({ stops: pstops, leads: crews.map((c) => c.id), speed: Object.fromEntries(leads.map((l) => [l.id, l.speed || 1])), start, days, home, busy, s });
   const fresh: DayRoute[] = plan.days;
   // A lead's kept day and a fresh one on the same date become one route in driving order.
   const merged = mergeDays([...keepDays, ...fresh], (id) => ptMap.get(id) ?? null, (id) => mins.get(id) ?? 45, home, s);
@@ -116,61 +124,6 @@ export async function makePlan(opts: { start?: string; days?: number; leads?: st
   await kvSet(PLAN, doc);
   await syncCrewJobs(doc, stops, s);
   return { planned: merged.reduce((n, d) => n + d.stops.length, 0), unplaced: plan.unplaced.length, days: merged.length, noMapPoint: todo.filter((x) => !ptMap.get(x.id)).length };
-}
-
-/** Each workday, every lead that's on gets a share of the houses: the leads start in different parts of the map (the
-    houses farthest from each other), then take turns adding the nearest house to their route while the day has room.
-    So the work is split evenly and each route stays in one area, instead of one van filling up and the rest getting
-    scraps. Each route is then put in driving order from the start address. */
-export function planBalanced(o: { stops: PStop[]; leads: string[]; start: string; days: number; home: P | null; busy: Record<string, number>; s: Pick<Settings, "dayStart" | "dayMinutes" | "maxStops" | "workdays"> }) {
-  const left = new Map(o.stops.map((x) => [x.id, x]));
-  const out: DayRoute[] = [];
-  const dist = (a: P | null, b: P | null) => (a && b ? meters(a, b) : 5000);
-  for (let i = 0; i < o.days && left.size && o.leads.length; i++) {
-    const date = addDays(o.start, i);
-    if (!o.s.workdays.includes(new Date(`${date}T12:00:00Z`).getUTCDay())) continue;
-    const routes = o.leads.map((lead) => ({ lead, stops: [] as PStop[], used: o.busy[`${date}|${lead}`] ?? 0 })).filter((r) => o.s.dayMinutes - r.used >= 30);
-    if (!routes.length) continue;
-    // Seeds: the house farthest from the start, then each next one farthest from the seeds already picked.
-    const pool = [...left.values()];
-    for (const r of routes) {
-      if (!pool.length) break;
-      const seeds = routes.flatMap((x) => x.stops.map((y) => y.pt));
-      let best = 0, bestD = -1;
-      pool.forEach((x, k) => { const d = seeds.length ? Math.min(...seeds.map((p) => dist(p, x.pt))) : dist(o.home, x.pt); if (d > bestD) { bestD = d; best = k; } });
-      const x = pool.splice(best, 1)[0];
-      r.stops.push(x); r.used += driveMin(o.home, x.pt) + x.minutes; left.delete(x.id);
-    }
-    // Turns: the closest house to any route joins it, with a nudge toward lighter days, if it still fits the day.
-    // Balanced days, and each route stays in one area.
-    for (let guard = 0; guard < 2000 && left.size; guard++) {
-      const fitsIn = routes.filter((r) => r.stops.length < o.s.maxStops);
-      if (!fitsIn.length) break;
-      const light = Math.min(...fitsIn.map((r) => r.used));
-      let best: { r: (typeof routes)[number]; x: PStop; d: number } | null = null;
-      for (const r of fitsIn) {
-        const last = r.stops[r.stops.length - 1]?.pt ?? o.home;
-        for (const x of left.values()) {
-          if (r.used + driveMin(last, x.pt) + x.minutes > o.s.dayMinutes) continue;
-          // Distance to the route's area, plus a nudge toward the lighter days (an hour ahead counts like ~9 km).
-          const d = Math.min(...r.stops.map((y) => dist(y.pt, x.pt))) + 150 * (r.used - light);
-          if (!best || d < best.d) best = { r, x, d };
-        }
-      }
-      if (!best) {
-        // The light routes are full: let any route with room take the closest house.
-        for (const r of fitsIn) { const last = r.stops[r.stops.length - 1]?.pt ?? o.home; for (const x of left.values()) { if (r.used + driveMin(last, x.pt) + x.minutes > o.s.dayMinutes) continue; const d = Math.min(...r.stops.map((y) => dist(y.pt, x.pt))); if (!best || d < best.d) best = { r, x, d }; } }
-        if (!best) break;
-      }
-      const last = best.r.stops[best.r.stops.length - 1]?.pt ?? o.home;
-      best.r.stops.push(best.x); best.r.used += driveMin(last, best.x.pt) + best.x.minutes; left.delete(best.x.id);
-    }
-    for (const r of routes) if (r.stops.length) {
-      const ordered = orderStops(o.home, r.stops);
-      out.push({ date, lead: r.lead, stops: ordered.map((x) => ({ id: x.id, start: "", end: "", driveMin: 0 })), driveMin: 0, minutes: 0 });
-    }
-  }
-  return { days: out, unplaced: [...left.keys()].map((id) => ({ id, why: "Didn't fit in the days planned" })) };
 }
 
 function mergeDays(days: DayRoute[], ptOf: (id: string) => P | null, minOf: (id: string) => number, home: P | null, s: Settings): DayRoute[] {
@@ -187,7 +140,9 @@ function mergeDays(days: DayRoute[], ptOf: (id: string) => P | null, minOf: (id:
 const hm = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + (m || 0); };
 const fmt = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(Math.round(m % 60)).padStart(2, "0")}`;
 /** Times along a route in its order (no reordering). */
-function retime(d: DayRoute, ptOf: (id: string) => P | null, minOf: (id: string) => number, home: P | null, s: Settings): DayRoute {
+function retime(d: DayRoute, ptOf: (id: string) => P | null, minOf0: (id: string) => number, home: P | null, s: Settings): DayRoute {
+  const sp = s.leads.find((l) => l.id === d.lead)?.speed || 1;
+  const minOf = (id: string) => Math.round(minOf0(id) / sp);
   let t = hm(s.dayStart), prev = home, drive = 0, used = 0;
   const stops = d.stops.map((x) => {
     const p = ptOf(x.id), dm = driveMin(prev, p); drive += dm; t += dm;
@@ -337,4 +292,110 @@ export async function reorderToday() {
   const t = today();
   const doc = await getPlan();
   for (const d of doc.days.filter((x) => x.date === t)) await reorderDay(t, d.lead, null, "Morning re-order").catch(() => {});
+}
+
+/* ---------- Grouping by area ----------
+   1. Territories: the season's houses are cut into one compact area per lead (straight cuts across the map, each
+      area about the same amount of work), so every lead works the same part of the map all season.
+   2. Days: each area is cut again into day-sized neighborhoods (a full day of work and driving, at most maxStops).
+   3. Order: a lead's days run neighborhood to next-door neighborhood, starting nearest the shop, and each day's
+      houses are in driving order. Houses with no map point join the neighborhood with the same ZIP code. */
+type AStop = PStop & { zip?: string };
+const dayCost = (xs: AStop[], home: P | null) => {
+  if (!xs.length) return 0;
+  const o = orderStops(home, xs.map((x) => ({ ...x })));
+  let t = 0, prev = home;
+  for (const x of o) { t += driveMin(prev, x.pt) + x.minutes; prev = x.pt ?? prev; }
+  return t;
+};
+/** Cut a set of houses in two along its longer side, at the point where `share` of the work is on the first side. */
+function cut(xs: AStop[], share: number): [AStop[], AStop[]] {
+  const lat = xs.map((x) => x.pt!.lat), lng = xs.map((x) => x.pt!.lng);
+  const midLat = (Math.max(...lat) + Math.min(...lat)) / 2;
+  const wide = (Math.max(...lng) - Math.min(...lng)) * Math.cos((midLat * Math.PI) / 180) > Math.max(...lat) - Math.min(...lat);
+  const s = [...xs].sort((a, b) => (wide ? a.pt!.lng - b.pt!.lng : a.pt!.lat - b.pt!.lat));
+  const total = s.reduce((n, x) => n + x.minutes, 0);
+  let acc = 0, k = 0;
+  while (k < s.length - 1 && acc + s[k].minutes / 2 < total * share) acc += s[k++].minutes;
+  k = Math.max(1, Math.min(s.length - 1, k));
+  return [s.slice(0, k), s.slice(k)];
+}
+/** One compact area per lead, each with work in proportion to that lead's weight (speed). */
+function territories(xs: AStop[], w: number[]): AStop[][] {
+  if (w.length <= 1 || xs.length <= 1) return [xs];
+  const a = Math.floor(w.length / 2);
+  const wl = w.slice(0, a).reduce((n, x) => n + x, 0), wt = w.reduce((n, x) => n + x, 0);
+  const [l, r] = cut(xs, wl / wt);
+  return [...territories(l, w.slice(0, a)), ...territories(r, w.slice(a))];
+}
+/** Full days of next-door houses: start at the edge of the area (so no house is stranded at the end), then keep
+    adding the closest house to the day while the day still has time for it. Days come out full, so the season
+    finishes as early as possible, and each day stays in one neighborhood. */
+function neighborhoods(xs: AStop[], home: P | null, dayMinutes: number, maxStops: number): AStop[][] {
+  const out: AStop[][] = [];
+  const left = new Map(xs.map((x) => [x.id, x]));
+  const cen = (g: AStop[]) => ({ lat: g.reduce((n, x) => n + x.pt!.lat, 0) / g.length, lng: g.reduce((n, x) => n + x.pt!.lng, 0) / g.length });
+  const mid = xs.length ? cen(xs) : null;
+  while (left.size) {
+    let seed: AStop | null = null, far = -1;
+    for (const x of left.values()) { const d = mid ? meters(mid, x.pt!) : 0; if (d > far) { far = d; seed = x; } }
+    const day: AStop[] = [seed!]; left.delete(seed!.id);
+    while (day.length < maxStops && left.size) {
+      const c = cen(day);
+      const near = [...left.values()].map((x) => ({ x, d: Math.min(meters(c, x.pt!), ...day.map((y) => meters(y.pt!, x.pt!))) })).sort((p, q) => p.d - q.d).slice(0, 8);
+      const pick = near.find(({ x }) => dayCost([...day, x], home) <= dayMinutes);
+      if (!pick || pick.d > 15000) break;
+      day.push(pick.x); left.delete(pick.x.id);
+    }
+    out.push(day);
+  }
+  return out;
+}
+
+export function planAreas(o: { stops: AStop[]; leads: string[]; speed?: Record<string, number>; start: string; days: number; home: P | null; busy: Record<string, number>; s: Pick<Settings, "dayStart" | "dayMinutes" | "maxStops" | "workdays"> }) {
+  const out: DayRoute[] = [];
+  const unplaced: { id: string; why: string }[] = [];
+  if (!o.leads.length) return { days: out, unplaced: o.stops.map((x) => ({ id: x.id, why: "No crew leads turned on" })) };
+  const withPt = o.stops.filter((x) => x.pt), noPt = o.stops.filter((x) => !x.pt);
+  // A quicker lead gets a bigger area (more work in the same days).
+  const sp = (lead: string) => o.speed?.[lead] || 1;
+  const areas = withPt.length ? territories(withPt, o.leads.slice(0, withPt.length).map(sp)) : [];
+  const centroid = (g: AStop[]) => (g.length ? { lat: g.reduce((n, x) => n + x.pt!.lat, 0) / g.length, lng: g.reduce((n, x) => n + x.pt!.lng, 0) / g.length } : null);
+  // Each lead's days, neighborhood to the next-door one, starting nearest the shop (or the area's edge).
+  const perLead = areas.map((area, li) => {
+    const v = sp(o.leads[li]);
+    // On-site time shrinks with speed (driving doesn't); a quicker lead can take a house or two more.
+    const scaled = area.map((x) => ({ ...x, minutes: Math.round(x.minutes / v) }));
+    const hoods = neighborhoods(scaled, o.home, o.s.dayMinutes, o.s.maxStops + Math.max(0, Math.round((v - 1) * 10))).map((g) => g.map((x) => area.find((y) => y.id === x.id)!));
+    const chain: AStop[][] = [];
+    let at = o.home ?? (() => { const c0 = centroid(area)!; return hoods.map(centroid).sort((a, b) => meters(c0, b!) - meters(c0, a!))[0]; })();
+    const left = [...hoods];
+    while (left.length) {
+      let bi = 0;
+      left.forEach((g, i) => { if (at && meters(at, centroid(g)!) < meters(at, centroid(left[bi])!)) bi = i; });
+      const g = left.splice(bi, 1)[0];
+      chain.push(g); at = centroid(g);
+    }
+    return chain;
+  });
+  // Houses with no map point: same ZIP as a neighborhood, else the lead with the least work, as their own day.
+  for (const x of noPt) {
+    const home = perLead.flat().find((g) => x.zip && g.some((y) => y.zip === x.zip) && g.length < o.s.maxStops);
+    if (home) home.push(x);
+    else unplaced.push({ id: x.id, why: "No map point for this address" });
+  }
+  // Lay the days onto each lead's workdays.
+  const dates: string[] = [];
+  for (let i = 0; i < o.days; i++) { const d = addDays(o.start, i); if (o.s.workdays.includes(new Date(`${d}T12:00:00Z`).getUTCDay())) dates.push(d); }
+  perLead.forEach((chain, li) => {
+    const lead = o.leads[li];
+    let di = 0;
+    for (const g of chain) {
+      const need = dayCost(g.map((x) => ({ ...x, minutes: Math.round(x.minutes / sp(lead)) })), o.home);
+      while (di < dates.length && o.s.dayMinutes - (o.busy[`${dates[di]}|${lead}`] ?? 0) < need * 0.5) di++;
+      if (di >= dates.length) { unplaced.push(...g.map((x) => ({ id: x.id, why: "Didn't fit in the days planned" }))); continue; }
+      out.push({ date: dates[di++], lead, stops: orderStops(o.home, g).map((x) => ({ id: x.id, start: "", end: "", driveMin: 0 })), driveMin: 0, minutes: 0 });
+    }
+  });
+  return { days: out, unplaced };
 }
