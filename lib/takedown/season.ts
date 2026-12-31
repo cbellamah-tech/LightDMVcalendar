@@ -109,13 +109,16 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
     kvGetMany<any>(ids.map((id) => (id ? `ldmv:jobdetail:${id}` : "ldmv:none"))),
   ]);
   const stops: Stop[] = raw.map((r, i) => {
-    const { cls, why } = classifyJob(r.title, r.lines);
+    const c0 = classifyJob(r.title, r.lines);
+    // Install visit past its date and never checked off in Jobber: we didn't install there (chris, 2026-12-31), so no takedown.
+    const never = !!r.jobberJobId && late.has(r.jobberJobId) && c0.cls !== "skip";
+    const { cls, why } = never ? { cls: "skip" as const, why: "Never installed (install visit not checked off in Jobber)" } : c0;
     const lines = buildLines(r.title, r.lines, r.invoice);
     attachImages(lines, harvests[i], details[i]);
     const bin = r.bin || details[i]?.bins?.[0];
     return {
       id: stopId(r.jobberJobId || r.crmJobId || `${r.client}|${r.address}`), jobberJobId: r.jobberJobId, jobNumber: r.jobNumber, crmJobId: r.crmJobId, crmClientId: r.crmClientId,
-      client: r.client, last: last(r.client), address: r.address, lat: r.lat, lng: r.lng, bin, phone: r.phone, installedOn: r.start, installDone: r.done, notInstalled: !!r.jobberJobId && late.has(r.jobberJobId),
+      client: r.client, last: last(r.client), address: r.address, lat: r.lat, lng: r.lng, bin, phone: r.phone, installedOn: r.start, installDone: r.done, notInstalled: never,
       title: r.title.replace(/-?\s*click line item photos to view/i, "").trim(), cls, why, lines, c: counts(lines), minutes: takedownMinutes(lines), total: r.total,
       photoCheck: "none" as const,
     };
