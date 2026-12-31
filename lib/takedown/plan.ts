@@ -20,7 +20,9 @@ const DEFAULT_SPEED: Record<string, number> = { kenny: 1.2 };
 export const LEAD_COLORS = ["#2563EB", "#DC2626", "#059669", "#D97706", "#7C3AED", "#DB2777", "#0891B2", "#65A30D", "#475569"];
 export type Settings = { leads: Lead[]; startAddress: string; dayStart: string; dayMinutes: number; maxStops: number; workdays: number[] };
 export type DayRoute = { date: string; lead: string; stops: { id: string; start: string; end: string; driveMin: number }[]; driveMin: number; minutes: number };
-export type PlanDoc = { days: DayRoute[]; at: number; by: string; start: string };
+export type PlanDoc = { days: DayRoute[]; at: number; by: string; start: string; v?: number };
+/** 2 = planned by area (planAreas). A plan made by the older planner is redone once, keeping started and finished houses. */
+const PLAN_V = 2;
 
 const SET = "ldmv:td:settings";
 const PLAN = "ldmv:td:plan";
@@ -59,6 +61,11 @@ export async function overview() {
   // Fresh bin sheets and takedown photos from Drive (no-op when read in the last 6 hours).
   const { syncDriveIndex } = await import("../driveSync");
   await syncDriveIndex().catch(() => {});
+  const old = await getPlan();
+  if (old.at && (old.v ?? 1) < PLAN_V) {
+    const t = today();
+    await makePlan({ replan: true, start: old.start >= t ? old.start : undefined, days: 45, by: "Area planner" }).catch(() => {});
+  }
   const [{ stops, source, range, photoReport }, plan, s] = await Promise.all([loadSeason(), getPlan(), getSettings()]);
   const slot = new Map<string, { date: string; lead: string; order: number; start: string }>();
   for (const d of plan.days) d.stops.forEach((x, i) => slot.set(x.id, { date: d.date, lead: d.lead, order: i + 1, start: x.start }));
@@ -120,7 +127,7 @@ export async function makePlan(opts: { start?: string; days?: number; leads?: st
   const fresh: DayRoute[] = plan.days;
   // A lead's kept day and a fresh one on the same date become one route in driving order.
   const merged = mergeDays([...keepDays, ...fresh], (id) => ptMap.get(id) ?? null, (id) => mins.get(id) ?? 45, home, s);
-  const doc: PlanDoc = { days: merged, at: Date.now(), by: opts.by, start };
+  const doc: PlanDoc = { days: merged, at: Date.now(), by: opts.by, start, v: PLAN_V };
   await kvSet(PLAN, doc);
   await syncCrewJobs(doc, stops, s);
   return { planned: merged.reduce((n, d) => n + d.stops.length, 0), unplaced: plan.unplaced.length, days: merged.length, noMapPoint: todo.filter((x) => !ptMap.get(x.id)).length };
