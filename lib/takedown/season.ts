@@ -42,6 +42,15 @@ export function seasonRange(now = new Date()) {
 const last = (name: string) => name.replace(/\(.*?\)/g, "").trim().split(/\s+/).pop() || name;
 const ymd = (s?: string) => (s ? s.slice(0, 10) : undefined);
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const DIRS = new Set(["n", "s", "e", "w", "north", "south", "east", "west", "ne", "nw", "se", "sw"]);
+/** House number + first word of the street name, so "12 N Oak St" and "12 North Oak Street, City, VA, USA" are the same house. */
+export function houseKey(address: string): string {
+  const w = norm(address.split(",")[0] || address).split(" ").filter(Boolean);
+  const num = w.find((x) => /^\d+[a-z]?$/.test(x));
+  if (!num) return norm(address);
+  const rest = w.slice(w.indexOf(num) + 1).filter((x) => !DIRS.has(x));
+  return `${num} ${rest[0] ?? ""}`.trim();
+}
 
 type Raw = { jobberJobId?: string; jobNumber?: number; crmJobId?: string; crmClientId?: string; client: string; address: string; lat?: number; lng?: number; bin?: string; phone?: string;
   start?: string; done: boolean; title: string; lines: SrcLine[]; invoice: SrcLine[]; total?: number };
@@ -159,8 +168,8 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
   const byHouse = new Map<string, Stop>();
   const out: Stop[] = [];
   for (const s of stops.sort((a, b) => (a.installedOn || "").localeCompare(b.installedOn || ""))) {
-    // Same house = same street address and same customer last name (an apartment or a neighbor never folds in).
-    const k = s.address ? `${norm(s.address)}|${norm(s.last)}` : s.id;
+    // Same house = same house number and street name, and same customer last name (an apartment or a neighbor never folds in).
+    const k = s.address ? `${houseKey(s.address)}|${norm(s.last)}` : s.id;
     const first = byHouse.get(k);
     if (first && first.cls === "takedown" && s.cls === "takedown") {
       first.lines = mergeLines(first.lines, s.lines); first.notInstalled = first.notInstalled && s.notInstalled; first.c = counts(first.lines); first.minutes = takedownMinutes(first.lines);
