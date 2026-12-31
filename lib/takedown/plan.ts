@@ -69,7 +69,7 @@ export async function overview() {
   return {
     rows, source, range, settings: s, noMapPoint: rows.filter((r) => !r.pt).length, plan: { at: plan.at, by: plan.by, start: plan.start, days: plan.days },
     leaveUp: stops.filter((x) => x.cls === "leave_up").map(publicStop),
-    skipped: stops.filter((x) => x.cls === "skip").map((x) => ({ id: x.id, client: x.client, title: x.title, why: x.why, jobNumber: x.jobNumber })),
+    skipped: stops.filter((x) => x.cls === "skip").map((x) => ({ id: x.id, client: x.client, title: x.title, why: x.why, jobNumber: x.jobNumber, jobberJobId: x.jobberJobId, never: x.notInstalled })),
   };
 }
 

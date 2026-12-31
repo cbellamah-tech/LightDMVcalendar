@@ -12,14 +12,14 @@ import { api } from "@/components/ui";
 type Line = { key: string; name: string; description?: string; qty: number; cat: string; owner: "ours" | "customer"; action: "take" | "leave" | "stays"; from: string; images: string[]; designCount?: number; why?: string };
 type Counts = { trees: number; wreaths: number; lines: number; bringBack: number; leaveAtHouse: number; staysUp: number; designMismatch: string[] };
 type Row = {
-  id: string; jobberJobId?: string; jobNumber?: number; crmJobId?: string; client: string; last: string; address: string; bin?: string; installedOn?: string; installDone: boolean; notInstalled?: boolean;
+  id: string; jobberJobId?: string; jobNumber?: number; crmJobId?: string; client: string; last: string; address: string; bin?: string; installedOn?: string; installDone: boolean; notInstalled?: boolean; partial?: boolean;
   title: string; cls: string; why: string; lines: Line[]; c: Counts; minutes: number; photoCheck: "none" | "some" | "all"; hasPhone: boolean;
   slot: { date: string; lead: string; order: number; start: string } | null; done: boolean; started: boolean; photos: number; picked: number; toPick: number;
 };
 type Lead = { id: string; name: string; crew: string; on: boolean; color?: string };
 type Settings = { leads: Lead[]; startAddress: string; dayStart: string; dayMinutes: number; maxStops: number; workdays: number[] };
 type Day = { date: string; lead: string; stops: { id: string; start: string; end: string; driveMin: number }[]; driveMin: number; minutes: number };
-type Data = { rows: Row[]; source: string; noMapPoint?: number; settings: Settings; plan: { at: number; by: string; start: string; days: Day[] }; leaveUp: Row[]; skipped: { id: string; client: string; title: string; why: string; jobNumber?: number }[] };
+type Data = { rows: Row[]; source: string; noMapPoint?: number; settings: Settings; plan: { at: number; by: string; start: string; days: Day[] }; leaveUp: Row[]; skipped: { id: string; client: string; title: string; why: string; jobNumber?: number; jobberJobId?: string; never?: boolean }[] };
 type Tab = "calendar" | "routes" | "unplanned" | "leave" | "done" | "skipped";
 
 const NAVY = "#112E5B";
@@ -186,7 +186,12 @@ export default function TakedownPage() {
           {d.skipped.map((x) => (
             <div key={x.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
               <span className="min-w-0 truncate"><b>{x.client}</b> <span className="text-slate-500">· {x.title}</span></span>
-              <span className="shrink-0 text-xs text-slate-500">{x.why}</span>
+              <span className="flex shrink-0 items-center gap-2 text-xs text-slate-500">{x.why}
+                {x.never && x.jobberJobId && <>
+                  <button disabled={!!busy} onClick={() => act({ action: "installed", jobberJobId: x.jobberJobId, how: "partial" }, `inst:${x.id}`)} className="h-8 rounded-lg border border-slate-300 bg-white px-2 font-semibold text-slate-800 disabled:opacity-50">Partly installed</button>
+                  <button disabled={!!busy} onClick={() => act({ action: "installed", jobberJobId: x.jobberJobId, how: "yes" }, `inst:${x.id}`)} className="h-8 rounded-lg border border-slate-300 bg-white px-2 font-semibold text-slate-800 disabled:opacity-50">We did install it</button>
+                </>}
+              </span>
             </div>
           ))}
         </div>
@@ -251,6 +256,7 @@ function StopCard({ r, n, color, time, leads, flat, busy, note, onMove, onUnplan
             {r.bin && <span className="shrink-0 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">Bin {r.bin}</span>}
           </div>
           <div className="mt-1 flex flex-wrap gap-1 text-xs">
+            {r.partial && <Chip warn>Partly installed</Chip>}
             {r.c.designMismatch.length > 0 && <Chip warn>Design count differs</Chip>}
             {r.photoCheck === "none" && <Chip muted>No design pictures</Chip>}
             {(r.started || r.done) && <Chip ok>{r.picked}/{r.toPick} lines · <Camera size={11} className="inline" /> {r.photos}</Chip>}

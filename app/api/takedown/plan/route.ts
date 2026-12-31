@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
+import { kvDel, kvUpdate } from "@/lib/store";
+import { INSTALLED_OK } from "@/lib/takedown/season";
 import { editPlan, getSettings, makePlan, saveSettings, type Settings } from "@/lib/takedown/plan";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +10,8 @@ export const maxDuration = 60;
 /* Body, one of:
    { action: "plan", start?: "yyyy-mm-dd", days?: number, leads?: string[], replan?: boolean }
    { action: "move", id, date, lead, index? }   { action: "unplan", id }   { action: "optimize", date, lead }
-   { action: "settings", settings: Partial<Settings> } */
+   { action: "settings", settings: Partial<Settings> }
+   { action: "installed", jobberJobId, how: "yes" | "partial" | null }  (an install not checked off in Jobber that did happen) */
 export async function POST(req: Request) {
   const s = await requireRole("owner", "manager");
   if (s instanceof NextResponse) return s;
@@ -18,6 +21,12 @@ export async function POST(req: Request) {
     if (b.action === "move" && b.id && b.date && b.lead) return NextResponse.json(await editPlan({ move: { id: String(b.id), date: String(b.date), lead: String(b.lead), index: b.index == null ? undefined : Number(b.index) } }, s.name));
     if (b.action === "unplan" && b.id) return NextResponse.json(await editPlan({ unplan: String(b.id) }, s.name));
     if (b.action === "optimize" && b.date && b.lead) return NextResponse.json(await editPlan({ optimize: { date: String(b.date), lead: String(b.lead) } }, s.name));
+    if (b.action === "installed" && b.jobberJobId) {
+      const id = String(b.jobberJobId), how = b.how === "yes" || b.how === "partial" ? b.how : null;
+      await kvUpdate<Record<string, "yes" | "partial">>(INSTALLED_OK, {}, (m) => { const n = { ...m }; if (how) n[id] = how; else delete n[id]; return n; });
+      await kvDel("ldmv:td:seasonCache").catch(() => {});
+      return NextResponse.json({ ok: true });
+    }
     if (b.action === "settings" && b.settings) {
       const cur = await getSettings();
       const x = b.settings as Partial<Settings>;

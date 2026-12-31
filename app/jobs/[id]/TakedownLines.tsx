@@ -38,6 +38,7 @@ export default function TakedownLines({ jobId, onView, onChange }: { jobId: stri
   const doneN = need.filter((l) => (picked[l.key] ?? 0) >= l.qty).length;
   return (
     <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3">
+      {(stop as { partial?: boolean }).partial && <div className="rounded-lg bg-amber-50 p-2 text-sm font-semibold text-amber-900">Only part of this install went up. Take down what&apos;s there and tick it off. Tick anything that was never put up too.</div>}
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="font-bold" style={{ color: NAVY }}>What comes down</h2>

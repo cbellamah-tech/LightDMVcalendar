@@ -15,7 +15,8 @@ export type Stop = {
   phone?: string;             // server only (texts); stripped before it leaves the API
   installedOn?: string;       // yyyy-mm-dd
   installDone: boolean;       // the install job is closed in Jobber (CASH jobs stay open on purpose, so this alone means nothing)
-  notInstalled: boolean;      // its install visit is past its date and not checked off in Jobber: we may never have gone
+  notInstalled: boolean;      // its install visit is past its date and not checked off in Jobber: we never installed there
+  partial?: boolean;          // the office says it was partly installed: the crew takes down only what went up
   title: string; cls: TdClass; why: string;
   lines: TdLine[]; c: ReturnType<typeof counts>; minutes: number;
   total?: number;             // server only (route sizing)
@@ -104,6 +105,8 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
   const raw = crm ?? (await fromCx(range));
   const ids = raw.map((r) => r.jobberJobId || "");
   const late = await lateJobIds();
+  const { kvGet: getOk } = await import("../store");
+  const ok = (await getOk<Record<string, "yes" | "partial">>(INSTALLED_OK)) ?? {};
   const [harvests, details] = await Promise.all([
     kvGetMany<Harvest>(ids.map((id) => (id ? IMG + id : "ldmv:none"))),
     kvGetMany<any>(ids.map((id) => (id ? `ldmv:jobdetail:${id}` : "ldmv:none"))),
@@ -111,14 +114,14 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
   const stops: Stop[] = raw.map((r, i) => {
     const c0 = classifyJob(r.title, r.lines);
     // Install visit past its date and never checked off in Jobber: we didn't install there (chris, 2026-12-31), so no takedown.
-    const never = !!r.jobberJobId && late.has(r.jobberJobId) && c0.cls !== "skip";
+    const never = !!r.jobberJobId && late.has(r.jobberJobId) && !ok[r.jobberJobId] && c0.cls !== "skip";
     const { cls, why } = never ? { cls: "skip" as const, why: "Never installed (install visit not checked off in Jobber)" } : c0;
     const lines = buildLines(r.title, r.lines, r.invoice);
     attachImages(lines, harvests[i], details[i]);
     const bin = r.bin || details[i]?.bins?.[0];
     return {
       id: stopId(r.jobberJobId || r.crmJobId || `${r.client}|${r.address}`), jobberJobId: r.jobberJobId, jobNumber: r.jobNumber, crmJobId: r.crmJobId, crmClientId: r.crmClientId,
-      client: r.client, last: last(r.client), address: r.address, lat: r.lat, lng: r.lng, bin, phone: r.phone, installedOn: r.start, installDone: r.done, notInstalled: never,
+      client: r.client, last: last(r.client), address: r.address, lat: r.lat, lng: r.lng, bin, phone: r.phone, installedOn: r.start, installDone: r.done, notInstalled: never, partial: !!r.jobberJobId && ok[r.jobberJobId] === "partial",
       title: r.title.replace(/-?\s*click line item photos to view/i, "").trim(), cls, why, lines, c: counts(lines), minutes: takedownMinutes(lines), total: r.total,
       photoCheck: "none" as const,
     };
@@ -157,6 +160,8 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
 /** Jobber jobs with a visit past its date that nobody checked off (Jobber's "late" visits). Asked once every
     20 minutes; if Jobber can't be reached, the last answer is used (or nobody is flagged). */
 const LATE = "ldmv:td:lateJobs";
+/** Jobber job id -> the office says it was installed after all ("yes") or partly ("partial"), though the visit isn't checked off. */
+export const INSTALLED_OK = "ldmv:td:installedOk";
 async function lateJobIds(): Promise<Set<string>> {
   const { kvGet: get, kvSet: set } = await import("../store");
   const c = await get<{ at: number; ids: string[] }>(LATE);
