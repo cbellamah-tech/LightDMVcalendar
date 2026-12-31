@@ -17,7 +17,7 @@ export type Stop = {
   installDone: boolean;       // the install job is closed in Jobber (CASH jobs stay open on purpose, so this alone means nothing)
   notInstalled: boolean;      // its install visit is past its date and not checked off in Jobber: we never installed there
   partial?: boolean;          // the office says it was partly installed: the crew takes down only what went up
-  past: { fileId: string; year: number; sure: boolean; thumb: string; kind: "takedown" | "install" }[]; // last seasons' photos in Drive
+  past: { fileId: string; year: number; sure: boolean; thumb: string; kind: "takedown" | "install"; how?: "bin" | "name" | "gps" }[]; // last seasons' photos in Drive
   merged?: { jobNumber?: number; client: string; title: string }[]; // other install jobs at the same house, folded into this stop
   pastCount?: { trees: number; wreaths: number; year: number; differs: boolean }; // what Claude counted on the newest takedown photo
   title: string; cls: TdClass; why: string;
@@ -111,7 +111,74 @@ function attachImages(lines: TdLine[], h: Harvest | null, detail: { lines?: { na
   }
 }
 
-export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: Stop[]; source: "crm" | "jobber copy"; range: { from: string; to: string } }> {
+export type PhotoReport = {
+  total: number; byYear: { year: number; files: number; houses: number }[];
+  unassigned: { fileId: string; title: string; year: number; why: string }[]; notBack: number; gps: number;
+};
+
+/** Last seasons' takedown photos, settled across the whole season at once:
+    - a name-only match that two different customers share goes to neither (no guessing between two customers named Doe);
+    - an untitled phone photo ("photo-output") goes to the one house within 80 m of where it was taken. */
+export async function settlePastPhotos(stops: Stop[], idx: import("../drive").DriveIndex): Promise<PhotoReport> {
+  const { unnamedPhoto } = await import("../drive");
+  const who = (s: Stop) => `${s.address ? houseKey(s.address) : s.id}|${norm(s.last)}`;
+  const claims = new Map<string, Set<string>>(), sureFor = new Set<string>();
+  for (const s of stops) for (const p of s.past) {
+    if (p.kind !== "takedown") continue;
+    if (p.sure) sureFor.add(p.fileId);
+    else (claims.get(p.fileId) ?? claims.set(p.fileId, new Set()).get(p.fileId)!).add(who(s));
+  }
+  const shared = new Set([...claims].filter(([id, w]) => w.size > 1 || sureFor.has(id)).map(([id]) => id));
+  for (const s of stops) s.past = s.past.filter((p) => p.sure || p.kind !== "takedown" || !shared.has(p.fileId));
+
+  // Untitled photos by where they were taken.
+  const located = idx.takedownPhotos.filter((p) => unnamedPhoto(p.title) && p.lat != null && p.lng != null);
+  const gpsWhy = new Map<string, string>();
+  if (located.length) {
+    const homes = stops.filter((s) => s.cls !== "skip");
+    const { pointsFor } = await import("../crm/geo");
+    const pts = await pointsFor(homes.map((s) => ({ address: s.address, lat: s.lat, lng: s.lng })), false).catch(() => homes.map(() => null));
+    const dist = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
+      const R = 6371000, r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos(((a.lat + b.lat) / 2) * r), y = (b.lat - a.lat) * r;
+      return Math.sqrt(x * x + y * y) * R;
+    };
+    for (const p of located) {
+      const near = homes.map((s, i) => ({ s, d: pts[i] ? dist(pts[i]!, { lat: p.lat!, lng: p.lng! }) : Infinity })).filter((x) => x.d < 80).sort((a, b) => a.d - b.d);
+      // Townhouses: two houses about as close means we can't tell which one.
+      const one = near[0] && (!near[1] || near[1].d > near[0].d * 2 || who(near[1].s) === who(near[0].s)) ? near[0] : null;
+      if (!one) { gpsWhy.set(p.fileId, near.length ? "taken between two houses on the list" : "taken at a house that isn't on this season's list"); continue; }
+      for (const x of near.filter((n) => who(n.s) === who(one.s))) {
+        x.s.past = [{ fileId: p.fileId, year: p.year, sure: true, thumb: `/api/jobs/drive-img/${encodeURIComponent(p.fileId)}`, kind: "takedown" as const, how: "gps" as const }, ...x.s.past]
+          .sort((a, b) => Number(b.kind === "takedown") - Number(a.kind === "takedown") || Number(b.sure) - Number(a.sure) || b.year - a.year);
+      }
+    }
+  }
+
+  const used = new Map<string, Set<string>>();
+  for (const s of stops) for (const p of s.past) if (p.kind === "takedown") (used.get(p.fileId) ?? used.set(p.fileId, new Set()).get(p.fileId)!).add(who(s));
+  const lastsOnList = new Set(stops.filter((s) => s.cls !== "skip").map((s) => norm(s.last)));
+  const unassigned: PhotoReport["unassigned"] = [];
+  let notBack = 0;
+  for (const p of idx.takedownPhotos) {
+    if (used.has(p.fileId)) continue;
+    const why = unnamedPhoto(p.title) ? gpsWhy.get(p.fileId) ?? "no name on the file and no location in it"
+      : shared.has(p.fileId) ? "more than one customer this season has that last name"
+      : !p.bin && lastsOnList.has(norm(p.label).split(" ").pop() ?? "") ? "only a last name, and no bin to confirm it" : "";
+    // Everything else is a customer who isn't on this season's list (a bin someone else has, or a name nobody has now).
+    if (!why || why.startsWith("taken at a house that isn't")) notBack++;
+    else unassigned.push({ fileId: p.fileId, title: p.title, year: p.year, why });
+  }
+  const years = [...new Set(idx.takedownPhotos.map((p) => p.year))].sort();
+  return {
+    total: idx.takedownPhotos.length, notBack, unassigned, gps: idx.takedownPhotos.filter((p) => p.lat != null).length,
+    byYear: years.map((y) => ({
+      year: y, files: idx.takedownPhotos.filter((p) => p.year === y).length,
+      houses: new Set(stops.filter((s) => s.cls !== "skip" && s.past.some((p) => p.kind === "takedown" && p.year === y)).map(who)).size,
+    })),
+  };
+}
+
+export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: Stop[]; source: "crm" | "jobber copy"; range: { from: string; to: string }; photoReport: PhotoReport | null }> {
   const range = seasonRange(opts.now);
   const crm = await fromCrm(range);
   const raw = crm ?? (await fromCx(range));
@@ -138,9 +205,10 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
       client: r.client, last: last(r.client), address: r.address, lat: r.lat, lng: r.lng, bin, phone: r.phone, installedOn: r.start, installDone: r.done, notInstalled: never, partial: !!r.jobberJobId && ok[r.jobberJobId] === "partial",
       title: r.title.replace(/-?\s*click line item photos to view/i, "").trim(), cls, why, lines, c: counts(lines), minutes: takedownMinutes(lines), total: r.total,
       photoCheck: "none" as const,
-      past: dIdx ? pastPhotos(driveFor(dIdx, r.client, bin ? [bin] : [])) : [],
+      past: dIdx ? pastPhotos(driveFor(dIdx, r.client, bin ? [bin] : [], r.address)) : [],
     };
   });
+  const photoReport = dIdx ? await settlePastPhotos(stops, dIdx) : null;
   // What Claude counted in each design picture (trees, wreaths), on the line it belongs to.
   const urls = [...new Set(stops.flatMap((s) => s.lines.flatMap((l) => l.images.slice(0, 1))))];
   const vis = urls.length ? await kvGetMany<Vision>(urls.map((u) => VIS + urlKey(u))) : [];
@@ -180,7 +248,7 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
     if (s.cls === "takedown") byHouse.set(k, s);
     out.push(s);
   }
-  return { stops: out, source: crm ? "crm" : "jobber copy", range };
+  return { stops: out, source: crm ? "crm" : "jobber copy", range, photoReport };
 }
 
 /** Jobber jobs with a visit past its date that nobody checked off (Jobber's "late" visits). Asked once every
@@ -212,7 +280,7 @@ async function lateJobIds(): Promise<Set<string>> {
 /** Last seasons' Drive photos for this customer: takedown photos (by bin, or a likely last-name match) first, then finished installs. */
 function pastPhotos(m: import("../drive").DriveMatch): Stop["past"] {
   return [
-    ...m.photos.slice(0, 4).map((p) => ({ fileId: p.fileId, year: p.year, sure: p.sure, thumb: p.thumb, kind: "takedown" as const })),
+    ...m.photos.slice(0, 6).map((p) => ({ fileId: p.fileId, year: p.year, sure: p.sure, thumb: p.thumb, kind: "takedown" as const, how: p.how })),
     ...m.installPhotos.slice(0, 2).map((p) => ({ fileId: p.fileId, year: p.year, sure: true, thumb: p.thumb, kind: "install" as const })),
   ];
 }

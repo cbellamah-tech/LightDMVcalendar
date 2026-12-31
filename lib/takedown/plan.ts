@@ -48,7 +48,10 @@ async function homePoint(addr: string): Promise<P | null> {
 
 /** The whole picture for the office page: every stop with its plan slot, checklist progress, and the lists. */
 export async function overview() {
-  const [{ stops, source, range }, plan, s] = await Promise.all([loadSeason(), getPlan(), getSettings()]);
+  // Fresh bin sheets and takedown photos from Drive (no-op when read in the last 6 hours).
+  const { syncDriveIndex } = await import("../driveSync");
+  await syncDriveIndex().catch(() => {});
+  const [{ stops, source, range, photoReport }, plan, s] = await Promise.all([loadSeason(), getPlan(), getSettings()]);
   const slot = new Map<string, { date: string; lead: string; order: number; start: string }>();
   for (const d of plan.days) d.stops.forEach((x, i) => slot.set(x.id, { date: d.date, lead: d.lead, order: i + 1, start: x.start }));
   const route = stops.filter((x) => x.cls === "takedown");
@@ -71,6 +74,7 @@ export async function overview() {
     // Holiday jobs only: service calls, permanent and bistro jobs are never part of takedown, so they aren't counted or listed.
     jobsInSeason: stops.filter((x) => x.cls !== "skip" || x.notInstalled).length + stops.reduce((n, x) => n + (x.merged?.length ?? 0), 0),
     leaveUp: stops.filter((x) => x.cls === "leave_up").map(publicStop),
+    photoReport,
     skipped: stops.filter((x) => x.cls === "skip" && x.notInstalled).map((x) => ({ id: x.id, client: x.client, title: x.title, why: x.why, jobNumber: x.jobNumber, jobberJobId: x.jobberJobId, never: x.notInstalled })),
   };
 }

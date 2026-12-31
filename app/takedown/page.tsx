@@ -13,14 +13,15 @@ type Line = { key: string; name: string; description?: string; qty: number; cat:
 type Counts = { trees: number; wreaths: number; lines: number; bringBack: number; leaveAtHouse: number; staysUp: number; designMismatch: string[] };
 type Row = {
   id: string; jobberJobId?: string; jobNumber?: number; crmJobId?: string; client: string; last: string; address: string; bin?: string; installedOn?: string; installDone: boolean; notInstalled?: boolean; partial?: boolean;
-  past: { fileId: string; year: number; sure: boolean; thumb: string; kind: "takedown" | "install" }[]; pastCount?: { trees: number; wreaths: number; year: number; differs: boolean }; merged?: { jobNumber?: number; client: string; title: string }[];
+  past: { fileId: string; year: number; sure: boolean; thumb: string; kind: "takedown" | "install"; how?: "bin" | "name" | "gps" }[]; pastCount?: { trees: number; wreaths: number; year: number; differs: boolean }; merged?: { jobNumber?: number; client: string; title: string }[];
   title: string; cls: string; why: string; lines: Line[]; c: Counts; minutes: number; photoCheck: "none" | "some" | "all"; hasPhone: boolean;
   slot: { date: string; lead: string; order: number; start: string } | null; done: boolean; started: boolean; photos: number; picked: number; toPick: number;
 };
 type Lead = { id: string; name: string; crew: string; on: boolean; color?: string };
 type Settings = { leads: Lead[]; startAddress: string; dayStart: string; dayMinutes: number; maxStops: number; workdays: number[] };
 type Day = { date: string; lead: string; stops: { id: string; start: string; end: string; driveMin: number }[]; driveMin: number; minutes: number };
-type Data = { rows: Row[]; source: string; noMapPoint?: number; settings: Settings; plan: { at: number; by: string; start: string; days: Day[] }; leaveUp: Row[]; jobsInSeason?: number; skipped: { id: string; client: string; title: string; why: string; jobNumber?: number; jobberJobId?: string; never?: boolean }[] };
+type Data = { rows: Row[]; source: string; noMapPoint?: number; settings: Settings; plan: { at: number; by: string; start: string; days: Day[] }; leaveUp: Row[]; jobsInSeason?: number;
+  photoReport?: { total: number; gps: number; notBack: number; byYear: { year: number; files: number; houses: number }[]; unassigned: { fileId: string; title: string; year: number; why: string }[] } | null; skipped: { id: string; client: string; title: string; why: string; jobNumber?: number; jobberJobId?: string; never?: boolean }[] };
 type Tab = "calendar" | "routes" | "unplanned" | "leave" | "done" | "skipped";
 
 const NAVY = "#112E5B";
@@ -116,6 +117,7 @@ export default function TakedownPage() {
       {planner && <PlannerCard d={d} busy={busy === "plan"} unplanned={unplanned.length} onPlan={(o) => act({ action: "plan", ...o }, "plan").then(() => { setPlanner(false); setTab("routes"); })} />}
 
       <CountCard d={d} />
+      {d.photoReport && <PhotoReportCard r={d.photoReport} houses={d.rows.length} />}
 
       {(noPics > 0 || mismatch > 0 || uncounted > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
@@ -322,6 +324,39 @@ function CountCard({ d }: { d: Data }) {
   );
 }
 
+function PhotoReportCard({ r, houses }: { r: NonNullable<Data["photoReport"]>; houses: number }) {
+  const [open, setOpen] = useState(false);
+  const [big, setBig] = useState("");
+  const groups = [...new Set(r.unassigned.map((u) => u.why))].map((why) => ({ why, list: r.unassigned.filter((u) => u.why === why) }));
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
+      <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between font-semibold text-slate-800">
+        Last years&apos; takedown photos: {r.byYear.filter((y) => y.year).map((y) => `${y.year} ${y.houses}`).join(" · ")} houses <ChevronDown size={16} className={`transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="mt-2 space-y-2 text-slate-700">
+          <ul className="space-y-1">
+            {r.byYear.filter((y) => y.year).map((y) => <li key={y.year}><b>{y.year}</b>: {y.files} photos in Drive, {y.houses} of this season&apos;s {houses} houses have one</li>)}
+            <li><b>{r.notBack}</b> photos are of customers who aren&apos;t on this season&apos;s list</li>
+            <li className="text-xs text-slate-500">Matched by bin number first, then by last name when there&apos;s no bin, then by where the phone took the picture ({r.gps} photos have a location). A last name two customers share goes to neither.</li>
+          </ul>
+          {groups.map((g) => (
+            <div key={g.why}>
+              <div className="text-xs font-bold uppercase tracking-wide text-slate-500">Not assigned: {g.why} ({g.list.length})</div>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {g.list.map((u) => (
+                  <button key={u.fileId} onClick={() => { setBig(`/api/jobs/drive-img/${encodeURIComponent(u.fileId)}`); }} className="rounded border border-slate-200 px-1.5 py-0.5 text-xs text-slate-700 hover:bg-slate-50">{u.year} · {u.title}</button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {big && <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/90 p-4" onClick={() => setBig("")}><img src={big} alt="" className="max-h-full max-w-full object-contain" /></div>}
+    </div>
+  );
+}
+
 function PastPhotos({ r }: { r: Row }) {
   const [big, setBig] = useState("");
   const td = (r.past ?? []).filter((p) => p.kind === "takedown"), inst = (r.past ?? []).filter((p) => p.kind === "install");
@@ -334,7 +369,7 @@ function PastPhotos({ r }: { r: Row }) {
         {[...td, ...inst].map((p) => (
           <button key={p.fileId} onClick={() => setBig(p.thumb)} className="text-left">
             <img src={p.thumb} alt="" loading="lazy" className="h-20 w-28 rounded border border-slate-200 object-cover" />
-            <span className="block text-[11px] text-slate-500">{p.kind === "install" ? "Finished install" : "Takedown"} {p.year || ""}{p.kind === "takedown" && !p.sure ? " · name match" : ""}</span>
+            <span className="block text-[11px] text-slate-500">{p.kind === "install" ? "Finished install" : "Takedown"} {p.year || ""}{p.kind === "takedown" ? (p.how === "gps" ? " · taken at this house" : !p.sure ? " · name match" : "") : ""}</span>
           </button>
         ))}
       </div>
