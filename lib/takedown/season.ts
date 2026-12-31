@@ -17,6 +17,8 @@ export type Stop = {
   installDone: boolean;       // the install job is closed in Jobber (CASH jobs stay open on purpose, so this alone means nothing)
   notInstalled: boolean;      // its install visit is past its date and not checked off in Jobber: we never installed there
   partial?: boolean;          // the office says it was partly installed: the crew takes down only what went up
+  past: { fileId: string; year: number; sure: boolean; thumb: string; kind: "takedown" | "install" }[]; // last seasons' photos in Drive
+  pastCount?: { trees: number; wreaths: number; year: number; differs: boolean }; // what Claude counted on the newest takedown photo
   title: string; cls: TdClass; why: string;
   lines: TdLine[]; c: ReturnType<typeof counts>; minutes: number;
   total?: number;             // server only (route sizing)
@@ -105,6 +107,8 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
   const raw = crm ?? (await fromCx(range));
   const ids = raw.map((r) => r.jobberJobId || "");
   const late = await lateJobIds();
+  const { loadDriveIndex, driveFor } = await import("../drive");
+  const dIdx = await loadDriveIndex().catch(() => null);
   const { kvGet: getOk } = await import("../store");
   const ok = { ...INSTALLED_BY_OFFICE, ...((await getOk<Record<string, "yes" | "partial">>(INSTALLED_OK)) ?? {}) };
   const [harvests, details] = await Promise.all([
@@ -124,18 +128,28 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
       client: r.client, last: last(r.client), address: r.address, lat: r.lat, lng: r.lng, bin, phone: r.phone, installedOn: r.start, installDone: r.done, notInstalled: never, partial: !!r.jobberJobId && ok[r.jobberJobId] === "partial",
       title: r.title.replace(/-?\s*click line item photos to view/i, "").trim(), cls, why, lines, c: counts(lines), minutes: takedownMinutes(lines), total: r.total,
       photoCheck: "none" as const,
+      past: dIdx ? pastPhotos(driveFor(dIdx, r.client, bin ? [bin] : [])) : [],
     };
   });
   // What Claude counted in each design picture (trees, wreaths), on the line it belongs to.
   const urls = [...new Set(stops.flatMap((s) => s.lines.flatMap((l) => l.images.slice(0, 1))))];
   const vis = urls.length ? await kvGetMany<Vision>(urls.map((u) => VIS + urlKey(u))) : [];
   const byUrl = new Map(urls.map((u, i) => [u, vis[i]]));
+  const pastIds = [...new Set(stops.map((s) => (s.past.find((x) => x.kind === "takedown") ?? s.past[0])?.fileId).filter(Boolean) as string[])];
+  const pv = pastIds.length ? await kvGetMany<Vision>(pastIds.map((id) => VIS + "drive:" + id)) : [];
+  const pastVis = new Map(pastIds.map((id, i) => [id, pv[i]]));
   for (const s of stops) {
     for (const l of s.lines) {
       const v = l.images[0] ? byUrl.get(l.images[0]) : null;
       if (v && !v.error) l.designCount = l.cat === "tree" ? v.trees : l.cat === "wreath" ? v.wreaths : undefined;
     }
     s.c = counts(s.lines);
+    const p = s.past.find((x) => x.kind === "takedown") ?? s.past[0];
+    const pv = p ? pastVis.get(p.fileId) : undefined;
+    if (p && pv && !pv.error) {
+      const t = pv.trees ?? 0, w = pv.wreaths ?? 0;
+      s.pastCount = { trees: t, wreaths: w, year: p.year, differs: t !== s.c.trees || w !== s.c.wreaths };
+    }
     const gear = s.lines.filter((l) => l.action !== "stays");
     const pics = gear.filter((l) => l.images.length).length;
     s.photoCheck = !pics ? "none" : pics === gear.length ? "all" : "some";
@@ -181,6 +195,14 @@ async function lateJobIds(): Promise<Set<string>> {
     await set(LATE, { at: Date.now(), ids });
     return new Set(ids);
   } catch { return new Set(c?.ids ?? []); }
+}
+
+/** Last seasons' Drive photos for this customer: takedown photos (by bin, or a likely last-name match) first, then finished installs. */
+function pastPhotos(m: import("../drive").DriveMatch): Stop["past"] {
+  return [
+    ...m.photos.slice(0, 4).map((p) => ({ fileId: p.fileId, year: p.year, sure: p.sure, thumb: p.thumb, kind: "takedown" as const })),
+    ...m.installPhotos.slice(0, 2).map((p) => ({ fileId: p.fileId, year: p.year, sure: true, thumb: p.thumb, kind: "install" as const })),
+  ];
 }
 
 /** What may leave the server: no phone numbers, no money. */

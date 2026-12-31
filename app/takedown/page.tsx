@@ -13,6 +13,7 @@ type Line = { key: string; name: string; description?: string; qty: number; cat:
 type Counts = { trees: number; wreaths: number; lines: number; bringBack: number; leaveAtHouse: number; staysUp: number; designMismatch: string[] };
 type Row = {
   id: string; jobberJobId?: string; jobNumber?: number; crmJobId?: string; client: string; last: string; address: string; bin?: string; installedOn?: string; installDone: boolean; notInstalled?: boolean; partial?: boolean;
+  past: { fileId: string; year: number; sure: boolean; thumb: string; kind: "takedown" | "install" }[]; pastCount?: { trees: number; wreaths: number; year: number; differs: boolean };
   title: string; cls: string; why: string; lines: Line[]; c: Counts; minutes: number; photoCheck: "none" | "some" | "all"; hasPhone: boolean;
   slot: { date: string; lead: string; order: number; start: string } | null; done: boolean; started: boolean; photos: number; picked: number; toPick: number;
 };
@@ -90,6 +91,8 @@ export default function TakedownPage() {
   const planned = all.filter((r) => r.slot && !r.done);
   const mismatch = all.filter((r) => r.c.designMismatch.length).length;
   const noPics = all.filter((r) => r.photoCheck === "none").length;
+  const uncounted = all.filter((r) => r.past?.some((p) => p.kind === "takedown") && !r.pastCount).length;
+  const pastDiff = all.filter((r) => r.pastCount?.differs).length;
 
   return (
     <div className={`mx-auto space-y-4 p-3 pb-24 sm:p-6 ${tab === "calendar" ? "max-w-6xl" : "max-w-4xl"}`}>
@@ -112,9 +115,9 @@ export default function TakedownPage() {
       {setup && <SetupCard s={d.settings} busy={busy === "settings"} onSave={(settings) => act({ action: "settings", settings }, "settings").then(() => setSetup(false))} />}
       {planner && <PlannerCard d={d} busy={busy === "plan"} unplanned={unplanned.length} onPlan={(o) => act({ action: "plan", ...o }, "plan").then(() => { setPlanner(false); setTab("routes"); })} />}
 
-      {(noPics > 0 || mismatch > 0) && (
+      {(noPics > 0 || mismatch > 0 || uncounted > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          <span>{noPics ? `${noPics} houses have no design pictures yet. ` : ""}{mismatch ? `${mismatch} houses: the design shows a different number of trees or wreaths than the job.` : "Count the trees and wreaths in each design to check them against the job."}</span>
+          <span>{noPics ? `${noPics} houses have no design pictures yet. ` : ""}{mismatch ? `${mismatch} houses: the design shows a different number of trees or wreaths than the job. ` : ""}{pastDiff ? `${pastDiff} houses: last takedown photo shows different trees or wreaths. ` : ""}{uncounted ? `${uncounted} last takedown photos not counted yet.` : !mismatch && !pastDiff ? "Count the trees and wreaths in each design and last takedown photo to check them against the job." : ""}</span>
           <button onClick={checkDesigns} disabled={!!busy} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-amber-600 px-3 font-bold text-white disabled:opacity-50">{busy === "designs" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Check designs</button>
         </div>
       )}
@@ -257,6 +260,7 @@ function StopCard({ r, n, color, time, leads, flat, busy, note, onMove, onUnplan
           </div>
           <div className="mt-1 flex flex-wrap gap-1 text-xs">
             {r.partial && <Chip warn>Partly installed</Chip>}
+            {r.pastCount?.differs && <Chip warn>Last takedown photo differs</Chip>}
             {r.c.designMismatch.length > 0 && <Chip warn>Design count differs</Chip>}
             {r.photoCheck === "none" && <Chip muted>No design pictures</Chip>}
             {(r.started || r.done) && <Chip ok>{r.picked}/{r.toPick} lines · <Camera size={11} className="inline" /> {r.photos}</Chip>}
@@ -277,6 +281,7 @@ function StopCard({ r, n, color, time, leads, flat, busy, note, onMove, onUnplan
       {moving && onMove && <MoveForm leads={leads} at={r.slot} onGo={(to) => { setMoving(false); onMove(to); }} />}
       {open && (
         <div className="mt-2 space-y-3 rounded-lg bg-slate-50 p-2 text-sm sm:ml-9">
+          <PastPhotos r={r} />
           <Lines title={`Take down and bring back (${take.length})`} items={take} />
           {leave.length > 0 && <Lines title={`Customer owns: take down, leave at the house (${leave.length})`} items={leave} tone="amber" />}
           {stays.length > 0 && <Lines title={`Don't touch: stays up (${stays.length})`} items={stays} tone="slate" />}
@@ -284,6 +289,27 @@ function StopCard({ r, n, color, time, leads, flat, busy, note, onMove, onUnplan
           <p className="text-xs text-slate-500">{r.title}</p>
         </div>
       )}
+    </div>
+  );
+}
+
+function PastPhotos({ r }: { r: Row }) {
+  const [big, setBig] = useState("");
+  const td = (r.past ?? []).filter((p) => p.kind === "takedown"), inst = (r.past ?? []).filter((p) => p.kind === "install");
+  return (
+    <div>
+      <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Last takedown photos in Drive</div>
+      {!td.length && <p className="text-xs text-slate-500">None in Drive for this customer.</p>}
+      {r.pastCount && <p className={`mb-1 text-xs font-semibold ${r.pastCount.differs ? "text-amber-800" : "text-emerald-700"}`}>{r.pastCount.year || "Last"} photo shows {r.pastCount.trees} tree{r.pastCount.trees === 1 ? "" : "s"} and {r.pastCount.wreaths} wreath{r.pastCount.wreaths === 1 ? "" : "s"}{r.pastCount.differs ? `. This job has ${r.c.trees} and ${r.c.wreaths}.` : ", same as this job."}</p>}
+      <div className="flex flex-wrap gap-2">
+        {[...td, ...inst].map((p) => (
+          <button key={p.fileId} onClick={() => setBig(p.thumb)} className="text-left">
+            <img src={p.thumb} alt="" loading="lazy" className="h-20 w-28 rounded border border-slate-200 object-cover" />
+            <span className="block text-[11px] text-slate-500">{p.kind === "install" ? "Finished install" : "Takedown"} {p.year || ""}{p.kind === "takedown" && !p.sure ? " · name match" : ""}</span>
+          </button>
+        ))}
+      </div>
+      {big && <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/90 p-4" onClick={() => setBig("")}><img src={big} alt="" className="max-h-full max-w-full object-contain" /></div>}
     </div>
   );
 }
