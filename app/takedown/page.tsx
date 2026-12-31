@@ -127,7 +127,7 @@ export default function TakedownPage() {
       {toast && <div className="rounded-lg bg-slate-100 p-2 text-sm text-slate-800">{toast}</div>}
 
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {([["calendar", "Calendar"], ["routes", `Routes ${planned.length}`], ["unplanned", `Not planned ${unplanned.length}`], ["leave", `Not taking down ${d.leaveUp.length}`], ["done", `Done ${done.length}`], ["skipped", `Left off ${d.skipped.length}`]] as [Tab, string][]).map(([k, l]) => (
+        {([["calendar", "Calendar"], ["routes", `Routes ${planned.length}`], ["unplanned", `Not planned ${unplanned.length}`], ["leave", `Not taking down ${d.leaveUp.length}`], ["done", `Done ${done.length}`], ...(d.skipped.length ? [["skipped", `Never installed ${d.skipped.length}`]] : [])] as [Tab, string][]).map(([k, l]) => (
           <button key={k} onClick={() => { setTab(k); setOnlyDay(""); }} className={`h-10 shrink-0 rounded-full px-4 text-sm font-semibold ${tab === k ? "bg-[#112E5B] text-white" : "border border-slate-300 bg-white text-slate-700"}`}>{l}</button>
         ))}
         {tab === "routes" && (
@@ -187,7 +187,7 @@ export default function TakedownPage() {
 
       {tab === "skipped" && (
         <div className="space-y-1">
-          <p className="pb-1 text-sm text-slate-600">Jobs this season that are not takedowns: permanent lighting, bistro lights, year-round and service work, and installs that never happened (visit not checked off in Jobber).</p>
+          <p className="pb-1 text-sm text-slate-600">Holiday installs whose install visit was never checked off in Jobber, so there is nothing to take down. If the crew did go, tap what happened and the house goes back on the takedown list.</p>
           {d.skipped.map((x) => (
             <div key={x.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
               <span className="min-w-0 truncate"><b>{x.client}</b> <span className="text-slate-500">· {x.title}</span></span>
@@ -299,7 +299,7 @@ function StopCard({ r, n, color, time, leads, flat, busy, note, onMove, onUnplan
 function CountCard({ d }: { d: Data }) {
   const [open, setOpen] = useState(false);
   const merged = d.rows.flatMap((r) => (r.merged ?? []).map((m) => ({ ...m, into: r.client, addr: r.address })));
-  const never = d.skipped.filter((x) => x.never), other = d.skipped.filter((x) => !x.never);
+  const never = d.skipped;
   const total = d.jobsInSeason ?? d.rows.length + merged.length + d.leaveUp.length + d.skipped.length;
   const Row = ({ n, label, names }: { n: number; label: string; names?: string[] }) => (
     <li><b>{n}</b> {label}{names?.length ? <span className="block pl-4 text-xs text-slate-500">{names.join(" · ")}</span> : null}</li>
@@ -311,8 +311,7 @@ function CountCard({ d }: { d: Data }) {
       </button>
       {open && (
         <ul className="mt-2 space-y-1.5 text-slate-700">
-          <Row n={total} label="Jobber jobs this season (Aug 1 on)" />
-          <Row n={other.length} label="not holiday takedowns (permanent, bistro, service, servicing)" />
+          <Row n={total} label="holiday lighting jobs in Jobber this season (Aug 1 on; service calls, permanent and bistro jobs aren't counted)" />
           <Row n={never.length} label="never installed (install visit not checked off in Jobber)" names={never.map((x) => `${x.client} #${x.jobNumber ?? ""}`)} />
           <Row n={d.leaveUp.length} label="no takedown (job says no takedown, or customer-owned without takedown)" names={d.leaveUp.map((x) => `${x.client} #${x.jobNumber ?? ""}`)} />
           <Row n={merged.length} label="second job at a house already on the list (folded into that house)" names={merged.map((m) => `${m.client} #${m.jobNumber ?? ""} → ${m.into}`)} />

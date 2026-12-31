@@ -68,9 +68,10 @@ export async function overview() {
   });
   return {
     rows, source, range, settings: s, noMapPoint: rows.filter((r) => !r.pt).length, plan: { at: plan.at, by: plan.by, start: plan.start, days: plan.days },
-    jobsInSeason: stops.length + stops.reduce((n, x) => n + (x.merged?.length ?? 0), 0),
+    // Holiday jobs only: service calls, permanent and bistro jobs are never part of takedown, so they aren't counted or listed.
+    jobsInSeason: stops.filter((x) => x.cls !== "skip" || x.notInstalled).length + stops.reduce((n, x) => n + (x.merged?.length ?? 0), 0),
     leaveUp: stops.filter((x) => x.cls === "leave_up").map(publicStop),
-    skipped: stops.filter((x) => x.cls === "skip").map((x) => ({ id: x.id, client: x.client, title: x.title, why: x.why, jobNumber: x.jobNumber, jobberJobId: x.jobberJobId, never: x.notInstalled })),
+    skipped: stops.filter((x) => x.cls === "skip" && x.notInstalled).map((x) => ({ id: x.id, client: x.client, title: x.title, why: x.why, jobNumber: x.jobNumber, jobberJobId: x.jobberJobId, never: x.notInstalled })),
   };
 }
 
