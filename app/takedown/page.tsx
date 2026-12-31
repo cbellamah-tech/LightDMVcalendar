@@ -13,14 +13,14 @@ type Line = { key: string; name: string; description?: string; qty: number; cat:
 type Counts = { trees: number; wreaths: number; lines: number; bringBack: number; leaveAtHouse: number; staysUp: number; designMismatch: string[] };
 type Row = {
   id: string; jobberJobId?: string; jobNumber?: number; crmJobId?: string; client: string; last: string; address: string; bin?: string; installedOn?: string; installDone: boolean; notInstalled?: boolean; partial?: boolean;
-  past: { fileId: string; year: number; sure: boolean; thumb: string; kind: "takedown" | "install" }[]; pastCount?: { trees: number; wreaths: number; year: number; differs: boolean };
+  past: { fileId: string; year: number; sure: boolean; thumb: string; kind: "takedown" | "install" }[]; pastCount?: { trees: number; wreaths: number; year: number; differs: boolean }; merged?: { jobNumber?: number; client: string; title: string }[];
   title: string; cls: string; why: string; lines: Line[]; c: Counts; minutes: number; photoCheck: "none" | "some" | "all"; hasPhone: boolean;
   slot: { date: string; lead: string; order: number; start: string } | null; done: boolean; started: boolean; photos: number; picked: number; toPick: number;
 };
 type Lead = { id: string; name: string; crew: string; on: boolean; color?: string };
 type Settings = { leads: Lead[]; startAddress: string; dayStart: string; dayMinutes: number; maxStops: number; workdays: number[] };
 type Day = { date: string; lead: string; stops: { id: string; start: string; end: string; driveMin: number }[]; driveMin: number; minutes: number };
-type Data = { rows: Row[]; source: string; noMapPoint?: number; settings: Settings; plan: { at: number; by: string; start: string; days: Day[] }; leaveUp: Row[]; skipped: { id: string; client: string; title: string; why: string; jobNumber?: number; jobberJobId?: string; never?: boolean }[] };
+type Data = { rows: Row[]; source: string; noMapPoint?: number; settings: Settings; plan: { at: number; by: string; start: string; days: Day[] }; leaveUp: Row[]; jobsInSeason?: number; skipped: { id: string; client: string; title: string; why: string; jobNumber?: number; jobberJobId?: string; never?: boolean }[] };
 type Tab = "calendar" | "routes" | "unplanned" | "leave" | "done" | "skipped";
 
 const NAVY = "#112E5B";
@@ -114,6 +114,8 @@ export default function TakedownPage() {
 
       {setup && <SetupCard s={d.settings} busy={busy === "settings"} onSave={(settings) => act({ action: "settings", settings }, "settings").then(() => setSetup(false))} />}
       {planner && <PlannerCard d={d} busy={busy === "plan"} unplanned={unplanned.length} onPlan={(o) => act({ action: "plan", ...o }, "plan").then(() => { setPlanner(false); setTab("routes"); })} />}
+
+      <CountCard d={d} />
 
       {(noPics > 0 || mismatch > 0 || uncounted > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
@@ -288,6 +290,34 @@ function StopCard({ r, n, color, time, leads, flat, busy, note, onMove, onUnplan
           {!r.lines.length && <p className="text-slate-500">This job has no line items in Jobber.</p>}
           <p className="text-xs text-slate-500">{r.title}</p>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** How Jobber's install jobs this season add up to the houses on the takedown list, with every job accounted for by name. */
+function CountCard({ d }: { d: Data }) {
+  const [open, setOpen] = useState(false);
+  const merged = d.rows.flatMap((r) => (r.merged ?? []).map((m) => ({ ...m, into: r.client, addr: r.address })));
+  const never = d.skipped.filter((x) => x.never), other = d.skipped.filter((x) => !x.never);
+  const total = d.jobsInSeason ?? d.rows.length + merged.length + d.leaveUp.length + d.skipped.length;
+  const Row = ({ n, label, names }: { n: number; label: string; names?: string[] }) => (
+    <li><b>{n}</b> {label}{names?.length ? <span className="block pl-4 text-xs text-slate-500">{names.join(" · ")}</span> : null}</li>
+  );
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
+      <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between font-semibold text-slate-800">
+        How {total} Jobber jobs become {d.rows.length} houses <ChevronDown size={16} className={`transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <ul className="mt-2 space-y-1.5 text-slate-700">
+          <Row n={total} label="Jobber jobs this season (Aug 1 on)" />
+          <Row n={other.length} label="not holiday takedowns (permanent, bistro, service, servicing)" />
+          <Row n={never.length} label="never installed (install visit not checked off in Jobber)" names={never.map((x) => `${x.client} #${x.jobNumber ?? ""}`)} />
+          <Row n={d.leaveUp.length} label="no takedown (job says no takedown, or customer-owned without takedown)" names={d.leaveUp.map((x) => `${x.client} #${x.jobNumber ?? ""}`)} />
+          <Row n={merged.length} label="second job at a house already on the list (folded into that house)" names={merged.map((m) => `${m.client} #${m.jobNumber ?? ""} → ${m.into}`)} />
+          <li className="border-t border-slate-100 pt-1.5"><b>{d.rows.length}</b> houses to take down</li>
+        </ul>
       )}
     </div>
   );

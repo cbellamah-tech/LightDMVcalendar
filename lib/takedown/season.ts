@@ -18,6 +18,7 @@ export type Stop = {
   notInstalled: boolean;      // its install visit is past its date and not checked off in Jobber: we never installed there
   partial?: boolean;          // the office says it was partly installed: the crew takes down only what went up
   past: { fileId: string; year: number; sure: boolean; thumb: string; kind: "takedown" | "install" }[]; // last seasons' photos in Drive
+  merged?: { jobNumber?: number; client: string; title: string }[]; // other install jobs at the same house, folded into this stop
   pastCount?: { trees: number; wreaths: number; year: number; differs: boolean }; // what Claude counted on the newest takedown photo
   title: string; cls: TdClass; why: string;
   lines: TdLine[]; c: ReturnType<typeof counts>; minutes: number;
@@ -158,11 +159,13 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
   const byHouse = new Map<string, Stop>();
   const out: Stop[] = [];
   for (const s of stops.sort((a, b) => (a.installedOn || "").localeCompare(b.installedOn || ""))) {
-    const k = norm(s.address).split(" ").slice(0, 3).join(" ") || s.id;
+    // Same house = same street address and same customer last name (an apartment or a neighbor never folds in).
+    const k = s.address ? `${norm(s.address)}|${norm(s.last)}` : s.id;
     const first = byHouse.get(k);
     if (first && first.cls === "takedown" && s.cls === "takedown") {
       first.lines = mergeLines(first.lines, s.lines); first.notInstalled = first.notInstalled && s.notInstalled; first.c = counts(first.lines); first.minutes = takedownMinutes(first.lines);
       first.title = `${first.title} + job #${s.jobNumber ?? ""}`.trim();
+      first.merged = [...(first.merged ?? []), { jobNumber: s.jobNumber, client: s.client, title: s.title }];
       continue;
     }
     if (s.cls === "takedown") byHouse.set(k, s);
