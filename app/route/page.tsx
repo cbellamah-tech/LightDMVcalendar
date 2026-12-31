@@ -19,7 +19,8 @@ type Stop = {
 };
 type Day = { date: string; home: P | null; startAddress: string; days: { date: string; n: number }[]; driveMin: number; minutes: number; stops: Stop[] };
 type Lead = { id: string; name: string; color?: string; on?: boolean };
-type Resp = { lead: Lead | null; leads: Lead[]; office: boolean; day: Day | null };
+type Login = { userId: string; name: string; pin: string | null; hasPin: boolean };
+type Resp = { lead: Lead | null; leads: Lead[]; office: boolean; day: Day | null; logins?: Login[] | null; all?: boolean; crews?: { lead: Lead; day: Day }[] };
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const etToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
@@ -43,7 +44,7 @@ export default function RoutePage() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     setDate(q.get("date") || etToday());
-    setLeadId(q.get("lead") || localStorage.getItem("route-lead") || "");
+    setLeadId(q.get("lead") || "");
   }, []);
   const load = useCallback(() => {
     if (!date) return;
@@ -60,7 +61,11 @@ export default function RoutePage() {
   const stops = day?.stops ?? [];
   const left = stops.filter((s) => s.status !== "done");
   const next = stops.find((s) => s.status === "started") ?? stops.find((s) => s.status === "todo");
-  const workDays = useMemo(() => new Map((day?.days ?? []).map((x) => [x.date, x.n])), [day]);
+  const workDays = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const dd of d?.all ? (d.crews ?? []).map((c) => c.day) : day ? [day] : []) for (const x of dd.days ?? []) m.set(x.date, (m.get(x.date) ?? 0) + x.n);
+    return m;
+  }, [d, day]);
   const weekStart = date ? addDays(date, -((dowOf(date) + 6) % 7)) : "";
   const week = weekStart ? Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)) : [];
   const color = d?.lead?.color || NAVY;
@@ -96,8 +101,9 @@ export default function RoutePage() {
           </div>
           {d.office && d.leads.length > 0 ? (
             <label className="text-right text-xs text-slate-500">Viewing as
-              <select value={d.lead?.id ?? ""} onChange={(e) => { setLeadId(e.target.value); localStorage.setItem("route-lead", e.target.value); }}
+              <select value={d.all ? "all" : d.lead?.id ?? ""} onChange={(e) => { setLeadId(e.target.value); localStorage.setItem("route-lead", e.target.value); }}
                 className="mt-0.5 block h-10 rounded-lg border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-800">
+                <option value="all">View all</option>
                 {d.leads.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
             </label>
@@ -120,7 +126,11 @@ export default function RoutePage() {
         </div>
       </div>
 
-      {!d.lead && <p className="m-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">You&apos;re not set up as a crew lead yet. Ask the office to add you under Takedown routes, Leads.</p>}
+      {d.logins && d.logins.length > 0 && <LeadLogins logins={d.logins} set={(l) => setD((x) => (x ? { ...x, logins: l } : x))} />}
+
+      {d.all && <AllCrews crews={d.crews ?? []} date={date} view={view} setView={setView} me={me} pick={(id) => { setLeadId(id); localStorage.setItem("route-lead", id); }} goDate={setDate} />}
+
+      {!d.lead && !d.all && <p className="m-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">You&apos;re not set up as a crew lead yet. Ask the office to add you under Takedown routes, Leads.</p>}
 
       {d.lead && day && (
         <div className="space-y-3 p-4">
@@ -179,6 +189,119 @@ export default function RoutePage() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/* Owners only: the crew leads' sign-ins. Each lead signs in with their name and this PIN and sees only their own
+   jobs and route. New PINs show until an owner taps "Hide PINs". */
+function LeadLogins({ logins, set }: { logins: Login[]; set: (l: Login[]) => void }) {
+  const [open, setOpen] = useState(() => logins.some((l) => l.pin));
+  const [busy, setBusy] = useState("");
+  const act = async (json: Record<string, string>) => {
+    setBusy(json.userId || json.action);
+    try { const r = await api<{ logins: Login[] }>("/api/route", { method: "POST", json }); set(r.logins); } finally { setBusy(""); }
+  };
+  const shown = logins.some((l) => l.pin);
+  return (
+    <div className="mx-4 mt-4 rounded-xl border border-slate-200 bg-white">
+      <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between px-3 py-2.5 text-left text-sm">
+        <span className="font-bold text-slate-900">Crew lead logins</span>
+        <span className="text-xs text-slate-500">{logins.length} leads {open ? "▲" : "▼"}</span>
+      </button>
+      {open && (
+        <div className="border-t border-slate-100 px-3 pb-3">
+          <p className="py-2 text-xs text-slate-500">Each lead goes to <b>light-dm-vcalendar.vercel.app</b>, taps their name and types the PIN. They only see their own jobs and route.</p>
+          <div className="divide-y divide-slate-100">
+            {logins.map((l) => (
+              <div key={l.userId} className="flex items-center justify-between gap-2 py-2">
+                <span className="text-sm font-semibold text-slate-900">{l.name}</span>
+                <span className="flex items-center gap-2">
+                  <span className="font-mono text-base font-bold tracking-widest text-slate-900">{l.pin ?? (l.hasPin ? "PIN set" : "")}</span>
+                  <button onClick={() => act({ action: "newPin", userId: l.userId })} disabled={!!busy} className="h-8 rounded-lg border border-slate-300 px-2 text-xs font-semibold text-slate-700 disabled:opacity-50">
+                    {busy === l.userId ? "..." : "New PIN"}
+                  </button>
+                </span>
+              </div>
+            ))}
+          </div>
+          {shown && <button onClick={() => act({ action: "hidePins" })} disabled={!!busy} className="mt-2 h-9 w-full rounded-lg border border-slate-300 text-xs font-semibold text-slate-700">Hide PINs (they keep working)</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* Owners' "View all": every crew's day on one screen, one colored section per lead, and one map with all of them. */
+function AllCrews({ crews, date, view, setView, me, pick, goDate }: {
+  crews: { lead: Lead; day: Day }[]; date: string; view: "list" | "map"; setView: (v: "list" | "map") => void; me: P | null; pick: (id: string) => void; goDate: (d: string) => void;
+}) {
+  const working = crews.filter((c) => c.day.stops.length);
+  const all = working.flatMap((c) => c.day.stops);
+  const done = all.filter((s) => s.status === "done").length;
+  if (!working.length) {
+    const nx = crews.flatMap((c) => c.day.days.map((x) => x.date)).filter((x) => x > date).sort()[0];
+    return (
+      <div className="m-4 rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
+        No crews out {date === etToday() ? "today" : "this day"}.
+        {nx && <button onClick={() => goDate(nx)} className="mt-2 block w-full font-semibold text-[#112E5B] underline">Next work day: {longDay(nx)}</button>}
+      </div>
+    );
+  }
+  const home = working.find((c) => c.day.home)?.day.home ?? null;
+  return (
+    <div className="space-y-3 p-4">
+      <div className="rounded-xl border border-slate-200 bg-white p-3">
+        <div className="flex items-center justify-between text-sm">
+          <span className="font-bold text-slate-900">{working.length} crew{working.length === 1 ? "" : "s"} · {all.length} visits</span>
+          <span className="text-slate-500">{done} of {all.length} done</span>
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${all.length ? (done / all.length) * 100 : 0}%` }} /></div>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {working.map(({ lead, day }) => {
+            const left = day.stops.filter((s) => s.status !== "done").length;
+            return (
+              <button key={lead.id} onClick={() => pick(lead.id)} className="rounded-lg border border-slate-200 p-2 text-left">
+                <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900"><span className="h-2.5 w-2.5 rounded-full" style={{ background: lead.color || NAVY }} /> {lead.name}</div>
+                <div className="text-xs text-slate-500">{day.stops.length - left}/{day.stops.length} done · until {ampm(day.stops[day.stops.length - 1].end)}</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex rounded-lg bg-slate-100 p-1 text-sm font-semibold">
+        {([["list", "List", List], ["map", "Map", MapIcon]] as const).map(([k, l, I]) => (
+          <button key={k} onClick={() => setView(k)} className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md ${view === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}><I size={15} /> {l}</button>
+        ))}
+      </div>
+
+      {view === "map" && (
+        <div className="overflow-hidden rounded-xl border border-slate-200">
+          <SignMap height={480} fitKey={`all|${date}|${all.length}`} me={me}
+            points={[
+              ...(home ? [{ id: "home", lat: home.lat, lng: home.lng, color: "#475569", label: "Shop", num: "S" }] : []),
+              ...working.flatMap(({ lead, day }) => day.stops.map((s, i) => ({ s, i, lead }))).filter((x) => x.s.pt).map(({ s, i, lead }) => ({
+                id: s.id, lat: s.pt!.lat, lng: s.pt!.lng, color: s.status === "done" ? "#10B981" : lead.color || NAVY, label: `${lead.name}: ${s.client}`, num: String(i + 1),
+                popup: `${lead.name} #${i + 1}<br>${s.client}<br>${s.address}`,
+              })),
+            ]}
+            onPick={(id) => { if (id !== "home") window.location.href = `/jobs/${id}`; }} />
+        </div>
+      )}
+
+      {view === "list" && working.map(({ lead, day }) => {
+        const next = day.stops.find((s) => s.status === "started") ?? day.stops.find((s) => s.status === "todo");
+        return (
+          <div key={lead.id} className="space-y-2">
+            <button onClick={() => pick(lead.id)} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-white" style={{ background: lead.color || NAVY }}>
+              <span className="font-bold">{lead.name}</span>
+              <span className="text-xs text-white/85">{day.stops.length} visits · {ampm(day.stops[0].start)} to {ampm(day.stops[day.stops.length - 1].end)} · {hrs(day.driveMin)} driving</span>
+            </button>
+            {day.stops.map((s, i) => <VisitCard key={s.id} s={s} n={i + 1} next={next?.id === s.id} color={lead.color || NAVY} />)}
+          </div>
+        );
+      })}
     </div>
   );
 }
