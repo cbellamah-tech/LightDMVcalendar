@@ -106,7 +106,7 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
   const ids = raw.map((r) => r.jobberJobId || "");
   const late = await lateJobIds();
   const { kvGet: getOk } = await import("../store");
-  const ok = (await getOk<Record<string, "yes" | "partial">>(INSTALLED_OK)) ?? {};
+  const ok = { ...INSTALLED_BY_OFFICE, ...((await getOk<Record<string, "yes" | "partial">>(INSTALLED_OK)) ?? {}) };
   const [harvests, details] = await Promise.all([
     kvGetMany<Harvest>(ids.map((id) => (id ? IMG + id : "ldmv:none"))),
     kvGetMany<any>(ids.map((id) => (id ? `ldmv:jobdetail:${id}` : "ldmv:none"))),
@@ -162,6 +162,8 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
 const LATE = "ldmv:td:lateJobs";
 /** Jobber job id -> the office says it was installed after all ("yes") or partly ("partial"), though the visit isn't checked off. */
 export const INSTALLED_OK = "ldmv:td:installedOk";
+/** Told to us by the owner in chat (2026-12-31): partly installed this season though the visit was never checked off. */
+const INSTALLED_BY_OFFICE: Record<string, "yes" | "partial"> = { "Z2lkOi8vSm9iYmVyL0pvYi8xNjM4NzIzMzQ=": "partial" };
 async function lateJobIds(): Promise<Set<string>> {
   const { kvGet: get, kvSet: set } = await import("../store");
   const c = await get<{ at: number; ids: string[] }>(LATE);
