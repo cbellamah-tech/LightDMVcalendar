@@ -12,15 +12,15 @@ import { api } from "@/components/ui";
 type Line = { key: string; name: string; description?: string; qty: number; cat: string; owner: "ours" | "customer"; action: "take" | "leave" | "stays"; from: string; images: string[]; designCount?: number; why?: string };
 type Counts = { trees: number; wreaths: number; lines: number; bringBack: number; leaveAtHouse: number; staysUp: number; designMismatch: string[] };
 type Row = {
-  id: string; jobberJobId?: string; jobNumber?: number; crmJobId?: string; client: string; last: string; address: string; bin?: string; installedOn?: string; installDone: boolean;
+  id: string; jobberJobId?: string; jobNumber?: number; crmJobId?: string; client: string; last: string; address: string; bin?: string; installedOn?: string; installDone: boolean; notInstalled?: boolean;
   title: string; cls: string; why: string; lines: Line[]; c: Counts; minutes: number; photoCheck: "none" | "some" | "all"; hasPhone: boolean;
   slot: { date: string; lead: string; order: number; start: string } | null; done: boolean; started: boolean; photos: number; picked: number; toPick: number;
 };
 type Lead = { id: string; name: string; crew: string; on: boolean; color?: string };
 type Settings = { leads: Lead[]; startAddress: string; dayStart: string; dayMinutes: number; maxStops: number; workdays: number[] };
 type Day = { date: string; lead: string; stops: { id: string; start: string; end: string; driveMin: number }[]; driveMin: number; minutes: number };
-type Data = { rows: Row[]; source: string; noMapPoint?: number; settings: Settings; plan: { at: number; by: string; start: string; days: Day[] }; leaveUp: Row[]; skipped: { id: string; client: string; title: string; why: string; jobNumber?: number }[] };
-type Tab = "calendar" | "routes" | "unplanned" | "leave" | "done" | "skipped";
+type Data = { rows: Row[]; source: string; noMapPoint?: number; settings: Settings; plan: { at: number; by: string; start: string; days: Day[] }; leaveUp: Row[]; notInstalled?: Row[]; skipped: { id: string; client: string; title: string; why: string; jobNumber?: number }[] };
+type Tab = "calendar" | "routes" | "unplanned" | "noinstall" | "leave" | "done" | "skipped";
 
 const NAVY = "#112E5B";
 /* Crew colors: each lead's own pick (Leads button), else this palette in lead order. Same list as lib/takedown/plan.ts. */
@@ -28,6 +28,7 @@ const PALETTE = ["#2563EB", "#DC2626", "#059669", "#D97706", "#7C3AED", "#DB2777
 const colorOf = (leads: Lead[], id: string) => { const i = leads.findIndex((l) => l.id === id); return leads[i]?.color || PALETTE[(i < 0 ? 8 : i) % PALETTE.length]; };
 const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
 const t12 = (hm: string) => { const [h, m] = hm.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")}${h < 12 ? "am" : "pm"}`; };
+const jobberUrl = (gid: string) => { try { const n = atob(gid).match(/\/(\d+)$/)?.[1]; return n ? `https://secure.getjobber.com/work_orders/${n}` : ""; } catch { return ""; } };
 const todayEt = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const mapsRoute = (home: string, addrs: string[]) => {
   const list = addrs.filter(Boolean).slice(0, 10);
@@ -88,6 +89,7 @@ export default function TakedownPage() {
   const done = all.filter((r) => r.done);
   const unplanned = all.filter((r) => !r.slot && !r.done);
   const planned = all.filter((r) => r.slot && !r.done);
+  const noInstall = d.notInstalled ?? [];
   const mismatch = all.filter((r) => r.c.designMismatch.length).length;
   const noPics = all.filter((r) => r.photoCheck === "none").length;
 
@@ -99,7 +101,7 @@ export default function TakedownPage() {
           <p className="text-sm text-slate-600">
             {all.length} houses to take down · {done.length} done · {planned.length} on a route · {unplanned.length} not planned
           </p>
-          {(d.leaveUp.length > 0 || mismatch > 0) && <p className="text-xs text-slate-500">{d.leaveUp.length ? `${d.leaveUp.length} not taking down` : ""}{d.leaveUp.length && mismatch ? " · " : ""}{mismatch ? `${mismatch} design checks` : ""}</p>}
+          {(d.leaveUp.length > 0 || mismatch > 0 || noInstall.length > 0) && <p className="text-xs text-slate-500">{noInstall.length ? <button onClick={() => setTab("noinstall")} className="font-semibold text-amber-800 underline">{noInstall.length} installs not checked off in Jobber</button> : null}{noInstall.length && (d.leaveUp.length || mismatch) ? " · " : ""}{d.leaveUp.length ? `${d.leaveUp.length} not taking down` : ""}{d.leaveUp.length && mismatch ? " · " : ""}{mismatch ? `${mismatch} design checks` : ""}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => setPlanner((x) => !x)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#112E5B] px-4 text-sm font-bold text-white"><Route size={18} /> Plan routes</button>
@@ -122,7 +124,7 @@ export default function TakedownPage() {
       {toast && <div className="rounded-lg bg-slate-100 p-2 text-sm text-slate-800">{toast}</div>}
 
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {([["calendar", "Calendar"], ["routes", `Routes ${planned.length}`], ["unplanned", `Not planned ${unplanned.length}`], ["leave", `Not taking down ${d.leaveUp.length}`], ["done", `Done ${done.length}`], ["skipped", `Left off ${d.skipped.length}`]] as [Tab, string][]).map(([k, l]) => (
+        {([["calendar", "Calendar"], ["routes", `Routes ${planned.length}`], ["unplanned", `Not planned ${unplanned.length}`], ...(noInstall.length ? [["noinstall", `Install not checked off ${noInstall.length}`]] : []), ["leave", `Not taking down ${d.leaveUp.length}`], ["done", `Done ${done.length}`], ["skipped", `Left off ${d.skipped.length}`]] as [Tab, string][]).map(([k, l]) => (
           <button key={k} onClick={() => { setTab(k); setOnlyDay(""); }} className={`h-10 shrink-0 rounded-full px-4 text-sm font-semibold ${tab === k ? "bg-[#112E5B] text-white" : "border border-slate-300 bg-white text-slate-700"}`}>{l}</button>
         ))}
         {tab === "routes" && (
@@ -165,6 +167,18 @@ export default function TakedownPage() {
           <p className="text-sm text-slate-600">Installed this season and not on a route yet. Plan routes puts them on the leads&apos; days by area, or add one to a lead and day by hand.</p>
           {!unplanned.length && <Empty text="Every house is on a route." />}
           {unplanned.map((r) => <StopCard key={r.id} r={r} leads={d.settings.leads} onMove={(to) => act({ action: "move", id: r.id, ...to }, `mv:${r.id}`)} busy={busy === `mv:${r.id}`} />)}
+        </div>
+      )}
+
+      {tab === "noinstall" && (
+        <div className="space-y-2">
+          <p className="text-sm text-slate-600">The install visit is past its date and nobody checked it off in Jobber, so we may never have gone to these houses. They stay off the routes. Check each one in Jobber. If the lights did go up, add it to a route.</p>
+          {noInstall.map((r) => (
+            <div key={r.id} className="space-y-1">
+              <StopCard r={r} leads={d.settings.leads} onMove={(to) => act({ action: "move", id: r.id, ...to }, `mv:${r.id}`)} busy={busy === `mv:${r.id}`} note={r.installedOn ? `Install was booked for ${dayName(r.installedOn)}` : undefined} />
+              {r.jobberJobId && jobberUrl(r.jobberJobId) && <a href={jobberUrl(r.jobberJobId)} target="_blank" rel="noreferrer" className="pl-3 text-sm font-semibold text-[#112E5B] underline">Open job #{r.jobNumber} in Jobber</a>}
+            </div>
+          ))}
         </div>
       )}
 
@@ -253,7 +267,7 @@ function StopCard({ r, n, color, time, leads, flat, busy, note, onMove, onUnplan
           <div className="mt-1 flex flex-wrap gap-1 text-xs">
             {r.c.designMismatch.length > 0 && <Chip warn>Design count differs</Chip>}
             {r.photoCheck === "none" && <Chip muted>No design pictures</Chip>}
-            {!r.installDone && <Chip muted>Install not closed in Jobber</Chip>}
+            {r.notInstalled && <Chip warn>Install not checked off in Jobber</Chip>}
             {(r.started || r.done) && <Chip ok>{r.picked}/{r.toPick} lines · <Camera size={11} className="inline" /> {r.photos}</Chip>}
           </div>
           {note && <div className="mt-1 text-xs font-semibold text-amber-800">{note}</div>}

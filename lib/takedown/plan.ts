@@ -51,7 +51,8 @@ export async function overview() {
   const [{ stops, source, range }, plan, s] = await Promise.all([loadSeason(), getPlan(), getSettings()]);
   const slot = new Map<string, { date: string; lead: string; order: number; start: string }>();
   for (const d of plan.days) d.stops.forEach((x, i) => slot.set(x.id, { date: d.date, lead: d.lead, order: i + 1, start: x.start }));
-  const route = stops.filter((x) => x.cls === "takedown");
+  // A house whose install was never checked off in Jobber stays off the routes (and on its own list) unless someone puts it on one.
+  const route = stops.filter((x) => x.cls === "takedown" && (!x.notInstalled || slot.has(x.id)));
   const [checks, pts] = await Promise.all([
     kvGetMany<{ completedAt?: number; arrivedAt?: number; items: Record<string, { counts?: Record<string, number>; photos?: string[] }> }>(route.map((x) => `ldmv:check:${x.id}`)),
     points(route),
@@ -68,6 +69,7 @@ export async function overview() {
   });
   return {
     rows, source, range, settings: s, noMapPoint: rows.filter((r) => !r.pt).length, plan: { at: plan.at, by: plan.by, start: plan.start, days: plan.days },
+    notInstalled: stops.filter((x) => x.cls === "takedown" && x.notInstalled && !slot.has(x.id)).map(publicStop),
     leaveUp: stops.filter((x) => x.cls === "leave_up").map(publicStop),
     skipped: stops.filter((x) => x.cls === "skip").map((x) => ({ id: x.id, client: x.client, title: x.title, why: x.why, jobNumber: x.jobNumber })),
   };
@@ -86,7 +88,7 @@ export async function makePlan(opts: { start?: string; days?: number; leads?: st
   // Keep what's done, started, or (without replan) already planned from today on; plan the rest.
   const keepDays = prev.days.map((d) => ({ ...d, stops: d.stops.filter((x) => doneOrStarted.has(x.id) || (!opts.replan && d.date >= t)) })).filter((d) => d.stops.length);
   const kept = new Set(keepDays.flatMap((d) => d.stops.map((x) => x.id)));
-  const todo = stops.filter((x) => x.cls === "takedown" && !kept.has(x.id) && !doneOrStarted.has(x.id));
+  const todo = stops.filter((x) => x.cls === "takedown" && !x.notInstalled && !kept.has(x.id) && !doneOrStarted.has(x.id));
   // Houses with no map point yet are looked up in one batch first, so the plan groups them by area.
   let allPts = await points(stops);
   if (allPts.some((x, i) => !x && stops[i].address)) {

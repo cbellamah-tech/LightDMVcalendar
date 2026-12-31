@@ -14,7 +14,8 @@ export type Stop = {
   client: string; last: string; address: string; lat?: number; lng?: number; bin?: string;
   phone?: string;             // server only (texts); stripped before it leaves the API
   installedOn?: string;       // yyyy-mm-dd
-  installDone: boolean;       // the install is marked done in Jobber
+  installDone: boolean;       // the install job is closed in Jobber (CASH jobs stay open on purpose, so this alone means nothing)
+  notInstalled: boolean;      // its install visit is past its date and not checked off in Jobber: we may never have gone
   title: string; cls: TdClass; why: string;
   lines: TdLine[]; c: ReturnType<typeof counts>; minutes: number;
   total?: number;             // server only (route sizing)
@@ -102,6 +103,7 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
   const crm = await fromCrm(range);
   const raw = crm ?? (await fromCx(range));
   const ids = raw.map((r) => r.jobberJobId || "");
+  const late = await lateJobIds();
   const [harvests, details] = await Promise.all([
     kvGetMany<Harvest>(ids.map((id) => (id ? IMG + id : "ldmv:none"))),
     kvGetMany<any>(ids.map((id) => (id ? `ldmv:jobdetail:${id}` : "ldmv:none"))),
@@ -113,7 +115,7 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
     const bin = r.bin || details[i]?.bins?.[0];
     return {
       id: stopId(r.jobberJobId || r.crmJobId || `${r.client}|${r.address}`), jobberJobId: r.jobberJobId, jobNumber: r.jobNumber, crmJobId: r.crmJobId, crmClientId: r.crmClientId,
-      client: r.client, last: last(r.client), address: r.address, lat: r.lat, lng: r.lng, bin, phone: r.phone, installedOn: r.start, installDone: r.done,
+      client: r.client, last: last(r.client), address: r.address, lat: r.lat, lng: r.lng, bin, phone: r.phone, installedOn: r.start, installDone: r.done, notInstalled: !!r.jobberJobId && late.has(r.jobberJobId),
       title: r.title.replace(/-?\s*click line item photos to view/i, "").trim(), cls, why, lines, c: counts(lines), minutes: takedownMinutes(lines), total: r.total,
       photoCheck: "none" as const,
     };
@@ -139,7 +141,7 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
     const k = norm(s.address).split(" ").slice(0, 3).join(" ") || s.id;
     const first = byHouse.get(k);
     if (first && first.cls === "takedown" && s.cls === "takedown") {
-      first.lines = mergeLines(first.lines, s.lines); first.c = counts(first.lines); first.minutes = takedownMinutes(first.lines);
+      first.lines = mergeLines(first.lines, s.lines); first.notInstalled = first.notInstalled && s.notInstalled; first.c = counts(first.lines); first.minutes = takedownMinutes(first.lines);
       first.title = `${first.title} + job #${s.jobNumber ?? ""}`.trim();
       continue;
     }
@@ -147,6 +149,28 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
     out.push(s);
   }
   return { stops: out, source: crm ? "crm" : "jobber copy", range };
+}
+
+/** Jobber jobs with a visit past its date that nobody checked off (Jobber's "late" visits). Asked once every
+    20 minutes; if Jobber can't be reached, the last answer is used (or nobody is flagged). */
+const LATE = "ldmv:td:lateJobs";
+async function lateJobIds(): Promise<Set<string>> {
+  const { kvGet: get, kvSet: set } = await import("../store");
+  const c = await get<{ at: number; ids: string[] }>(LATE);
+  if (c && Date.now() - c.at < 20 * 60_000) return new Set(c.ids);
+  try {
+    const { gql, LATE_VISITS_QUERY } = await import("../jobber");
+    const ids: string[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 20; page++) {
+      const d: { visits: { nodes: { job?: { id: string } }[]; pageInfo: { hasNextPage: boolean; endCursor: string } } } = await gql(LATE_VISITS_QUERY, { cursor });
+      for (const v of d.visits.nodes) if (v.job?.id) ids.push(v.job.id);
+      if (!d.visits.pageInfo.hasNextPage) break;
+      cursor = d.visits.pageInfo.endCursor;
+    }
+    await set(LATE, { at: Date.now(), ids });
+    return new Set(ids);
+  } catch { return new Set(c?.ids ?? []); }
 }
 
 /** What may leave the server: no phone numbers, no money. */
