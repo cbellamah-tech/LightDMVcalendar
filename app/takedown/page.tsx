@@ -260,7 +260,10 @@ function StopCard({ r, n, color, time, leads, flat, busy, note, onMove, onUnplan
               <div className="truncate font-bold text-slate-900">{r.client}{time ? <span className="ml-1.5 text-xs font-semibold text-slate-500">{time}</span> : null}</div>
               <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.address)}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 truncate text-sm text-slate-600"><MapPin size={13} className="shrink-0" />{r.address || "No address"}</a>
             </div>
-            {r.bin && <span className="shrink-0 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">Bin {r.bin}</span>}
+            <div className="flex shrink-0 items-start gap-1.5">
+              {r.bin && <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">Bin {r.bin}</span>}
+              {(() => { const p = r.past?.find((x) => x.kind === "takedown"); return p ? <button onClick={() => setOpen(true)} title={`${p.year} takedown photo`}><img src={p.thumb} alt="" loading="lazy" className="h-11 w-11 rounded-md border border-slate-200 object-cover" /></button> : null; })()}
+            </div>
           </div>
           <div className="mt-1 flex flex-wrap gap-1 text-xs">
             {r.partial && <Chip warn>Partly installed</Chip>}

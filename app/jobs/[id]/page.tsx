@@ -30,6 +30,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
   const [viewer, setViewer] = useState("");
   const [marking, setMarking] = useState("");
   const [linesDone, setLinesDone] = useState(true);
+  const [linesShown, setLinesShown] = useState(false);
   const busy = useRef(0);
   const [detail, setDetail] = useState<JobDetail | null>(null);
   const [bring, setBring] = useState<BringList | null>(null);
@@ -112,10 +113,10 @@ export default function JobPage({ params }: { params: { id: string } }) {
         <TakedownMarkup jobId={job.id} address={job.address} title={markTitle} labels={markLabels} shots={c.items[tdItem.id]?.photos.length ?? 0} onSaved={saveMarked} />
       )}
 
-      {takedown && <TakedownLines jobId={job.id} onView={setViewer} onChange={setLinesDone} />}
+      {takedown && <TakedownLines jobId={job.id} onView={setViewer} onChange={setLinesDone} onShown={setLinesShown} />}
 
       {bring && <Bring lists={[bring.items]} repeatBins={detail?.repeat ? detail.drive.bins.map((b) => b.bin) : undefined} />}
-      {detail && <JobInfo d={detail} onView={setViewer} />}
+      {detail && <JobInfo d={detail} onView={setViewer} hideTakedownPhotos={takedown && linesShown} />}
 
       <div className="flex items-center justify-between">
         <h2 className="font-bold">{sop.title}</h2>

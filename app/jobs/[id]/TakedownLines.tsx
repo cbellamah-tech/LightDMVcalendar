@@ -9,9 +9,10 @@ import { api, NAVY } from "@/components/ui";
    are listed apart: take them down and leave them at the house, or don't touch them at all. */
 
 type Line = { key: string; name: string; description?: string; qty: number; cat: string; action: "take" | "leave" | "stays"; images: string[]; designCount?: number; why?: string; from: string };
-type Stop = { lines: Line[]; c: { trees: number; wreaths: number }; bin?: string; title: string };
+type Past = { fileId: string; year: number; sure: boolean; thumb: string; kind: "takedown" | "install"; how?: "bin" | "name" | "gps" };
+type Stop = { lines: Line[]; c: { trees: number; wreaths: number }; bin?: string; title: string; past?: Past[]; pastCount?: { trees: number; wreaths: number; year: number; differs: boolean } };
 
-export default function TakedownLines({ jobId, onView, onChange }: { jobId: string; onView: (u: string) => void; onChange?: (allDone: boolean) => void }) {
+export default function TakedownLines({ jobId, onView, onChange, onShown }: { jobId: string; onView: (u: string) => void; onChange?: (allDone: boolean) => void; onShown?: (shown: boolean) => void }) {
   const [stop, setStop] = useState<Stop | null | undefined>(undefined);
   const [picked, setPicked] = useState<Record<string, number>>({});
   const [err, setErr] = useState("");
@@ -21,6 +22,7 @@ export default function TakedownLines({ jobId, onView, onChange }: { jobId: stri
   const need = stop?.lines.filter((l) => l.action !== "stays") ?? [];
   const allDone = need.length > 0 && need.every((l) => (picked[l.key] ?? 0) >= l.qty);
   useEffect(() => { if (stop) onChange?.(allDone || !need.length); }, [allDone, stop, need.length, onChange]);
+  useEffect(() => { if (stop !== undefined) onShown?.(!!stop?.lines.length); }, [stop, onShown]);
   if (stop === undefined) return null;
   if (!stop || !stop.lines.length) return null;
 
@@ -46,6 +48,7 @@ export default function TakedownLines({ jobId, onView, onChange }: { jobId: stri
         </div>
         {!allDone && need.length > 1 && <button onClick={() => set(null)} className="h-9 rounded-lg border border-slate-300 px-3 text-sm font-semibold">All down</button>}
       </div>
+      <LastTakedown past={(stop.past ?? []).filter((p) => p.kind === "takedown")} count={stop.pastCount} onView={onView} />
       <Group title="Take down, bring back" lines={take} picked={picked} onSet={set} onView={onView} />
       {leave.length > 0 && <Group title="Customer owns these: take down, leave at the house" lines={leave} picked={picked} onSet={set} onView={onView} amber />}
       {stays.length > 0 && (
@@ -55,6 +58,25 @@ export default function TakedownLines({ jobId, onView, onChange }: { jobId: stri
         </div>
       )}
       {err && <div className="text-sm text-red-600">{err}</div>}
+    </div>
+  );
+}
+
+/** Last seasons' takedown photos of this house from Drive (bin number, name, or taken at this address), newest first. */
+function LastTakedown({ past, count, onView }: { past: Past[]; count?: Stop["pastCount"]; onView: (u: string) => void }) {
+  if (!past.length) return <div className="text-xs font-bold uppercase text-slate-400">No takedown photo from past years</div>;
+  return (
+    <div>
+      <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Last takedown photos ({past.length})</div>
+      {count && <p className={`mb-1 text-xs font-semibold ${count.differs ? "text-amber-800" : "text-emerald-700"}`}>{count.year || "Last"} photo shows {count.trees} tree{count.trees === 1 ? "" : "s"} and {count.wreaths} wreath{count.wreaths === 1 ? "" : "s"}{count.differs ? ": different from this year, check what's up." : ", same as this year."}</p>}
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {past.map((p) => (
+          <button key={p.fileId} onClick={() => onView(p.thumb)} className="w-32 shrink-0 text-left">
+            <img src={p.thumb} alt="" loading="lazy" className="h-32 w-32 rounded-lg bg-slate-100 object-cover" onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; }} />
+            <div className="truncate text-[11px] text-slate-500">{p.year || ""}{p.how === "gps" ? " · taken here" : !p.sure ? " · name match" : ""}</div>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
