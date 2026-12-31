@@ -88,7 +88,6 @@ export default function TakedownPage() {
   const done = all.filter((r) => r.done);
   const unplanned = all.filter((r) => !r.slot && !r.done);
   const planned = all.filter((r) => r.slot && !r.done);
-  const trees = all.reduce((t, r) => t + r.c.trees, 0), wreaths = all.reduce((t, r) => t + r.c.wreaths, 0);
   const mismatch = all.filter((r) => r.c.designMismatch.length).length;
   const noPics = all.filter((r) => r.photoCheck === "none").length;
 
@@ -100,7 +99,7 @@ export default function TakedownPage() {
           <p className="text-sm text-slate-600">
             {all.length} houses to take down · {done.length} done · {planned.length} on a route · {unplanned.length} not planned
           </p>
-          <p className="text-xs text-slate-500">{trees} trees · {wreaths} wreaths of ours to bring back{d.leaveUp.length ? ` · ${d.leaveUp.length} not taking down` : ""}{mismatch ? ` · ${mismatch} design checks` : ""}</p>
+          {(d.leaveUp.length > 0 || mismatch > 0) && <p className="text-xs text-slate-500">{d.leaveUp.length ? `${d.leaveUp.length} not taking down` : ""}{d.leaveUp.length && mismatch ? " · " : ""}{mismatch ? `${mismatch} design checks` : ""}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => setPlanner((x) => !x)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#112E5B] px-4 text-sm font-bold text-white"><Route size={18} /> Plan routes</button>
@@ -203,7 +202,6 @@ function RouteCard({ r, lead, color, rows, times, home, leads, busy, onOptimize,
   r: Day; lead: string; color: string; rows: Row[]; times: Day["stops"]; home: string; leads: Lead[]; busy: string;
   onOptimize: () => void; onMove: (id: string, to: { date: string; lead: string; index?: number }) => void; onUnplan: (id: string) => void; onText: () => void;
 }) {
-  const trees = rows.reduce((t, x) => t + x.c.trees, 0), wreaths = rows.reduce((t, x) => t + x.c.wreaths, 0);
   const doneN = rows.filter((x) => x.done).length;
   const link = mapsRoute(home, rows.filter((x) => !x.done).map((x) => x.address));
   return (
@@ -211,7 +209,7 @@ function RouteCard({ r, lead, color, rows, times, home, leads, busy, onOptimize,
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-3">
         <div>
           <div className="flex items-center gap-2 text-lg font-black" style={{ color }}><span className="h-3 w-3 rounded-full" style={{ background: color }} />{lead}</div>
-          <div className="text-xs text-slate-500">{rows.length} houses · {doneN} done · {Math.round(r.minutes / 60 * 10) / 10} h with {r.driveMin} min driving · {trees} trees · {wreaths} wreaths</div>
+          <div className="text-xs text-slate-500">{rows.length} houses · {doneN} done · {Math.round(r.minutes / 60 * 10) / 10} h with {r.driveMin} min driving</div>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {link && <a href={link} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-300 px-2.5 text-sm font-semibold text-slate-800"><MapPin size={14} /> Map</a>}
@@ -253,10 +251,6 @@ function StopCard({ r, n, color, time, leads, flat, busy, note, onMove, onUnplan
             {r.bin && <span className="shrink-0 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">Bin {r.bin}</span>}
           </div>
           <div className="mt-1 flex flex-wrap gap-1 text-xs">
-            {r.c.trees > 0 && <Chip>{r.c.trees} tree{r.c.trees === 1 ? "" : "s"}</Chip>}
-            {r.c.wreaths > 0 && <Chip>{r.c.wreaths} wreath{r.c.wreaths === 1 ? "" : "s"}</Chip>}
-            <Chip>{take.length} to bring back</Chip>
-            {leave.length > 0 && <Chip warn>{leave.length} stay at the house</Chip>}
             {r.c.designMismatch.length > 0 && <Chip warn>Design count differs</Chip>}
             {r.photoCheck === "none" && <Chip muted>No design pictures</Chip>}
             {!r.installDone && <Chip muted>Install not closed in Jobber</Chip>}
