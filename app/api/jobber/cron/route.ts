@@ -20,6 +20,8 @@ export async function GET(req: Request) {
   const { kickCrmSync } = await import("@/lib/crm/jobberSync");
   await kickCrmSync(new URL(req.url).origin, true).catch(() => {});
   await import("@/lib/crm/onsite").then((m) => m.learnOnSite()).catch(() => {});
+  // Today's takedown routes in the shortest driving order before the crews start.
+  await import("@/lib/takedown/plan").then((m) => m.reorderToday()).catch(() => {});
   if (!jobberConfigured() || !(await isConnected())) return NextResponse.json({ skipped: "Jobber not connected", reviews });
   try {
     return NextResponse.json({ count: await syncJobber(40) });

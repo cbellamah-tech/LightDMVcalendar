@@ -7,7 +7,7 @@ const PUBLIC = ["/login", "/api/auth/", "/api/jobber/callback", "/api/jobber/cro
 const OWNER_ONLY = ["/crm", "/api/crm", "/takedown", "/api/takedown", "/tracker", "/api/track", "/calendar", "/api/board", "/insurance", "/api/insurance", "/people", "/api/people", "/settings", "/api/jobber", "/marketing", "/api/marketing", "/api/google", "/briefing", "/reviews", "/api/reviews", "/calls", "/api/calls"];
 
 // Crew leads and crew see their home page, their own jobs and the install course, nothing else.
-const CREW_OK = ["/", "/jobs", "/api/jobs", "/install", "/api/install", "/api/me", "/api/upload", "/api/photos", "/api/training/img", "/crm/work", "/api/crm/work", "/api/crm/boot", "/api/crm/photos"];
+const CREW_OK = ["/", "/route", "/api/route", "/jobs", "/api/jobs", "/install", "/api/install", "/api/me", "/api/upload", "/api/photos", "/api/training/img", "/crm/work", "/api/crm/work", "/api/crm/boot", "/api/crm/photos"];
 // Crew leads also see their crew's course progress and sign people off.
 const CREW_NEVER = ["/install/team", "/api/install/team", "/api/install/signoff"];
 

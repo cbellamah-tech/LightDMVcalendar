@@ -35,7 +35,8 @@ export default function Login() {
     setBusy(false);
     if (!res.ok) return setErr(j.error || `Sign-in failed (error ${res.status}). This deployment may be an older version; open the newest preview.`);
     const next = new URLSearchParams(window.location.search).get("next");
-    window.location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+    // Crew leads open on their day's route, like a field app's schedule.
+    window.location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : j.role === "lead" ? "/route" : "/";
   }
 
   return (

@@ -260,3 +260,81 @@ export async function syncCrewJobs(doc: PlanDoc, stops: Stop[], s: Settings) {
     for (const j of planned) all[j.id] = { ...(all[j.id] ?? {}), ...j };
   });
 }
+
+/* ---------- The crew lead's day (the /route page) ---------- */
+
+/** Which lead a signed-in person is: by name (or Jobber name), else by crew. Office can look at any lead. */
+export async function leadFor(sess: { uid: string; name: string; role: string; crew?: string }, want?: string): Promise<{ lead: Lead | null; leads: Lead[]; office: boolean }> {
+  const s = await getSettings();
+  const office = sess.role === "owner" || sess.role === "manager";
+  if (office) return { lead: s.leads.find((l) => l.id === want) ?? s.leads.find((l) => l.on) ?? null, leads: s.leads, office };
+  const users = await listUsers().catch(() => [] as User[]);
+  const me = users.find((u) => u.id === sess.uid);
+  const names = [sess.name, me?.name, me?.jobberName].filter(Boolean).map((n) => n!.toLowerCase().trim());
+  const first = names.map((n) => n.split(" ")[0]);
+  const lead = s.leads.find((l) => names.includes(l.name.toLowerCase()))
+    ?? s.leads.find((l) => first.includes(l.name.toLowerCase().split(" ")[0]))
+    ?? s.leads.find((l) => !!(me?.crew || sess.crew) && l.crew === (me?.crew || sess.crew)) ?? null;
+  return { lead, leads: lead ? [lead] : [], office };
+}
+
+/** One lead's day: the stops in driving order with times, status, map point, bin and last year's photo. Plus which days they have work. */
+export async function dayView(leadId: string, date: string) {
+  const { cachedSeason } = await import("./season");
+  const [doc, s, stops] = await Promise.all([getPlan(), getSettings(), cachedSeason()]);
+  const mine = doc.days.filter((d) => d.lead === leadId);
+  const d = mine.find((x) => x.date === date);
+  const byId = new Map(stops.map((x) => [x.id, x]));
+  const list = (d?.stops ?? []).map((x) => ({ slot: x, st: byId.get(x.id) })).filter((x) => x.st) as { slot: DayRoute["stops"][number]; st: Stop }[];
+  const [checks, pts, home] = await Promise.all([
+    kvGetMany<{ completedAt?: number; arrivedAt?: number }>(list.map((x) => `ldmv:check:${x.st.id}`)),
+    points(list.map((x) => x.st)),
+    homePoint(s.startAddress),
+  ]);
+  return {
+    date, home, startAddress: s.startAddress,
+    days: mine.map((x) => ({ date: x.date, n: x.stops.length })).sort((a, b) => a.date.localeCompare(b.date)),
+    driveMin: d?.driveMin ?? 0, minutes: d?.minutes ?? 0,
+    stops: list.map(({ slot, st }, i) => ({
+      id: st.id, client: st.client, address: st.address, bin: st.bin ?? null, start: slot.start, end: slot.end, driveMin: slot.driveMin,
+      title: st.title, pieces: st.lines.filter((l) => l.action !== "stays").reduce((n, l) => n + l.qty, 0), partial: !!st.partial,
+      status: checks[i]?.completedAt ? "done" as const : checks[i]?.arrivedAt ? "started" as const : "todo" as const,
+      pt: pts[i], photo: st.past.find((p) => p.kind === "takedown")?.thumb ?? null,
+    })),
+  };
+}
+
+/** Best driving order for what's left of a lead's day: houses already started or finished stay where they are,
+    the rest are ordered from `from` (the lead's phone), else the last finished house, else the start address. */
+export async function reorderDay(date: string, leadId: string, from: P | null, by: string) {
+  const s = await getSettings();
+  const { cachedSeason } = await import("./season");
+  const stops = await cachedSeason();
+  const doc = await getPlan();
+  const d = doc.days.find((x) => x.date === date && x.lead === leadId);
+  if (!d || d.stops.length < 2) return doc;
+  const byId = new Map(stops.map((x) => [x.id, x]));
+  const inDay = d.stops.map((x) => byId.get(x.id)).filter(Boolean) as Stop[];
+  const pts = await points(inDay);
+  const ptMap = new Map(inDay.map((x, i) => [x.id, pts[i]]));
+  const checks = await kvGetMany<{ completedAt?: number; arrivedAt?: number }>(d.stops.map((x) => `ldmv:check:${x.id}`));
+  const fixed = d.stops.filter((_, i) => checks[i]?.completedAt || checks[i]?.arrivedAt);
+  const rest = d.stops.filter((_, i) => !(checks[i]?.completedAt || checks[i]?.arrivedAt));
+  const home = await homePoint(s.startAddress);
+  const start = from ?? (fixed.length ? ptMap.get(fixed[fixed.length - 1].id) ?? null : null) ?? home;
+  const ordered = orderStops(start, rest.map((x) => ({ ...x, pt: ptMap.get(x.id) ?? null }))).map(({ pt: _p, ...x }) => x);
+  d.stops = [...fixed, ...ordered];
+  const mins = new Map(inDay.map((x) => [x.id, x.minutes]));
+  Object.assign(d, retime(d, (id) => ptMap.get(id) ?? null, (id) => mins.get(id) ?? 45, home, s));
+  doc.at = Date.now(); doc.by = by;
+  await kvSet(PLAN, doc);
+  await syncCrewJobs(doc, stops, s);
+  return doc;
+}
+
+/** Every morning (Jobber cron, before anyone starts): each lead's day in the shortest driving order from the start address. */
+export async function reorderToday() {
+  const t = today();
+  const doc = await getPlan();
+  for (const d of doc.days.filter((x) => x.date === t)) await reorderDay(t, d.lead, null, "Morning re-order").catch(() => {});
+}

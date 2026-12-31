@@ -23,6 +23,7 @@ export const TABS: Record<string, Tab> = {
   books: { href: "/crm/books", label: "Books", text: "Accounting: bank, bills, expenses, profit and loss, balance sheet, sales tax.", icon: BookOpen, roles: OWNER },
   myWork: { href: "/crm/work", label: "My work", text: "My visits this week and my time clock.", icon: ClipboardCheck, roles: ["lead", "crew"] },
   today: { href: "/", label: "Today", text: "What's happening today.", icon: Home, roles: EVERYONE },
+  route: { href: "/route", label: "My route", short: "Route", text: "My day: each stop in driving order, map and directions.", icon: MapPin, roles: ["owner", "manager", "lead", "crew"] },
   jobs: { href: "/jobs", label: "Jobs", text: "Every install, takedown and fix, with the crew checklist and photos.", icon: ClipboardCheck, roles: EVERYONE },
   tracker: { href: "/tracker", label: "Santa tracker", short: "Tracker", text: "Where each crew is, the day's route and every customer's ETA.", icon: Truck, roles: OFFICE },
   calendar: { href: "/calendar", label: "Calendar", text: "Chris and Liam's recurring task board.", icon: CalendarDays, roles: OWNER },
@@ -48,15 +49,15 @@ export const TABS: Record<string, Tab> = {
 const PRIMARY: Record<Role, (keyof typeof TABS)[]> = {
   owner: ["today", "takedown", "jobs", "marketing"],
   manager: ["today", "takedown", "jobs", "marketing"],
-  lead: ["today", "jobs", "install", "crewTraining"],
-  crew: ["today", "jobs", "install"],
+  lead: ["route", "today", "jobs", "install"],
+  crew: ["route", "today", "jobs", "install"],
   signs: ["signs"],
 };
 
 /** Everything else, grouped by what it's for. A group a role can't see anything in disappears. */
 const GROUPS: { title: string; tabs: (keyof typeof TABS)[] }[] = [
   { title: "CRM", tabs: ["takedown", "crm", "crmSchedule", "crmClients", "crmRequests", "crmQuotes", "crmJobs", "crmInvoices"] },
-  { title: "Run the day", tabs: ["myWork", "jobs", "tracker", "calendar", "signs"] },
+  { title: "Run the day", tabs: ["route", "myWork", "jobs", "tracker", "calendar", "signs"] },
   { title: "Bring in work", tabs: ["calls", "customers", "marketing", "cleanup", "briefing", "bots", "training"] },
   { title: "Money and papers", tabs: ["books", "expenses", "costs", "insurance"] },
   { title: "Team", tabs: ["people", "reviews", "install", "crewTraining", "jobber"] },

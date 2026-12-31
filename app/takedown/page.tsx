@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, Loader2, MapPin, MessageSquare, Route, Settings2, Sparkles, Undo2, Wand2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, Loader2, MapPin, MessageSquare, Route, Settings2, Smartphone, Sparkles, Undo2, Wand2, X } from "lucide-react";
 import { api } from "@/components/ui";
 
 /* Takedown, for the office: every holiday install this season becomes a takedown stop with its own checklist
@@ -107,6 +107,7 @@ export default function TakedownPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => setPlanner((x) => !x)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#112E5B] px-4 text-sm font-bold text-white"><Route size={18} /> Plan routes</button>
+          <Link href="/route" className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800"><Smartphone size={18} /> Crew lead view</Link>
           <button onClick={() => setSetup((x) => !x)} aria-label="Crew leads and start address" className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800"><Settings2 size={18} /> Leads</button>
         </div>
       </div>

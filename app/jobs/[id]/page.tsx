@@ -79,7 +79,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
   return (
     <div className="max-w-2xl mx-auto p-4 space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <Link href="/jobs" className="text-sm text-slate-500 flex items-center gap-1"><ArrowLeft size={16} /> All jobs</Link>
+        <Link href={job.source === "takedown" ? "/route" : "/jobs"} className="text-sm text-slate-500 flex items-center gap-1"><ArrowLeft size={16} /> {job.source === "takedown" ? "My route" : "All jobs"}</Link>
         {d.crmJobId && <Link href={`/crm/jobs/${d.crmJobId}`} className="text-sm font-semibold rounded-lg border border-slate-200 bg-white px-3 py-1.5" style={{ color: NAVY }}>Open in CRM</Link>}
       </div>
       <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-1">
