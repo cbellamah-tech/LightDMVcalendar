@@ -30,7 +30,7 @@ export type CrewDay = { crew: string; day: string; lead: string; stops: Stop[]; 
 const TZ = "America/New_York";
 const PING = (crew: string) => `ldmv:trk:ping:${crew}`;
 const TRAIL = (crew: string, day: string) => `ldmv:trk:trail:${crew}:${day}`;
-const GEO = (address: string) => `ldmv:geo:${createHash("sha1").update(norm(address)).digest("hex").slice(0, 20)}`;
+export const GEO = (address: string) => `ldmv:geo:${createHash("sha1").update(norm(address)).digest("hex").slice(0, 20)}`;
 const TOKEN = (t: string) => `ldmv:trk:tok:${t}`;
 const JOB_TOKEN = (jobId: string) => `ldmv:trk:job:${jobId}`;
 const SENT = (jobId: string) => `ldmv:trk:sent:${jobId}`;

@@ -6,7 +6,7 @@ import { NAVY } from "@/components/ui";
 import type { DetailFile, DrivePhoto, JobDetail } from "../types";
 
 /** Everything the crew needs from Jobber and Drive: repeat or new, bin, last takedown photos, notes, line items. No prices. */
-export default function JobInfo({ d, onView }: { d: JobDetail; onView: (url: string) => void }) {
+export default function JobInfo({ d, onView, hideTakedownPhotos }: { d: JobDetail; onView: (url: string) => void; hideTakedownPhotos?: boolean }) {
   const [allLines, setAllLines] = useState(false);
   const bins = d.drive.bins;
   const lines = d.lines.filter((l) => l.name.trim().toUpperCase() !== "NOTE" || l.description);
@@ -29,7 +29,8 @@ export default function JobInfo({ d, onView }: { d: JobDetail; onView: (url: str
         {d.repeatWhy && <p className="text-xs text-slate-500">{d.repeatWhy}.</p>}
         {d.repeat && !bins.length && <p className="text-xs text-amber-700">No bin number found in Jobber notes or the bin list. Check the storage unit.</p>}
 
-        <PhotoStrip title="Takedown photos" empty="No takedown photo" photos={d.drive.photos} onView={onView} />
+        {/* On a takedown the pick list above shows the season-checked photos; don't list them twice. */}
+        {!hideTakedownPhotos && <PhotoStrip title="Takedown photos" empty="No takedown photo" photos={d.drive.photos} onView={onView} />}
         <PhotoStrip title="Install photos from our library" empty="No install photos in our library" photos={d.drive.installPhotos ?? []} onView={onView} />
       </div>
 

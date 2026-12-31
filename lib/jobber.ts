@@ -150,7 +150,7 @@ query LdmvVisits($after: ISO8601DateTime!, $before: ISO8601DateTime!, $cursor: S
 
 // Visits Jobber marks late (past their date, not completed). Only the fixes are kept from these, so a
 // service call that was missed stays on the schedule until someone completes it.
-const LATE_VISITS_QUERY = VISITS_QUERY
+export const LATE_VISITS_QUERY = VISITS_QUERY
   .replace("query LdmvVisits($after: ISO8601DateTime!, $before: ISO8601DateTime!, $cursor: String)", "query LdmvLateVisits($cursor: String)")
   .replace("filter: { startAt: { after: $after, before: $before } }", "filter: { status: LATE }");
 

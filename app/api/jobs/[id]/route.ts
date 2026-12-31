@@ -40,7 +40,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   // Job details only on the first load. A saved copy shows at once; a stale one is refreshed from Jobber after the answer.
   let detail = null;
   let bring = null;
-  if (job.source === "jobber" && new URL(req.url).searchParams.get("detail") === "1") {
+  if (job.source !== "sample" && new URL(req.url).searchParams.get("detail") === "1") {
     const [connected, idx, lib] = await Promise.all([isConnected(), loadDriveIndex(), loadLibrary()]);
     const d = job.jobberJobId && connected ? await getJobDetail(job.jobberJobId, { stale: "background", have: cached }).catch(() => null) : null;
     detail = withDrive(idx, d, job.client, lib);
@@ -52,7 +52,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   // Google review bonuses: the office sees how each was placed; a crew sees who earned it.
   const reviews = (bonuses[job.id] ?? []).map((b) => (isOffice(s) ? b : { ...b, how: undefined }));
   // The same job in the CRM (office only), so the page can link to it.
-  const crmJobId = isOffice(s) && job.source === "jobber" ? await import("@/lib/crm/appLinks").then((m) => m.crmJobForJobber(job.jobberJobId)).catch(() => undefined) : undefined;
+  const crmJobId = isOffice(s) && job.source !== "sample" ? await import("@/lib/crm/appLinks").then((m) => m.crmJobForJobber(job.jobberJobId)).catch(() => undefined) : undefined;
   return NextResponse.json({ job, checklist, sop: SOPS[job.kind], progress: checklistProgress(checklist), detail, bring, pay, parts, reviews, crmJobId });
 }
 
@@ -80,6 +80,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     if (p.requiredLeft.length) {
       const names = sop.items.filter((i) => p.requiredLeft.includes(i.id)).map((i) => i.text);
       return NextResponse.json({ error: `Still required: ${names.join("; ")}` }, { status: 400 });
+    }
+    // A takedown on the route plan is done only once every line of the install is accounted for.
+    if (job.source === "takedown" && !c.items["td-lines"]?.done) {
+      const { cachedSeason } = await import("@/lib/takedown/season");
+      const st = (await cachedSeason()).find((x) => x.id === job.id);
+      if (st?.lines.some((l) => l.action !== "stays")) return NextResponse.json({ error: "Tick off every line in What comes down first." }, { status: 400 });
     }
     c.completedAt = Date.now();
     c.completedBy = s.name;

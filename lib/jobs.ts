@@ -5,7 +5,7 @@ import type { User } from "./users";
 
 export type Job = {
   id: string;               // "jv_<jobber visit id>" or "sample-..."
-  source: "jobber" | "sample";
+  source: "jobber" | "sample" | "takedown"; // takedown: a stop on the takedown route plan (lib/takedown/plan.ts)
   jobberVisitId?: string;
   jobberJobId?: string;
   jobNumber?: number;
@@ -36,16 +36,19 @@ const checkKey = (jobId: string) => `ldmv:check:${jobId}`;
 /** Fixes (service calls) are the Jobber visits or jobs whose title starts with "Service". */
 export const isFixTitle = (title?: string) => /^\s*service\b/i.test(title || "");
 
-/** Takedown if the title says so, otherwise install (Jan to Mar defaults to takedown). Fixes are decided by the caller. */
+/** Takedown if the title says so, otherwise install. Jobber titles name the whole service ("Installation, Maintenance,
+    Takedown, and Storage"), so a title that says both goes by the date: a holiday visit from January to March is the
+    takedown. Permanent, bistro, year-round and servicing work is never a takedown, whatever the date (chris,
+    2026-12-30: permanent and bistro jobs were landing on the takedown list). Fixes are decided by the caller. */
+const NEVER_TAKEDOWN = /permanent|trim lighting|track light|bistro|caf[eé] lights?|string lights?|patio lights?|year[- ]?round|courtyard|annual servic|servicing|landscape lighting|no[\s-]*take[\s-]*down/i;
 export function kindFor(title: string, start: string): JobKind {
-  // Most Jobber titles name the whole service ("Installation, Maintenance, Takedown, and Storage"), so a title that
-  // says both goes by the visit date: January to March is the takedown, the rest of the year the install.
+  if (NEVER_TAKEDOWN.test(title)) return "install";
   const down = /take ?down|removal|remove|teardown/i.test(title);
   const up = /install/i.test(title);
   if (down && !up) return "takedown";
   if (up && !down) return "install";
   const m = new Date(start).getMonth();
-  return m <= 2 ? "takedown" : "install";
+  return down && m <= 2 ? "takedown" : "install";
 }
 
 /** Which crew a job belongs to, from the names Jobber has assigned. */
@@ -64,7 +67,10 @@ export function crewFor(names: string[], users: User[]): string | undefined {
 export async function getJobs() {
   const all = (await kvGet<Record<string, Job>>(JOBS)) ?? {};
   // Jobs saved before kindFor learned full-service titles were stored as takedowns; correct them on read.
-  for (const j of Object.values(all)) if (j.kind !== "fix") j.kind = kindFor(j.title, j.start);
+  for (const j of Object.values(all)) if (j.kind !== "fix" && j.source !== "takedown") j.kind = kindFor(j.title, j.start);
+  // A Jobber takedown visit for a house that's already on the takedown plan shows once (the plan's stop).
+  const planned = new Set(Object.values(all).filter((j) => j.source === "takedown" && j.jobberJobId).map((j) => j.jobberJobId));
+  for (const [id, j] of Object.entries(all)) if (j.source === "jobber" && j.kind === "takedown" && j.jobberJobId && planned.has(j.jobberJobId)) delete all[id];
   return all;
 }
 

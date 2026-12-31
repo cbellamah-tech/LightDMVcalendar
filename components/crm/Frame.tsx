@@ -305,7 +305,7 @@ function GlobalSearch() {
   // Pages first (any page in the app this person can open), then clients, requests, quotes, jobs and invoices.
   const pages = useMemo(() => {
     const crm: { label: string; href: string; text?: string }[] = [...TOP, ...WORK, ...(boot?.me.owner || (boot?.me.perms?.books ?? 0) > 0 ? BOOKS.map((b) => ({ ...b, label: b.href === "/crm/books" ? "Bookkeeping" : b.label })) : []),
-      { href: "/crm/pricebook", label: "Pricebook" }, { href: "/crm/reports", label: "Reports" }, { href: "/crm/timesheets", label: "Timesheets" }, { href: "/crm/schedule/routes", label: "Takedown routes" }, { href: "/crm/settings", label: "Settings" }];
+      { href: "/crm/pricebook", label: "Pricebook" }, { href: "/crm/reports", label: "Reports" }, { href: "/crm/timesheets", label: "Timesheets" }, { href: "/takedown", label: "Takedown routes" }, { href: "/crm/settings", label: "Settings" }];
     const app: Tab[] = [TABS.today, ...appGroups(!!boot?.me.owner).flatMap((g) => g.tabs)];
     return [...crm.map((c) => ({ label: c.label, href: c.href, text: "" })), ...app.map((t) => ({ label: t.label, href: t.href, text: t.text }))];
   }, [boot]);

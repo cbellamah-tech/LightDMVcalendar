@@ -1,5 +1,5 @@
 export type Job = {
-  id: string; source: "jobber" | "sample"; jobNumber?: number; title: string; client: string; address: string;
+  id: string; source: "jobber" | "sample" | "takedown"; jobNumber?: number; title: string; client: string; address: string;
   start: string; end?: string; kind: "install" | "takedown" | "fix"; crew?: string; assignedNames: string[];
   request?: string; requestedAt?: string; doneInJobber?: boolean;
 };

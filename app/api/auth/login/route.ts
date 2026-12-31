@@ -46,7 +46,7 @@ async function login(req: Request) {
 
   await kvSet(lockKey, { n: 0, at: 0 });
   const token = await signSession({ uid: user.id, name: user.name, role: user.role, crew: user.crew });
-  const res = NextResponse.json({ ok: true });
+  const res = NextResponse.json({ ok: true, role: user.role });
   res.cookies.set(COOKIE, token, cookieOptions);
   return res;
 }

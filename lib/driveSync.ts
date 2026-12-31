@@ -18,7 +18,7 @@ const FOLDER = "application/vnd.google-apps.folder";
 const SHEET = "application/vnd.google-apps.spreadsheet";
 const ALL = "supportsAllDrives=true&includeItemsFromAllDrives=true";
 
-export type DriveSyncStatus = { at?: number; error?: string; bins?: number; takedown?: number; install?: number; sheets?: string[]; folders?: number };
+export type DriveSyncStatus = { at?: number; error?: string; bins?: number; takedown?: number; install?: number; sheets?: string[]; folders?: number; gps?: number; v?: number };
 
 async function list(q: string, fields = "id,name,mimeType"): Promise<any[]> {
   const out: any[] = [];
@@ -62,7 +62,7 @@ async function readBins() {
 
 async function readPhotos() {
   const folders = await list(`mimeType = '${FOLDER}' and trashed = false and (name contains 'Takedown' or name contains 'Holiday Lighting')`);
-  const takedown: { fileId: string; title: string; bin: string | null; label: string; year: number }[] = [];
+  const takedown: { fileId: string; title: string; bin: string | null; label: string; year: number; lat?: number; lng?: number }[] = [];
   const install: typeof takedown = [];
   for (const f of folders) {
     const isTakedown = /takedown|take down/i.test(f.name);
@@ -71,12 +71,16 @@ async function readPhotos() {
     const add = (p: any, folderLabel?: string) => {
       // A photo inside a customer's own subfolder ("418-Doe/IMG_1234.heic") takes the folder's name.
       const named = folderLabel && /^(img|photo|image|dsc|pxl)[-_ ]?\d|^photo-output|^\d+$/i.test(base(p.name)) ? folderLabel : base(p.name);
-      if (isTakedown) takedown.push({ fileId: p.id, title: p.name, year: y, ...parseTakedown(named) });
+      // Where the phone was when it took the picture: the only way to tell whose house an untitled "photo-output" is.
+      const loc = p.imageMediaMetadata?.location;
+      const gps = loc && Number.isFinite(loc.latitude) && Number.isFinite(loc.longitude) && (loc.latitude || loc.longitude) ? { lat: loc.latitude, lng: loc.longitude } : {};
+      if (isTakedown) takedown.push({ fileId: p.id, title: p.name, year: y, ...parseTakedown(named), ...gps });
       else install.push({ fileId: p.id, title: p.name, year: y, bin: null, label: named });
     };
-    for (const p of await list(`'${f.id}' in parents and mimeType contains 'image/' and trashed = false`, "id,name")) add(p);
+    const F = isTakedown ? "id,name,imageMediaMetadata(location)" : "id,name";
+    for (const p of await list(`'${f.id}' in parents and mimeType contains 'image/' and trashed = false`, F)) add(p);
     for (const sub of await list(`'${f.id}' in parents and mimeType = '${FOLDER}' and trashed = false`))
-      for (const p of await list(`'${sub.id}' in parents and mimeType contains 'image/' and trashed = false`, "id,name")) add(p, sub.name.trim());
+      for (const p of await list(`'${sub.id}' in parents and mimeType contains 'image/' and trashed = false`, F)) add(p, sub.name.trim());
   }
   return { takedown, install, folders: folders.length };
 }
@@ -86,7 +90,8 @@ export const driveSyncStatus = async () => (await kvGet<DriveSyncStatus>(STATUS)
 /** Rebuild the index from Drive when it is older than 6 hours (or now, with force). Quietly skips when Google isn't connected. */
 export async function syncDriveIndex(force = false): Promise<DriveSyncStatus> {
   const prev = await driveSyncStatus();
-  if (!force && prev.at && Date.now() - prev.at < MAX_AGE) return prev;
+  // v2 reads each takedown photo's GPS: rebuild once right away instead of waiting out the 6 hours.
+  if (!force && prev.at && Date.now() - prev.at < MAX_AGE && (prev.v ?? 1) >= 2) return prev;
   if (!(await googleStatus()).connected) return prev;
   try {
     const [{ bins, sheets }, { takedown, install, folders }] = await Promise.all([readBins(), readPhotos()]);
@@ -99,11 +104,11 @@ export async function syncDriveIndex(force = false): Promise<DriveSyncStatus> {
       takedownPhotos: takedown.length ? takedown : old.takedownPhotos,
       installPhotos: install.length ? install : old.installPhotos ?? [],
     }, true);
-    const s: DriveSyncStatus = { at: Date.now(), bins: bins.length, takedown: takedown.length, install: install.length, sheets, folders };
+    const s: DriveSyncStatus = { at: Date.now(), bins: bins.length, takedown: takedown.length, install: install.length, sheets, folders, gps: takedown.filter((p) => p.lat != null).length, v: 2 };
     await kvSet(STATUS, s);
     return s;
   } catch (e: any) {
-    const s = { ...prev, at: Date.now() - MAX_AGE + 30 * 60_000, error: e.message }; // try again in half an hour
+    const s = { ...prev, at: Date.now() - MAX_AGE + 30 * 60_000, error: e.message, v: 2 }; // try again in half an hour
     await kvSet(STATUS, s);
     return s;
   }

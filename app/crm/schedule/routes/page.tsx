@@ -13,7 +13,7 @@ const hhmm = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""
 
 export default function RoutePlanner() {
   const { boot, reload } = useBoot();
-  const [kind, setKind] = useState("takedown");
+  const [kind, setKind] = useState("unscheduled");
   const [start, setStart] = useState("");
   const [days, setDays] = useState<number | "">(30);
   const [r, setR] = useState<any>(null);
@@ -33,12 +33,13 @@ export default function RoutePlanner() {
   return (
     <div>
       <ListHead title="Route Planner" actions={<>{owner && <Btn onClick={imp} disabled={!!busy}>{busy === "imp" ? "Importing…" : `Import paid customers (${boot.today.slice(0, 4)} Ledger)`}</Btn>}<Btn href="/crm/schedule">Back to Schedule</Btn></>} />
+      <a href="/takedown" className="mb-4 block rounded-lg border border-[var(--crm-line)] bg-white p-3 text-[14px]"><b>Takedowns are planned on the Takedown page</b>: every holiday install this season, routes for each crew lead, the pick-up checklist and texts. This planner is for other open work.</a>
       <div className="grid gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
         <div className="space-y-4">
           <div className="rounded-lg border border-[var(--crm-line)] bg-white p-4">
             <h2 className="mb-3 text-[20px] font-bold">Plan</h2>
             <div className="space-y-3">
-              <label className="block text-[13px] font-semibold">What to plan<Select value={kind} onValue={setKind} options={[{ id: "takedown", label: "Takedowns" }, { id: "unscheduled", label: "Every open job with no visit" }]} /></label>
+              <label className="block text-[13px] font-semibold">What to plan<Select value={kind} onValue={setKind} options={[{ id: "unscheduled", label: "Every open job with no visit" }]} /></label>
               <label className="block text-[13px] font-semibold">Start<Input type="date" value={start} onValue={setStart} /></label>
               <label className="block text-[13px] font-semibold">Days to fill<NumInput value={days} onValue={(v) => setDays(v === "" ? "" : Number(v))} /></label>
               <Btn kind="primary" className="w-full" onClick={plan} disabled={!!busy}>{busy === "plan" ? "Planning…" : "Plan Routes"}</Btn>
