@@ -61,11 +61,7 @@ export async function overview() {
   // Fresh bin sheets and takedown photos from Drive (no-op when read in the last 6 hours).
   const { syncDriveIndex } = await import("../driveSync");
   await syncDriveIndex().catch(() => {});
-  const old = await getPlan();
-  if (old.at && (old.v ?? 1) < PLAN_V) {
-    const t = today();
-    await makePlan({ replan: true, start: old.start >= t ? old.start : undefined, days: 45, by: "Area planner" }).catch(() => {});
-  }
+  await ensurePlan();
   const [{ stops, source, range, photoReport }, plan, s] = await Promise.all([loadSeason(), getPlan(), getSettings()]);
   const slot = new Map<string, { date: string; lead: string; order: number; start: string }>();
   for (const d of plan.days) d.stops.forEach((x, i) => slot.set(x.id, { date: d.date, lead: d.lead, order: i + 1, start: x.start }));
@@ -100,7 +96,7 @@ export async function makePlan(opts: { start?: string; days?: number; leads?: st
   const { stops } = await loadSeason();
   const prev = await getPlan();
   const t = today();
-  const start = opts.start && opts.start >= t ? opts.start : addDays(t, 1);
+  const start = opts.start && opts.start >= t ? opts.start : addDays(t, 1).endsWith("-01-01") ? addDays(t, 2) : addDays(t, 1);
   const leads = s.leads.filter((l) => l.on && (!opts.leads?.length || opts.leads.includes(l.id)));
   const checks = await kvGetMany<{ completedAt?: number; arrivedAt?: number }>(stops.map((x) => `ldmv:check:${x.id}`));
   const doneOrStarted = new Set(stops.filter((_, i) => checks[i]?.completedAt || checks[i]?.arrivedAt).map((x) => x.id));
@@ -294,8 +290,21 @@ export async function reorderDay(date: string, leadId: string, from: P | null, b
   return doc;
 }
 
+/** Every takedown house assigned to a lead and a day: plans the season when nothing is planned yet, redoes a plan
+    from the older planner once, and adds houses that are new since the last plan (keeping what's planned). */
+export async function ensurePlan() {
+  const old = await getPlan();
+  const t = today();
+  // New Year's Day off: a fresh plan starts the next workday after it.
+  const next = (() => { let d = addDays(t, 1); if (d.endsWith("-01-01")) d = addDays(d, 1); return d; })();
+  if (!old.at || !old.days.length) return makePlan({ start: next, days: 45, by: "Auto plan" }).catch(() => null);
+  if ((old.v ?? 1) < PLAN_V) return makePlan({ replan: true, start: old.start >= next ? old.start : next, days: 45, by: "Area planner" }).catch(() => null);
+  return null;
+}
+
 /** Every morning (Jobber cron, before anyone starts): each lead's day in the shortest driving order from the start address. */
 export async function reorderToday() {
+  await ensurePlan();
   const t = today();
   const doc = await getPlan();
   for (const d of doc.days.filter((x) => x.date === t)) await reorderDay(t, d.lead, null, "Morning re-order").catch(() => {});
