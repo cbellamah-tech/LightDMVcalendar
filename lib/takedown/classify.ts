@@ -93,30 +93,41 @@ const lineId = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.ch
 export function buildLines(jobTitle: string, job: SrcLine[], invoice: SrcLine[] = []): TdLine[] {
   const customerJob = CUSTOMER_JOB.test(jobTitle);
   const out: TdLine[] = [];
-  const seen = new Map<string, number>();
   const add = (l: SrcLine, from: "job" | "invoice") => {
     if (!l.name?.trim() || NOT_GEAR.test(l.name) || NOT_GEAR.test(cleanName(l.name))) return;
     const qty = Math.max(0, Math.round(Number(l.qty ?? 1)));
     if (!qty) return;
     const name = cleanName(l.name) || l.name.trim();
-    const sig = `${norm(name)}|${l.unitPrice ?? ""}|${norm(l.description || "").slice(0, 60)}`;
-    if (seen.has(sig)) {
-      const i = seen.get(sig)!;
-      // The invoice repeats the job line: keep one, the larger count (it may have been upsold on the day).
-      if (from === "invoice") { out[i].qty = Math.max(out[i].qty, qty); out[i].images = [...new Set([...out[i].images, ...(l.images ?? [])])]; return; }
-    }
     const owner: Owner = l.owner ?? (customerJob || CUSTOMER_NAME.test(l.name) || CUSTOMER_DESC.test(l.description || "") ? "customer" : "ours");
     const stays = PERMANENT_JOB.test(l.name) || BISTRO.test(l.name);
     const action: Action = stays ? "stays" : owner === "customer" ? "leave" : "take";
     const cat = catOf(name, l.description);
     const why = stays ? "Permanent / bistro: stays up" : owner === "customer" ? (cat === "wreath" ? "Customer's own wreath: don't take it" : "Customer owns it: take down, leave at the house") : undefined;
-    seen.set(sig, out.length);
-    out.push({ key: lineId(`${from}|${sig}|${out.length}`), name, description: l.description?.trim().slice(0, 300) || undefined, qty, cat, owner, action, from, images: l.images ?? [], why });
+    out.push({ key: lineId(`${from}|${norm(name)}|${out.length}`), name, description: l.description?.trim().slice(0, 300) || undefined, qty, cat, owner, action, from, images: l.images ?? [], why });
   };
   job.forEach((l) => add(l, "job"));
+  const extra: TdLine[] = [];
+  const keep = out.splice(0);
   invoice.forEach((l) => add(l, "invoice"));
+  extra.push(...out.splice(0));
+  out.push(...mergeLines(keep, extra));
   // A customer-owned wreath is not ours to handle at all: it never shows as a pick-up, only as a "don't take" note.
   for (const l of out) if (l.cat === "wreath" && l.owner === "customer") l.action = customerJob ? "leave" : "stays";
+  return out;
+}
+
+/** Cross-reference a second list (the invoice, or another job at the same house) against the base list.
+    A line with the same name as a base line is the same piece, listed once (the larger quantity wins, in case it was
+    upsold on the day); only lines the base doesn't have are added, as extras. Each base line matches at most once,
+    so a job that really has two tree lines keeps both. */
+export function mergeLines(base: TdLine[], more: TdLine[]): TdLine[] {
+  const out = base.map((l) => ({ ...l, images: [...l.images] }));
+  const used = new Set<number>();
+  for (const l of more) {
+    const i = out.findIndex((b, k) => !used.has(k) && k < base.length && norm(b.name) === norm(l.name));
+    if (i >= 0) { used.add(i); out[i].qty = Math.max(out[i].qty, l.qty); out[i].images = [...new Set([...out[i].images, ...l.images])]; continue; }
+    out.push({ ...l, key: out.some((b) => b.key === l.key) ? `${l.key}x${out.length}` : l.key });
+  }
   return out;
 }
 

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { kvGetMany, kvGetPrefix } from "../store";
-import { buildLines, classifyJob, counts, takedownMinutes, type SrcLine, type TdClass, type TdLine } from "./classify";
+import { buildLines, classifyJob, counts, mergeLines, takedownMinutes, type SrcLine, type TdClass, type TdLine } from "./classify";
 
 /* Every holiday install of this season, as a takedown stop: who, where, bin, phone (server side, for texts),
    the takedown checklist lines (job + invoice, with the line's design pictures and what the design shows) and
@@ -139,7 +139,7 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
     const k = norm(s.address).split(" ").slice(0, 3).join(" ") || s.id;
     const first = byHouse.get(k);
     if (first && first.cls === "takedown" && s.cls === "takedown") {
-      first.lines.push(...s.lines); first.c = counts(first.lines); first.minutes = takedownMinutes(first.lines);
+      first.lines = mergeLines(first.lines, s.lines); first.c = counts(first.lines); first.minutes = takedownMinutes(first.lines);
       first.title = `${first.title} + job #${s.jobNumber ?? ""}`.trim();
       continue;
     }
