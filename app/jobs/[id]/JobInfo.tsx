@@ -1,9 +1,8 @@
 "use client";
 
-import { binLabel } from "@/lib/takedown/constants";
+import { binClass, binLabel } from "@/lib/takedown/constants";
 import { useState } from "react";
 import { ExternalLink, FileText, Image as ImageIcon, Package, StickyNote } from "lucide-react";
-import { NAVY } from "@/components/ui";
 import type { DetailFile, DrivePhoto, JobDetail } from "../types";
 
 /** Everything the crew needs from Jobber and Drive: repeat or new, bin, last takedown photos, notes, line items. No prices. */
@@ -21,7 +20,7 @@ export default function JobInfo({ d, onView, hideTakedownPhotos, hideLines }: { 
             {d.repeat ? "REPEAT CUSTOMER" : "NEW CUSTOMER"}
           </span>
           {bins.map((b) => (
-            <span key={b.bin} className="text-xs font-extrabold px-2 py-1 rounded text-white flex items-center gap-1" style={{ background: NAVY }}>
+            <span key={b.bin} className={`text-xs font-extrabold px-2 py-1 rounded flex items-center gap-1 ${binClass(b.bin)}`}>
               <Package size={12} /> {binLabel(b.bin).toUpperCase()}{b.status ? ` · ${b.status}` : ""}
             </span>
           ))}
