@@ -13,7 +13,7 @@ const loadSeason = async () => { const r = await loadFresh(); await saveSeasonCa
    install job it takes down, so the crew sees the install's line items, design pictures and bin. */
 
 /** speed: how much faster than a normal crew (1.2 = 20% quicker on site, about 1 to 2 more houses a day). */
-export type Lead = { id: string; name: string; crew: string; on: boolean; color?: string; speed?: number };
+export type Lead = { id: string; name: string; crew: string; on: boolean; color?: string; speed?: number; dayRate?: number }; // dayRate: takedown pay per day (chris: "per day not per job")
 /** chris, 2026-12-31: Kenny is the quickest and can do an extra 1 or 2 houses a day. */
 const DEFAULT_SPEED: Record<string, number> = { kenny: 1.2 };
 /** Default crew colors on the calendar and routes, in lead order; each lead can pick their own under Leads. */

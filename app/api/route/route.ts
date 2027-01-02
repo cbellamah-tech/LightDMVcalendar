@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   const office0 = s.role === "owner" || s.role === "manager";
   const want = u.searchParams.get("lead") || (office0 ? "all" : undefined); // the office opens on every crew at once
   const { lead, leads, office } = await leadFor(s, want === "all" ? undefined : want);
-  const slim = leads.map((l) => ({ id: l.id, name: l.name, color: l.color, on: l.on }));
+  const slim = leads.map((l) => ({ id: l.id, name: l.name, color: l.color, on: l.on, ...(office ? { dayRate: l.dayRate } : {}) }));
   // Owners and the office: every lead's day at once.
   if (office && want === "all") {
     const date = okDate(u.searchParams.get("date"));

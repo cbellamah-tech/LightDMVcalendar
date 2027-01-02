@@ -18,7 +18,7 @@ type Row = {
   title: string; cls: string; why: string; lines: Line[]; c: Counts; minutes: number; photoCheck: "none" | "some" | "all"; hasPhone: boolean;
   slot: { date: string; lead: string; order: number; start: string } | null; done: boolean; started: boolean; photos: number; picked: number; toPick: number;
 };
-type Lead = { id: string; name: string; crew: string; on: boolean; color?: string; speed?: number };
+type Lead = { id: string; name: string; crew: string; on: boolean; color?: string; speed?: number; dayRate?: number };
 type Settings = { leads: Lead[]; startAddress: string; dayStart: string; dayMinutes: number; maxStops: number; workdays: number[] };
 type Day = { date: string; lead: string; stops: { id: string; start: string; end: string; driveMin: number }[]; driveMin: number; minutes: number };
 type Data = { rows: Row[]; source: string; noMapPoint?: number; settings: Settings; plan: { at: number; by: string; start: string; days: Day[] }; leaveUp: Row[]; jobsInSeason?: number;
@@ -462,7 +462,7 @@ function SetupCard({ s, busy, onSave }: { s: Settings; busy: boolean; onSave: (s
   return (
     <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
       <div className="font-bold text-slate-900">Crew leads</div>
-      <p className="text-xs text-slate-500">Tap the color square to pick each crew&apos;s color on the calendar and routes. A quicker lead gets a bigger area and fuller days (never more than 10 houses). Houses each crew installed go to that crew when they sit near its area.</p>
+      <p className="text-xs text-slate-500">Tap the color square to pick each crew&apos;s color on the calendar and routes. A quicker lead gets a bigger area and fuller days (never more than 10 houses). Houses each crew installed go to that crew when they sit near its area. $/day is the takedown day pay the lead sees on their route.</p>
       <div className="space-y-2">
         {leads.map((l, i) => (
           <div key={l.id} className="flex items-center gap-2">
@@ -471,6 +471,7 @@ function SetupCard({ s, busy, onSave }: { s: Settings; busy: boolean; onSave: (s
             <select aria-label={`${l.name || "Lead"} speed`} value={String(l.speed || 1)} onChange={(e) => setLeads(leads.map((x, k) => (k === i ? { ...x, speed: Number(e.target.value) } : x)))} className="h-10 rounded-lg border border-slate-300 bg-white px-1 text-sm">
               <option value="1">Normal pace</option><option value="1.1">A bit quicker</option><option value="1.2">Quicker</option><option value="1.3">Fastest</option>
             </select>
+            <input type="number" min={0} inputMode="numeric" aria-label={`${l.name || "Lead"} day pay`} placeholder="$/day" value={l.dayRate ?? ""} onChange={(e) => setLeads(leads.map((x, k) => (k === i ? { ...x, dayRate: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value)) } : x)))} className="h-10 w-20 rounded-lg border border-slate-300 px-2 text-sm" />
             <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={l.on} onChange={(e) => setLeads(leads.map((x, k) => (k === i ? { ...x, on: e.target.checked } : x)))} /> Working</label>
             <IconBtn label="Remove" onClick={() => setLeads(leads.filter((_, k) => k !== i))}><X size={14} /></IconBtn>
           </div>

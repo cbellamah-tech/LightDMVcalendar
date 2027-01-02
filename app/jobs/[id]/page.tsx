@@ -96,7 +96,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
             <Navigation size={14} /> {job.address}
           </a>
         )}
-        <PayLine jobId={job.id} kind={job.kind} pay={d.pay} onChange={(pay) => setD((cur) => (cur ? { ...cur, pay } : cur))} />
+        {!takedown && <PayLine jobId={job.id} kind={job.kind} pay={d.pay} onChange={(pay) => setD((cur) => (cur ? { ...cur, pay } : cur))} />}
         <ReviewBonus items={d.reviews} onChange={load} />
       </div>
 
