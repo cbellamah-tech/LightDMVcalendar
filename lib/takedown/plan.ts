@@ -27,7 +27,8 @@ import { FIRST_DAY } from "./constants";
 import { timesOf } from "./times";
 import { requestsFor, type Req } from "./requests";
 export { FIRST_DAY };
-const PLAN_V = 10; // 7: big jobs by crew hours; no day holds more than one crew day of work. 8: invoice totals, line-by-line times.
+const PLAN_V = 11; // 11: one customer's stops (same person, any address) on one lead and day, back to back.
+const PLAN_V_OLD = 10; // 7: big jobs by crew hours; no day holds more than one crew day of work. 8: invoice totals, line-by-line times.
 const _PV6 = 6; // 6: customers' takedown requests from the office sheet (dates, windows, first thing, a set lead).
 const _PV5 = 5; // 4: season starts Monday Jan 4. 5: no 1-house days, no-map houses planned by ZIP, big jobs weigh more. 3: at most 10 houses a day, installing crew does the takedown where it fits (chris, 2027-01-01)
 
@@ -156,7 +157,15 @@ export async function makePlan(opts: { start?: string; days?: number; leads?: st
   for (const d of fresh) d.stops = arrange(d, (id) => ptMap.get(id) ?? null, (id) => mins.get(id) ?? 45, home, s);
   // A lead's kept day and a fresh one on the same date become one route in driving order.
   let merged = mergeDays([...keepDays, ...fresh], (id) => ptMap.get(id) ?? null, (id) => mins.get(id) ?? 45, home, s);
-  merged = fitDays(merged, { ptOf: (id) => ptMap.get(id) ?? null, minOf: (id) => mins.get(id) ?? 45, home, s, start, locked: (id) => doneOrStarted.has(id) || !!(reqs.get(id)?.after && reqs.get(id)?.after === reqs.get(id)?.before) });
+  const pinned = (id: string) => doneOrStarted.has(id) || !!(reqs.get(id)?.after && reqs.get(id)?.after === reqs.get(id)?.before);
+  merged = fitDays(merged, { ptOf: (id) => ptMap.get(id) ?? null, minOf: (id) => mins.get(id) ?? 45, home, s, start, locked: pinned });
+  // The same customer's stops (two jobs, or two houses) go on one lead and day, back to back.
+  const sib = siblings(stops.filter((x) => x.cls === "takedown"));
+  if (sib.size) {
+    togetherDays(merged, sib, (id) => doneOrStarted.has(id) || isFixed(id));
+    merged = fitDays(merged.filter((d) => d.stops.length), { ptOf: (id) => ptMap.get(id) ?? null, minOf: (id) => mins.get(id) ?? 45, home, s, start, locked: (id) => pinned(id) || sib.has(id) });
+    for (const d of merged) { d.stops = backToBack(d.stops, sib); Object.assign(d, retime(d, (id) => ptMap.get(id) ?? null, (id) => mins.get(id) ?? 45, home, s)); }
+  }
   const doc: PlanDoc = { days: merged, at: Date.now(), by: opts.by, start, v: PLAN_V };
   await kvSet(PLAN, doc);
   await syncCrewJobs(doc, stops, s);
@@ -219,6 +228,61 @@ export async function editPlan(op: { move?: { id: string; date?: string; lead?: 
   await kvSet(PLAN, doc);
   await syncCrewJobs(doc, stops, s);
   return doc;
+}
+
+/** Stop id -> its customer group (only customers with 2+ stops). Same customer = same CRM client, same full
+    name, or same phone. */
+export function siblings(stops: Stop[]): Map<string, string> {
+  const parent = new Map<string, string>();
+  const find = (x: string): string => { let r = x; while (parent.get(r) !== r) r = parent.get(r)!; parent.set(x, r); return r; };
+  const seen = new Map<string, string>();
+  for (const x of stops) {
+    parent.set(x.id, x.id);
+    const keys = [x.crmClientId && `c:${x.crmClientId}`, `n:${x.client.replace(/\(.*?\)/g, "").toLowerCase().replace(/[^a-z]+/g, " ").trim()}`, x.phone && x.phone.replace(/\D/g, "").slice(-10).length === 10 && `p:${x.phone.replace(/\D/g, "").slice(-10)}`];
+    for (const k of keys) {
+      if (!k || k === "n:" || k === "n:client") continue;
+      const o = seen.get(k);
+      if (o) parent.set(find(x.id), find(o)); else seen.set(k, x.id);
+    }
+  }
+  const groups = new Map<string, string[]>();
+  for (const x of stops) { const r = find(x.id); groups.set(r, [...(groups.get(r) ?? []), x.id]); }
+  const out = new Map<string, string>();
+  for (const [r, ids] of groups) if (ids.length > 1) for (const id of ids) out.set(id, r);
+  return out;
+}
+
+/** Move each customer's other stops onto the day of the one that can't move (done, started or asked-for), else the
+    earliest one. Two stops that both can't move stay where they are. */
+export function togetherDays(days: DayRoute[], sib: Map<string, string>, fixed: (id: string) => boolean) {
+  const where = new Map<string, DayRoute>();
+  for (const d of days) for (const x of d.stops) where.set(x.id, d);
+  const groups = new Map<string, string[]>();
+  for (const [id, g] of sib) if (where.has(id)) groups.set(g, [...(groups.get(g) ?? []), id]);
+  for (const ids of groups.values()) {
+    if (ids.length < 2 || new Set(ids.map((id) => where.get(id))).size < 2) continue;
+    const anchors = ids.filter(fixed);
+    const anchor = anchors.length ? where.get(anchors[0])! : ids.map((id) => where.get(id)!).sort((a, b) => a.date.localeCompare(b.date))[0];
+    for (const id of ids) {
+      const d = where.get(id)!;
+      if (d === anchor || fixed(id)) continue;
+      const x = d.stops.find((y) => y.id === id)!;
+      d.stops = d.stops.filter((y) => y.id !== id);
+      anchor.stops.push(x); where.set(id, anchor);
+    }
+  }
+}
+
+/** A customer's stops in one day sit next to each other, where the first of them was. */
+export function backToBack<T extends { id: string }>(xs: T[], sib: Map<string, string>): T[] {
+  const out: T[] = [], used = new Set<string>();
+  for (const x of xs) {
+    if (used.has(x.id)) continue;
+    const g = sib.get(x.id);
+    const mates = g ? xs.filter((y) => sib.get(y.id) === g) : [x];
+    for (const m of mates) { out.push(m); used.add(m.id); }
+  }
+  return out;
 }
 
 /** ET wall time to an ISO instant (DST-safe enough for 8am-6pm work). */
