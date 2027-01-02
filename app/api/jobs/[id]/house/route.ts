@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
-import { ensureSampleJobs, jobVisibleTo } from "@/lib/jobs";
+import { ensureSampleJobs, jobVisibleTo, jobOrTakedown } from "@/lib/jobs";
 import { listUsers } from "@/lib/users";
 import { getHouseNotes, saveHouseNotes } from "@/lib/houseNotes";
 
@@ -10,7 +10,7 @@ async function load(id: string) {
   const s = await requireRole();
   if (s instanceof NextResponse) return { err: s };
   const [all, users] = await Promise.all([ensureSampleJobs(), listUsers()]);
-  const job = all[id];
+  const job = await jobOrTakedown(all, id);
   if (!job || !jobVisibleTo(job, s, users.find((u) => u.id === s.uid))) return { err: NextResponse.json({ error: "Job not found" }, { status: 404 }) };
   return { s, job };
 }

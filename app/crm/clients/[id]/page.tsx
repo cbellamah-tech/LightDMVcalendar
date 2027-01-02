@@ -172,6 +172,7 @@ export default function ClientPage() {
               </div>
             ) : <Dashed text="No bin on file." action={<Btn small onClick={() => setEdit(true)}>Add bin number</Btn>} />}
           </Section>
+          <TakedownData clientId={c.id} name={c.name} addresses={c.properties.map((p: any) => addr(p)).filter(Boolean)} />
           <NextYearNotes name={c.name} addresses={c.properties.map((p: any) => addr(p)).filter(Boolean)} />
           <Section title="Tags" actions={<IconBtn label="Add tag" onClick={() => setEdit(true)}><Plus size={20} /></IconBtn>}>
             {c.tags.length ? <div className="flex flex-wrap gap-1.5">{c.tags.map((t: string) => <Tag key={t}>{t}</Tag>)}</div> : <div className="text-[14px] leading-[18px] text-[var(--crm-muted)]">This client has no tags</div>}
@@ -207,6 +208,46 @@ function NextYearNotes({ name, addresses }: { name: string; addresses: string[] 
           {n.at && <div className="text-[12px] text-[var(--crm-muted)]">{n.by ? `${n.by}, ` : ""}{new Date(n.at).toLocaleDateString()}</div>}
         </div>
       ))}
+    </Section>
+  );
+}
+
+type TD = { id: string; title: string; address: string; bin: string | null; jobNumber: number | null; arrivedAt: number | null; completedAt: number | null; completedBy: string | null;
+  lines: { name: string; qty: number; down: number; leave: boolean }[]; items: { id: string; text: string; done: boolean; by: string | null; photos: string[]; note: string | null }[] };
+
+/** This season's takedown as the crew filled it in: pieces down, photos and markups, notes, who and when. */
+function TakedownData({ clientId, name, addresses }: { clientId: string; name: string; addresses: string[] }) {
+  const [t, setT] = useState<TD[] | null>(null);
+  const key = addresses.join("|");
+  useEffect(() => {
+    fetch("/api/crm/takedown-data", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientId, name, addresses }) }).then((r) => r.json()).then((j) => setT(j.takedowns ?? [])).catch(() => setT([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientId, name, key]);
+  if (!t?.length) return null;
+  const when = (n: number | null) => (n ? new Date(n).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
+  return (
+    <Section title="Takedown">
+      {t.map((x) => {
+        const photos = x.items.flatMap((i) => i.photos);
+        return (
+          <div key={x.id} className="space-y-2 text-[14px]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-[var(--crm-ink)]">{x.completedAt ? `Done ${when(x.completedAt)}${x.completedBy ? ` by ${x.completedBy}` : ""}` : x.arrivedAt ? `Started ${when(x.arrivedAt)}` : "Not started"}</span>
+              <Link href={`/jobs/${x.id}`} className="crm-link text-[13px] font-semibold">Open the checklist</Link>
+            </div>
+            {x.lines.length > 0 && (
+              <ul className="divide-y divide-[var(--crm-line)] rounded border border-[var(--crm-line)]">
+                {x.lines.map((l, i) => (
+                  <li key={i} className="flex justify-between gap-2 px-2 py-1"><span className="truncate">{l.name}{l.leave ? " (leave at house)" : ""}</span><span className={l.down >= l.qty ? "font-bold text-emerald-700" : "text-[var(--crm-muted)]"}>{l.down}/{l.qty}</span></li>
+                ))}
+              </ul>
+            )}
+            {photos.length > 0 && <div className="flex flex-wrap gap-2">{photos.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="" className="h-16 w-16 rounded object-cover" /></a>)}</div>}
+            {x.items.filter((i) => i.note).map((i) => <div key={i.id}><b>{i.text}:</b> {i.note}</div>)}
+            {x.items.length > 0 && <div className="text-[12px] text-[var(--crm-muted)]">Checked: {x.items.filter((i) => i.done).map((i) => i.text).join(", ") || "none yet"}</div>}
+          </div>
+        );
+      })}
     </Section>
   );
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
-import { checklistProgress, ensureSampleJobs, getChecklist, jobVisibleTo, recordMaterials, saveChecklist } from "@/lib/jobs";
+import { checklistProgress, ensureSampleJobs, getChecklist, jobVisibleTo, recordMaterials, saveChecklist, jobOrTakedown } from "@/lib/jobs";
 import { jobParts, SOPS } from "@/lib/sops";
 import { cachedJobParts, getJobDetail, jobBring, withDrive } from "@/lib/jobDetails";
 import { isConnected } from "@/lib/jobber";
@@ -19,7 +19,7 @@ export const maxDuration = 60;
 
 async function load(id: string, s: Session) {
   const [all, users] = await Promise.all([ensureSampleJobs(), listUsers()]);
-  const job = all[id];
+  const job = await jobOrTakedown(all, id);
   if (!job) return null;
   const me = users.find((u) => u.id === s.uid);
   return jobVisibleTo(job, s, me) ? job : null;

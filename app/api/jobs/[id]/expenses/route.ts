@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
-import { getJobs, jobVisibleTo } from "@/lib/jobs";
+import { getJobs, jobVisibleTo, jobOrTakedown } from "@/lib/jobs";
 import { listUsers } from "@/lib/users";
 import { isOffice, type Session } from "@/lib/session";
 import { changeExpenses, getJobExpenses, parseAmount } from "@/lib/expenses";
@@ -8,7 +8,7 @@ import { changeExpenses, getJobExpenses, parseAmount } from "@/lib/expenses";
 export const dynamic = "force-dynamic";
 
 async function load(id: string, s: Session) {
-  const job = (await getJobs())[id];
+  const job = await jobOrTakedown(await getJobs(), id);
   const me = (await listUsers()).find((u) => u.id === s.uid);
   return job && jobVisibleTo(job, s, me) ? job : null;
 }

@@ -148,6 +148,17 @@ export function sampleJobs(): Job[] {
   ];
 }
 
+/** A takedown stop that's on the route plan but missing from the saved jobs (plan just redone, or synced before it
+    was planned) is rebuilt from the plan, so tapping any stop always opens its takedown checklist. */
+export async function jobOrTakedown(all: Record<string, Job>, id: string): Promise<Job | undefined> {
+  if (all[id] || !id.startsWith("td_")) return all[id];
+  const { takedownJob } = await import("./takedown/plan");
+  const j = await takedownJob(id).catch(() => null);
+  if (!j) return undefined;
+  await kvUpdate<Record<string, Job>>(JOBS, {}, (x) => { x[j.id] = { ...(x[j.id] ?? {}), ...j }; });
+  return (all[id] = j);
+}
+
 /** The saved jobs, seeding the sample jobs first on a brand new app. */
 export async function ensureSampleJobs(): Promise<Record<string, Job>> {
   const all = await getJobs();

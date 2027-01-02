@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
-import { getJobs, jobVisibleTo } from "@/lib/jobs";
+import { getJobs, jobVisibleTo, jobOrTakedown } from "@/lib/jobs";
 import { listUsers } from "@/lib/users";
 import type { Session } from "@/lib/session";
 import { ETA_MINUTES, getOmwLog, leadName, omwText, sendOnMyWay } from "@/lib/onMyWay";
@@ -10,7 +10,7 @@ export const maxDuration = 30;
 
 async function load(id: string, s: Session) {
   const [jobs, users] = await Promise.all([getJobs(), listUsers()]);
-  const job = jobs[id];
+  const job = await jobOrTakedown(jobs, id);
   const me = users.find((u) => u.id === s.uid);
   return job && jobVisibleTo(job, s, me) ? { job, lead: leadName(job, users, s.name) } : null;
 }
