@@ -29,7 +29,7 @@ export async function POST(req: Request) {
         id: x.id, title: x.title, address: x.address, bin: x.bin ?? null, jobNumber: x.jobNumber ?? null,
         arrivedAt: timesOf(c).arriveAt, completedAt: timesOf(c).finishAt, minutes: timesOf(c).minutes, gps: timesOf(c).gps, completedBy: c?.completedBy ?? null,
         lines: x.lines.filter((l) => l.action !== "stays").map((l) => ({ name: l.name, qty: l.qty, down: picked[l.key] ?? 0, leave: l.action === "leave" })),
-        items: Object.entries(c?.items ?? {}).filter(([k]) => k !== "td-lines").map(([k, e]) => ({ id: k, text: label.get(k) ?? k, done: e.done, by: e.byName ?? e.by ?? null, photos: e.photos ?? [], note: e.note ?? null })).filter((e) => e.done || e.photos.length || e.note),
+        items: Object.entries(c?.items ?? {}).filter(([k]) => k !== "td-lines" && label.has(k)).map(([k, e]) => ({ id: k, text: label.get(k) ?? k, done: e.done, by: e.byName ?? e.by ?? null, photos: e.photos ?? [], note: e.note ?? null })).filter((e) => e.done || e.photos.length || e.note),
       };
     }),
   });

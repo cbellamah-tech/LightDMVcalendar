@@ -47,7 +47,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   e.done = need.every((l) => (e.counts![l.key] ?? 0) >= l.qty);
   e.by = r.s.uid; e.byName = r.s.name; e.at = Date.now();
   // "Make sure we have all material before leaving" ticks itself once every line is accounted for.
-  if (e.done) c.items["all-material"] = { ...(c.items["all-material"] ?? { photos: [] }), done: true, by: r.s.uid, byName: r.s.name, at: Date.now() };
   c.arrivedAt ??= Date.now();
   c.rev = (c.rev || 0) + 1;
   await saveChecklist(c);
