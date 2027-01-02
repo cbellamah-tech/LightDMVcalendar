@@ -19,7 +19,7 @@ type Stop = {
   pieces: number; partial: boolean; status: "todo" | "started" | "done"; pt: P | null; photo: string | null; ask?: string | null;
 };
 type Day = { date: string; home: P | null; startAddress: string; days: { date: string; n: number }[]; driveMin: number; minutes: number; stops: Stop[] };
-type Lead = { id: string; name: string; color?: string; on?: boolean };
+type Lead = { id: string; name: string; color?: string; on?: boolean; dayRate?: number };
 type Login = { userId: string; name: string; pin: string | null; hasPin: boolean };
 type Resp = { lead: Lead | null; leads: Lead[]; office: boolean; day: Day | null; logins?: Login[] | null; all?: boolean; crews?: { lead: Lead; day: Day }[] };
 
@@ -147,6 +147,7 @@ export default function RoutePage() {
                 <span className="flex items-center gap-1"><Clock size={12} /> {ampm(stops[0].start)} to {ampm(stops[stops.length - 1].end)}</span>
                 <span className="flex items-center gap-1"><RouteIcon size={12} /> {hrs(day.driveMin)} driving</span>
                 {day.startAddress && <span className="flex items-center gap-1"><MapPin size={12} /> Starts at the shop</span>}
+                {d.lead.dayRate ? <span className="font-bold text-emerald-700">Day pay ${d.lead.dayRate}</span> : null}
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <button onClick={navigateAll} disabled={!left.length} className="flex h-11 items-center justify-center gap-1.5 rounded-lg text-sm font-bold text-white disabled:opacity-50" style={{ background: NAVY }}><Navigation size={16} /> Start driving</button>
@@ -297,7 +298,7 @@ function AllCrews({ crews, date, view, setView, me, pick, goDate }: {
           <div key={lead.id} className="space-y-2">
             <button onClick={() => pick(lead.id)} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-white" style={{ background: lead.color || NAVY }}>
               <span className="font-bold">{lead.name}</span>
-              <span className="text-xs text-white/85">{day.stops.length} visits · {ampm(day.stops[0].start)} to {ampm(day.stops[day.stops.length - 1].end)} · {hrs(day.driveMin)} driving</span>
+              <span className="text-xs text-white/85">{day.stops.length} visits{lead.dayRate ? ` · $${lead.dayRate}/day` : ""} · {ampm(day.stops[0].start)} to {ampm(day.stops[day.stops.length - 1].end)} · {hrs(day.driveMin)} driving</span>
             </button>
             {day.stops.map((s, i) => <VisitCard key={s.id} s={s} n={i + 1} next={next?.id === s.id} color={lead.color || NAVY} />)}
           </div>
