@@ -6,7 +6,25 @@ import { ExternalLink, FileText, Image as ImageIcon, Package, StickyNote } from 
 import type { DetailFile, DrivePhoto, JobDetail } from "../types";
 
 /** Everything the crew needs from Jobber and Drive: repeat or new, bin, last takedown photos, notes, line items. No prices. */
-export default function JobInfo({ d, onView, hideTakedownPhotos, hideLines, leave }: { d: JobDetail; onView: (url: string) => void; hideTakedownPhotos?: boolean; hideLines?: boolean; leave?: boolean }) {
+/** Repeat or new, bin (or "Leave lights") and quote number: one row of badges, for the top card of a takedown. */
+export function CustomerBadges({ d, leave }: { d: JobDetail; leave?: boolean }) {
+  const bins = leave ? [] : d.drive.bins;
+  return (
+    <div className="space-y-1 pt-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={`text-xs font-extrabold px-2 py-1 rounded ${d.repeat ? "bg-amber-100 text-amber-800" : "bg-sky-100 text-sky-800"}`}>{d.repeat ? "REPEAT CUSTOMER" : "NEW CUSTOMER"}</span>
+        {leave && <span className="text-xs font-extrabold px-2 py-1 rounded bg-sky-100 text-sky-900">LEAVE LIGHTS</span>}
+        {bins.map((b) => (
+          <span key={b.bin} className={`text-xs font-extrabold px-2 py-1 rounded flex items-center gap-1 ${binClass(b.bin)}`}><Package size={12} /> {binLabel(b.bin).toUpperCase()}{b.status ? ` · ${b.status}` : ""}</span>
+        ))}
+        {d.quoteNumber && <span className="text-xs text-slate-400">Quote #{d.quoteNumber}</span>}
+      </div>
+      {!bins.length && !leave && <p className="text-xs text-amber-700">No bin number found. Check the storage unit.</p>}
+    </div>
+  );
+}
+
+export default function JobInfo({ d, onView, hideTakedownPhotos, hideLines, leave, noHeader }: { d: JobDetail; onView: (url: string) => void; hideTakedownPhotos?: boolean; hideLines?: boolean; leave?: boolean; noHeader?: boolean }) {
   const [allLines, setAllLines] = useState(false);
   const bins = leave ? [] : d.drive.bins;
   const lines = d.lines.filter((l) => l.name.trim().toUpperCase() !== "NOTE" || l.description);
@@ -14,6 +32,12 @@ export default function JobInfo({ d, onView, hideTakedownPhotos, hideLines, leav
 
   return (
     <div className="space-y-3">
+      {noHeader ? (!!d.drive.installPhotos?.length || (!hideTakedownPhotos && !!d.drive.photos.length)) && (
+        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+          {!hideTakedownPhotos && !!d.drive.photos.length && <PhotoStrip title="Takedown photos" empty="" photos={d.drive.photos} onView={onView} />}
+          {!!d.drive.installPhotos?.length && <PhotoStrip title="Install photos from our library" empty="" photos={d.drive.installPhotos} onView={onView} />}
+        </div>
+      ) : (
       <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`text-xs font-extrabold px-2 py-1 rounded ${d.repeat ? "bg-amber-100 text-amber-800" : "bg-sky-100 text-sky-800"}`}>
@@ -34,6 +58,7 @@ export default function JobInfo({ d, onView, hideTakedownPhotos, hideLines, leav
         {!hideTakedownPhotos && <PhotoStrip title="Takedown photos" empty="No takedown photo" photos={d.drive.photos} onView={onView} />}
         <PhotoStrip title="Install photos from our library" empty="No install photos in our library" photos={d.drive.installPhotos ?? []} onView={onView} />
       </div>
+      )}
 
       {!hideLines && (d.instructions || d.notes.length > 0) && (
         <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2">

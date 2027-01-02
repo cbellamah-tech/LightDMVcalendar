@@ -143,7 +143,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     e.by = s.uid; e.byName = s.name; e.at = Date.now();
     // Time on site: arrival is the arrival photo, or the first box touched on a checklist without one.
     const arrivalItem = sop.items.find((i) => i.id === "arrival-photo");
-    if (!c.arrivedAt && (arrivalItem ? item.id === arrivalItem.id && e.photos.length > 0 : true)) c.arrivedAt = Date.now();
+    if (c.kind !== "takedown" && !c.arrivedAt && (arrivalItem ? item.id === arrivalItem.id && e.photos.length > 0 : true)) c.arrivedAt = Date.now();
     if (!e.done && item.required) { c.completedAt = undefined; c.completedBy = undefined; }
   }
   c.rev = (c.rev || 0) + 1;
