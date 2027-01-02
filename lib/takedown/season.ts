@@ -192,7 +192,10 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
   // The bigger of the price time and the pieces time, so a big job (a church, a long roofline) is never sized like
   // a small house (chris, 2027-01-01, about a large church job counted as 1 of 9 for the day).
   const siteMin = (total: number | undefined, lines: TdLine[]) => {
-    const byPrice = total && total > 0 ? Math.max(learnedMinutes(learned, "takedown", total) ?? 0, minutesForTotal(total, crmS?.planner)) : 0;
+    // Big jobs: an hour of crew time for every $1,000 over $2,000 (a $10,000 job is 8 hours, a full day), because
+    // the price bands flatten out at the top (chris, 2027-01-01, about a $10k job planned with 9 others).
+    const big = total && total > 4000 ? Math.round(((total - 2000) / 1000) * 60) : 0;
+    const byPrice = total && total > 0 ? Math.max(learnedMinutes(learned, "takedown", total) ?? 0, minutesForTotal(total, crmS?.planner), big) : 0;
     return Math.max(byPrice, takedownMinutes(lines)) + PACK_UP;
   };
   const { loadDriveIndex, driveFor } = await import("../drive");
