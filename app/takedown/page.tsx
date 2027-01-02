@@ -17,7 +17,7 @@ type Row = {
   id: string; jobberJobId?: string; jobNumber?: number; crmJobId?: string; client: string; last: string; address: string; bin?: string; installedOn?: string; installDone: boolean; notInstalled?: boolean; partial?: boolean;
   past: { fileId: string; year: number; sure: boolean; thumb: string; kind: "takedown" | "install"; how?: "bin" | "name" | "gps" }[]; pastCount?: { trees: number; wreaths: number; year: number; differs: boolean }; merged?: { jobNumber?: number; client: string; title: string }[];
   title: string; cls: string; why: string; lines: Line[]; c: Counts; minutes: number; photoCheck: "none" | "some" | "all"; hasPhone: boolean;
-  slot: { date: string; lead: string; order: number; start: string } | null; done: boolean; started: boolean; times?: TdTimes; photos: number; picked: number; toPick: number;
+  slot: { date: string; lead: string; order: number; start: string } | null; done: boolean; started: boolean; times?: TdTimes; pt?: { lat: number; lng: number } | null; photos: number; picked: number; toPick: number;
 };
 type Lead = { id: string; name: string; crew: string; on: boolean; color?: string; speed?: number; dayRate?: number };
 type Settings = { leads: Lead[]; startAddress: string; dayStart: string; dayMinutes: number; maxStops: number; workdays: number[] };
@@ -128,7 +128,13 @@ export default function TakedownPage() {
           <button onClick={checkDesigns} disabled={!!busy} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-amber-600 px-3 font-bold text-white disabled:opacity-50">{busy === "designs" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Check designs</button>
         </div>
       )}
-      {!!d.noMapPoint && <p className="text-xs text-slate-500">{d.noMapPoint} houses aren&apos;t on the map yet. Plan routes looks them up first.</p>}
+      {!!d.noMapPoint && (
+        <details className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <summary className="cursor-pointer font-bold">{d.noMapPoint} house{d.noMapPoint === 1 ? "" : "s"} not found on the map</summary>
+          <p className="mt-1 text-xs">Every address is looked up (Census, then OpenStreetMap, then street and ZIP). These still weren&apos;t found, so they&apos;re routed by ZIP code only. Fix the address in Jobber and they&apos;ll be found on the next plan.</p>
+          <ul className="mt-2 space-y-0.5 text-xs">{d.rows.filter((r) => !r.pt).map((r) => <li key={r.id}><b>{r.client}</b> · {r.address || "no address"}</li>)}</ul>
+        </details>
+      )}
       {toast && <div className="rounded-lg bg-slate-100 p-2 text-sm text-slate-800">{toast}</div>}
 
       <div className="flex gap-2 overflow-x-auto pb-1">
