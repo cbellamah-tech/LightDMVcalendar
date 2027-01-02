@@ -18,7 +18,7 @@ type Row = {
   id: string; jobberJobId?: string; jobNumber?: number; crmJobId?: string; client: string; last: string; address: string; bin?: string; installedOn?: string; installDone: boolean; notInstalled?: boolean; partial?: boolean;
   past: { fileId: string; year: number; sure: boolean; thumb: string; kind: "takedown" | "install"; how?: "bin" | "name" | "gps" }[]; pastCount?: { trees: number; wreaths: number; year: number; differs: boolean }; merged?: { jobNumber?: number; client: string; title: string }[];
   title: string; cls: string; why: string; lines: Line[]; c: Counts; minutes: number; photoCheck: "none" | "some" | "all"; hasPhone: boolean;
-  slot: { date: string; lead: string; order: number; start: string } | null; done: boolean; started: boolean; times?: TdTimes; pt?: { lat: number; lng: number } | null; photos: number; picked: number; toPick: number;
+  slot: { date: string; lead: string; order: number; start: string } | null; done: boolean; started: boolean; times?: TdTimes; pt?: { lat: number; lng: number } | null; mapIssue?: string | null; photos: number; picked: number; toPick: number;
 };
 type Lead = { id: string; name: string; crew: string; on: boolean; color?: string; speed?: number; dayRate?: number };
 type Settings = { leads: Lead[]; startAddress: string; dayStart: string; dayMinutes: number; maxStops: number; workdays: number[] };
@@ -132,8 +132,8 @@ export default function TakedownPage() {
       {!!d.noMapPoint && (
         <details className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           <summary className="cursor-pointer font-bold">{d.noMapPoint} house{d.noMapPoint === 1 ? "" : "s"} not found on the map</summary>
-          <p className="mt-1 text-xs">Every address is looked up (Census, then OpenStreetMap, then street and ZIP). These still weren&apos;t found, so they&apos;re routed by ZIP code only. Fix the address in Jobber and they&apos;ll be found on the next plan.</p>
-          <ul className="mt-2 space-y-0.5 text-xs">{d.rows.filter((r) => !r.pt).map((r) => <li key={r.id}><b>{r.client}</b> · {r.address || "no address"}</li>)}</ul>
+          <p className="mt-1 text-xs">Each address is cleaned up and looked up every way it can be written, in the background. For any still here, open it in Google Maps, drop a pin on the house, and paste the share link (or the full address) below.</p>
+          <ul className="mt-2 space-y-2 text-xs">{d.rows.filter((r) => !r.pt).map((r) => <MapFix key={r.id} r={r} onDone={load} />)}</ul>
         </details>
       )}
       {toast && <div className="rounded-lg bg-slate-100 p-2 text-sm text-slate-800">{toast}</div>}
@@ -737,5 +737,29 @@ function RequestsTab({ onChanged }: { onChanged: () => void }) {
       </div>
       <p className="text-xs text-slate-500">Picking a lead here saves it in the app (the sheet isn't changed) and plans again. Houses already started or done stay where they are.</p>
     </div>
+  );
+}
+
+/** One house the map can't find: what's wrong with its address, a Google Maps search, and a box for the fix. */
+function MapFix({ r, onDone }: { r: Row; onDone: () => void }) {
+  const [v, setV] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const save = () => {
+    setBusy(true); setMsg("");
+    api<{ ok: boolean }>("/api/takedown/point", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: r.id, value: v }) })
+      .then(() => { setMsg("Saved. Replanning in the background."); setV(""); onDone(); })
+      .catch((e) => setMsg(e.message)).finally(() => setBusy(false));
+  };
+  return (
+    <li className="rounded-md bg-white/70 p-2">
+      <div><b>{r.client}</b> · {r.address || "no address"}{r.mapIssue && <span className="ml-1 rounded bg-amber-200 px-1 font-semibold">{r.mapIssue}</span>}</div>
+      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        <a href={`https://www.google.com/maps/search/${encodeURIComponent(r.address || r.client)}`} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-md border border-amber-400 px-2 font-semibold"><MapPin size={12} /> Google Maps</a>
+        <input value={v} onChange={(e) => setV(e.target.value)} placeholder="Paste map link, lat, lng, or address" className="h-8 min-w-0 flex-1 rounded-md border border-slate-300 px-2 text-slate-900" />
+        <button onClick={save} disabled={busy || !v.trim()} className="h-8 rounded-md bg-[#112E5B] px-3 font-semibold text-white disabled:opacity-50">{busy ? <Loader2 size={12} className="animate-spin" /> : "Set"}</button>
+      </div>
+      {msg && <div className="mt-1">{msg}</div>}
+    </li>
   );
 }
