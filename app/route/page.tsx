@@ -15,7 +15,7 @@ const SignMap = dynamic(() => import("@/components/SignMap"), { ssr: false });
 type P = { lat: number; lng: number };
 type Stop = {
   id: string; client: string; address: string; bin: string | null; start: string; end: string; driveMin: number; title: string;
-  pieces: number; partial: boolean; status: "todo" | "started" | "done"; pt: P | null; photo: string | null;
+  pieces: number; partial: boolean; status: "todo" | "started" | "done"; pt: P | null; photo: string | null; ask?: string | null;
 };
 type Day = { date: string; home: P | null; startAddress: string; days: { date: string; n: number }[]; driveMin: number; minutes: number; stops: Stop[] };
 type Lead = { id: string; name: string; color?: string; on?: boolean };
@@ -326,6 +326,7 @@ function VisitCard({ s, n, next, color }: { s: Stop; n: number; next: boolean; c
           <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
             <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700">Takedown</span>
             {s.bin && <span className="flex items-center gap-0.5 rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900"><Package size={11} /> Bin {s.bin}</span>}
+            {s.ask && <span className="rounded bg-violet-50 px-1.5 py-0.5 font-semibold text-violet-800">{s.ask}</span>}
             {s.partial && <span className="rounded bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-800">Partly installed</span>}
             {s.status === "done" && <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-700">Completed</span>}
             {s.status === "started" && <span className="rounded bg-blue-50 px-1.5 py-0.5 font-semibold text-blue-700">In progress</span>}
