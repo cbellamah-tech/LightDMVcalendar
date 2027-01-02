@@ -172,6 +172,7 @@ export default function ClientPage() {
               </div>
             ) : <Dashed text="No bin on file." action={<Btn small onClick={() => setEdit(true)}>Add bin number</Btn>} />}
           </Section>
+          <NextYearNotes name={c.name} addresses={c.properties.map((p: any) => addr(p)).filter(Boolean)} />
           <Section title="Tags" actions={<IconBtn label="Add tag" onClick={() => setEdit(true)}><Plus size={20} /></IconBtn>}>
             {c.tags.length ? <div className="flex flex-wrap gap-1.5">{c.tags.map((t: string) => <Tag key={t}>{t}</Tag>)}</div> : <div className="text-[14px] leading-[18px] text-[var(--crm-muted)]">This client has no tags</div>}
           </Section>
@@ -180,5 +181,32 @@ export default function ClientPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** What the takedown crew saved for next year at this client's houses (outlet photo and spot, power, access, notes). */
+function NextYearNotes({ name, addresses }: { name: string; addresses: string[] }) {
+  const [h, setH] = useState<{ address: string; notes: { outlet?: string; outletPhotos: string[]; power?: string; access?: string; notes?: string; by?: string; at?: number } }[] | null>(null);
+  const key = addresses.join("|");
+  useEffect(() => {
+    if (!addresses.length) { setH([]); return; }
+    fetch("/api/crm/house", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, addresses }) }).then((r) => r.json()).then((j) => setH(j.houses ?? [])).catch(() => setH([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [name, key]);
+  if (!h?.length) return null;
+  return (
+    <Section title="For next year">
+      {h.map(({ address, notes: n }) => (
+        <div key={address} className="space-y-1 text-[14px]">
+          {h.length > 1 && <div className="font-bold text-[var(--crm-ink)]">{address}</div>}
+          {n.outletPhotos.length > 0 && <div className="flex flex-wrap gap-2">{n.outletPhotos.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="Outlet" className="h-16 w-16 rounded object-cover" /></a>)}</div>}
+          {n.outlet && <div><b>Outlet:</b> {n.outlet}</div>}
+          {n.power && <div><b>Timer and power:</b> {n.power}</div>}
+          {n.access && <div><b>Access:</b> {n.access}</div>}
+          {n.notes && <div><b>Notes:</b> {n.notes}</div>}
+          {n.at && <div className="text-[12px] text-[var(--crm-muted)]">{n.by ? `${n.by}, ` : ""}{new Date(n.at).toLocaleDateString()}</div>}
+        </div>
+      ))}
+    </Section>
   );
 }

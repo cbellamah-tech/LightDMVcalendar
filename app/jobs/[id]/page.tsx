@@ -17,6 +17,7 @@ import ReviewBonus from "./ReviewBonus";
 import OnMyWay from "./OnMyWay";
 import TakedownMarkup from "./TakedownMarkup";
 import TakedownLines from "./TakedownLines";
+import NextYear from "./NextYear";
 import { cleanName } from "@/lib/takedown/classify";
 import { MarkupEditor } from "@/components/crm/Markup";
 import { uploadBlob } from "@/components/PhotoButton";
@@ -114,6 +115,8 @@ export default function JobPage({ params }: { params: { id: string } }) {
       )}
 
       {takedown && <TakedownLines jobId={job.id} onView={setViewer} onChange={setLinesDone} onShown={setLinesShown} />}
+
+      {job.source !== "sample" && <NextYear jobId={job.id} edit={takedown} onView={setViewer} />}
 
       {bring && <Bring lists={[bring.items]} repeatBins={detail?.repeat ? detail.drive.bins.map((b) => b.bin) : undefined} />}
       {detail && <JobInfo d={detail} onView={setViewer} hideTakedownPhotos={takedown && linesShown} />}
