@@ -26,7 +26,7 @@ export const MAX_A_DAY = 10;
 import { FIRST_DAY } from "./constants";
 import { requestsFor, type Req } from "./requests";
 export { FIRST_DAY };
-const PLAN_V = 7; // 7: big jobs by crew hours; no day holds more than one crew day of work.
+const PLAN_V = 8; // 7: big jobs by crew hours; no day holds more than one crew day of work. 8: invoice totals, line-by-line times.
 const _PV6 = 6; // 6: customers' takedown requests from the office sheet (dates, windows, first thing, a set lead).
 const _PV5 = 5; // 4: season starts Monday Jan 4. 5: no 1-house days, no-map houses planned by ZIP, big jobs weigh more. 3: at most 10 houses a day, installing crew does the takedown where it fits (chris, 2027-01-01)
 

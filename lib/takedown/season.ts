@@ -77,7 +77,8 @@ async function fromCrm(range: { from: string; to: string }): Promise<Raw[] | nul
         start: j.startDate, done: j.status !== "active" || !!j.closedAt, title: j.title,
         lines: j.items.filter((l) => !l.optional || l.selected).map((l) => ({ name: l.name, description: l.description, qty: l.qty, unitPrice: l.unitPrice, owner: l.owner, images: l.imageUrl ? [l.imageUrl] : [] })),
         invoice: inv.map((l) => ({ name: l.name, description: l.description, qty: l.qty, unitPrice: l.unitPrice, owner: l.owner })),
-        total: j.items.reduce((t, l) => t + (l.qty || 0) * (l.unitPrice || 0), 0),
+        // What the customer bought: the job or its invoices, whichever is more (extras are often added on the invoice).
+        total: Math.max(j.items.filter((l) => !l.optional || l.selected).reduce((t, l) => t + (l.qty || 0) * (l.unitPrice || 0), 0), inv.reduce((t, l) => t + (l.qty || 0) * (l.unitPrice || 0), 0)),
       };
     });
   } catch { return null; }
