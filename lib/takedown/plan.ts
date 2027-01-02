@@ -26,7 +26,8 @@ export const MAX_A_DAY = 10;
 import { FIRST_DAY } from "./constants";
 import { requestsFor, type Req } from "./requests";
 export { FIRST_DAY };
-const PLAN_V = 6; // 6: customers' takedown requests from the office sheet (dates, windows, first thing, a set lead).
+const PLAN_V = 7; // 7: big jobs by crew hours; no day holds more than one crew day of work.
+const _PV6 = 6; // 6: customers' takedown requests from the office sheet (dates, windows, first thing, a set lead).
 const _PV5 = 5; // 4: season starts Monday Jan 4. 5: no 1-house days, no-map houses planned by ZIP, big jobs weigh more. 3: at most 10 houses a day, installing crew does the takedown where it fits (chris, 2027-01-01)
 
 const SET = "ldmv:td:settings";
@@ -151,7 +152,8 @@ export async function makePlan(opts: { start?: string; days?: number; leads?: st
   placeRequests(pstops.filter((x) => isFixed(x.id)), fresh, { reqs, leads: crews.map((c) => c.id), speed, start, days, home, s, all: new Map(pstops.map((x) => [x.id, x])) });
   for (const d of fresh) d.stops = arrange(d, (id) => ptMap.get(id) ?? null, (id) => mins.get(id) ?? 45, home, s);
   // A lead's kept day and a fresh one on the same date become one route in driving order.
-  const merged = mergeDays([...keepDays, ...fresh], (id) => ptMap.get(id) ?? null, (id) => mins.get(id) ?? 45, home, s);
+  let merged = mergeDays([...keepDays, ...fresh], (id) => ptMap.get(id) ?? null, (id) => mins.get(id) ?? 45, home, s);
+  merged = fitDays(merged, { ptOf: (id) => ptMap.get(id) ?? null, minOf: (id) => mins.get(id) ?? 45, home, s, start, locked: (id) => doneOrStarted.has(id) || !!(reqs.get(id)?.after && reqs.get(id)?.after === reqs.get(id)?.before) });
   const doc: PlanDoc = { days: merged, at: Date.now(), by: opts.by, start, v: PLAN_V };
   await kvSet(PLAN, doc);
   await syncCrewJobs(doc, stops, s);
@@ -449,6 +451,36 @@ export function placeRequests(xs: AStop[], days: DayRoute[], o: { reqs: Map<stri
   }
   // Each touched day back in driving order (arrange() then applies first thing / after 10).
   for (const d of days) d.stops = orderStops(o.home, d.stops.map((z) => ({ ...z, pt: of(z.id)?.pt ?? null }))).map(({ pt: _p, ...z }) => z);
+}
+
+/** Last check on every day of the plan: no day holds more work than one crew day (time on site for that lead's
+    speed, plus driving) or more than 10 houses. Over: the houses farthest from the rest of that day move to the
+    closest day with room (same lead first), else to a new day after that lead's last. A single job bigger than a day
+    keeps its day alone. Houses started, finished or on a set date don't move. */
+export function fitDays(days: DayRoute[], o: { ptOf: (id: string) => P | null; minOf: (id: string) => number; home: P | null; s: Settings; start: string; locked: (id: string) => boolean }): DayRoute[] {
+  const re = (d: DayRoute) => Object.assign(d, retime({ ...d, stops: arrange(d, o.ptOf, o.minOf, o.home, o.s) }, o.ptOf, o.minOf, o.home, o.s));
+  const over = (d: DayRoute) => d.stops.length > 1 && (d.minutes > o.s.dayMinutes || used(d.stops.map((x) => ({ minutes: o.minOf(x.id) }))) > o.s.maxStops);
+  const isWork = (dt: string) => o.s.workdays.includes(new Date(`${dt}T12:00:00Z`).getUTCDay());
+  const near = (d: DayRoute, id: string) => { const p = o.ptOf(id); const ps = d.stops.map((x) => o.ptOf(x.id)).filter(Boolean) as P[]; return p && ps.length ? Math.min(...ps.map((q) => meters(p, q))) : 20000; };
+  days.forEach(re);
+  for (let guard = 0; guard < 2000; guard++) {
+    const d = days.find(over);
+    if (!d) break;
+    const movable = d.stops.filter((x) => !o.locked(x.id));
+    if (!movable.length) break;
+    // The one farthest from the rest of its day goes.
+    const out = movable.map((x) => ({ x, d: near({ ...d, stops: d.stops.filter((y) => y.id !== x.id) }, x.id) })).sort((a, b) => b.d - a.d)[0].x;
+    d.stops = d.stops.filter((y) => y.id !== out.id); re(d);
+    const fits = (t: DayRoute) => { const trial = re({ ...t, stops: [...t.stops, { ...out }] }); return !over(trial) && trial.minutes <= o.s.dayMinutes; };
+    const cands = days.filter((t) => t !== d && t.date >= o.start).sort((a, b) => (a.lead === d.lead ? 0 : 1) - (b.lead === d.lead ? 0 : 1) || near(a, out.id) - near(b, out.id));
+    const to = cands.find((t) => near(t, out.id) < 15000 && fits(t)) ?? cands.find((t) => near(t, out.id) < 25000 && fits(t));
+    if (to) { to.stops.push(out); re(to); continue; }
+    let dt = addDays(days.filter((t) => t.lead === d.lead).map((t) => t.date).sort().pop() ?? o.start, 1);
+    while (!isWork(dt)) dt = addDays(dt, 1);
+    const nd: DayRoute = { date: dt, lead: d.lead, stops: [out], driveMin: 0, minutes: 0 };
+    days.push(re(nd));
+  }
+  return days.sort((a, b) => a.date.localeCompare(b.date) || a.lead.localeCompare(b.lead));
 }
 
 /* ---------- Grouping by area ----------
