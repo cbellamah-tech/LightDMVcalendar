@@ -63,7 +63,7 @@ export async function GET(req: Request) {
     const v = j.source === "jobber" ? withDrive(idx, d, j.client) : null;
     const info = v ? { repeat: v.repeat, bins: v.drive.bins.map((b) => b.bin), known: !!d } : undefined;
     const bring = j.kind === "install" ? jobBring(d, rates)?.items : undefined; // the day's load list adds these up
-    return { ...j, routeN: routeN.get(j.id), bring, progress: checklistProgress(c), arrivedAt: c.arrivedAt, completedAt: c.completedAt, info, pay: payFor(j, d, overrides), expenses: expenseTotal(expenses[j.id]), reviews: bonusTotal(bonuses[j.id]) };
+    return { ...j, routeN: routeN.get(j.id), bring, progress: checklistProgress(c, j), arrivedAt: c.arrivedAt, completedAt: c.completedAt, info, pay: payFor(j, d, overrides), expenses: expenseTotal(expenses[j.id]), reviews: bonusTotal(bonuses[j.id]) };
   };
   const out = rows.map(withProgress);
   const fixes = out.slice(jobs.length)

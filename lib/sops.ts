@@ -68,6 +68,13 @@ export const SOPS: Record<JobKind, { title: string; items: SopItem[] }> = {
   },
 };
 
+/** Customer-owned lights stay at the house: no bin, so no "Label bin" step (chris 2027-01-02). */
+export const ownLights = (title?: string) => /customer[- ]owned/i.test(title || "");
+export function sopFor(job: { kind: JobKind; title?: string }) {
+  const s = SOPS[job.kind];
+  return job.kind === "takedown" && ownLights(job.title) ? { ...s, items: s.items.filter((i) => i.id !== "bin-labeled") } : s;
+}
+
 /* ---------- parts of a job, for the per-part photos ---------- */
 
 // Quote lines that aren't something hung on the house: what's included, discounts, notes, design photos, services.

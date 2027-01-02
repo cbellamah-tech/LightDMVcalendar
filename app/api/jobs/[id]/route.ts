@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { checklistProgress, ensureSampleJobs, getChecklist, jobVisibleTo, recordMaterials, saveChecklist, jobOrTakedown } from "@/lib/jobs";
-import { jobParts, SOPS } from "@/lib/sops";
+import { jobParts, SOPS, sopFor } from "@/lib/sops";
 import { cachedJobParts, getJobDetail, jobBring, withDrive } from "@/lib/jobDetails";
 import { isConnected } from "@/lib/jobber";
 import { getBringRates } from "@/lib/bringRates";
@@ -53,7 +53,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   const reviews = (bonuses[job.id] ?? []).map((b) => (isOffice(s) ? b : { ...b, how: undefined }));
   // The same job in the CRM (office only), so the page can link to it.
   const crmJobId = isOffice(s) && job.source !== "sample" ? await import("@/lib/crm/appLinks").then((m) => m.crmJobForJobber(job.jobberJobId)).catch(() => undefined) : undefined;
-  return NextResponse.json({ job, checklist, sop: SOPS[job.kind], progress: checklistProgress(checklist), detail, bring, pay, parts, reviews, crmJobId });
+  return NextResponse.json({ job, checklist, sop: sopFor(job), progress: checklistProgress(checklist, job), detail, bring, pay, parts, reviews, crmJobId });
 }
 
 /* Body: { itemId, done?, addPhotos?: string[], part?: string (which part of the job the photos show), removePhoto?: string, note?, counts?: { c9Feet, c7Bulbs, miniStrands, stakeFeet } } or { complete: true } or { reopen: true } */
@@ -73,10 +73,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     return NextResponse.json({ pay: payFor(job, cached, await getPayOverrides()) });
   }
   const c = await getChecklist(job);
-  const sop = SOPS[job.kind];
+  const sop = sopFor(job);
 
   if (b.complete) {
-    const p = checklistProgress(c);
+    const p = checklistProgress(c, job);
     if (p.requiredLeft.length) {
       const names = sop.items.filter((i) => p.requiredLeft.includes(i.id)).map((i) => i.text);
       return NextResponse.json({ error: `Still required: ${names.join("; ")}` }, { status: 400 });
@@ -154,5 +154,5 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   }
   const m = sop.items.find((i) => i.counts && i.id === b.itemId);
   if (m && c.items[m.id]?.done) await recordMaterials(job, c.items[m.id].counts ?? {}, s.name);
-  return NextResponse.json({ checklist: c, progress: checklistProgress(c) });
+  return NextResponse.json({ checklist: c, progress: checklistProgress(c, job) });
 }

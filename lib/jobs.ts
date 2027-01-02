@@ -1,5 +1,5 @@
 import { kvGet, kvGetMany, kvSet, kvUpdate } from "./store";
-import { JobKind, SOPS } from "./sops";
+import { JobKind, SOPS, sopFor } from "./sops";
 import type { Session } from "./session";
 import type { User } from "./users";
 
@@ -120,8 +120,8 @@ export async function saveChecklist(c: Checklist) {
   await kvSet(checkKey(c.jobId), c);
 }
 
-export function checklistProgress(c: Checklist) {
-  const items = SOPS[c.kind].items;
+export function checklistProgress(c: Checklist, job?: { kind: JobKind; title?: string }) {
+  const items = (job && job.kind === c.kind ? sopFor(job) : SOPS[c.kind]).items;
   const done = items.filter((i) => c.items[i.id]?.done).length;
   const reqLeft = items.filter((i) => i.required && !c.items[i.id]?.done);
   return { done, total: items.length, requiredLeft: reqLeft.map((i) => i.id) };
