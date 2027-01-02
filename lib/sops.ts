@@ -45,12 +45,11 @@ export const SOPS: Record<JobKind, { title: string; items: SopItem[] }> = {
   },
   takedown: {
     title: "Takedown SOP",
-    // chris 2027-01-02: exactly these seven, nothing else.
+    // chris 2027-01-02: only his items, pictures first, staples on the tape line, "Label bin".
     items: [
-      { id: "bin-labeled", text: "Bin is labeled", required: true },
-      { id: "no-tape", text: "Remove tape, clips and any lights left behind" },
-      { id: "no-staples", text: "Remove staples" },
       { id: "takedown-photos", text: "Take takedown pictures", hint: "Send them to the group chat.", required: true, photo: true },
+      { id: "no-tape", text: "Remove tape, clips, staples and any lights left behind" },
+      { id: "bin-labeled", text: "Label bin", required: true },
       { id: "coil", text: "Coil and tie strands" },
       { id: "cleanup", text: "Final walk-around for debris", hint: "Roof, gutters, yard. Snap a photo.", photo: true },
       { id: "outlet-gate", text: "Outlet working, gate closed" },
