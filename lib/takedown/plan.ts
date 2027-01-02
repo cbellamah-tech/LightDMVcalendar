@@ -22,7 +22,8 @@ export type Settings = { leads: Lead[]; startAddress: string; dayStart: string; 
 export type DayRoute = { date: string; lead: string; stops: { id: string; start: string; end: string; driveMin: number }[]; driveMin: number; minutes: number };
 export type PlanDoc = { days: DayRoute[]; at: number; by: string; start: string; v?: number };
 /** 2 = planned by area (planAreas). A plan made by the older planner is redone once, keeping started and finished houses. */
-const PLAN_V = 2;
+export const MAX_A_DAY = 10;
+const PLAN_V = 3; // 3: at most 10 houses a day, installing crew does the takedown where it fits (chris, 2027-01-01)
 
 const SET = "ldmv:td:settings";
 const PLAN = "ldmv:td:plan";
@@ -33,6 +34,8 @@ export async function getSettings(): Promise<Settings> {
   if (s?.leads?.length) {
     // Crews work 8 AM to 6 PM (chris, 2026-12-31): move settings still on the first defaults (8:30, 9 hours).
     if (s.dayStart === "08:30" && s.dayMinutes === 540) { s.dayStart = "08:00"; s.dayMinutes = 600; }
+    // "12 too many, max it out at 10 a day" (chris, 2027-01-01).
+    if (!s.maxStops || s.maxStops > MAX_A_DAY) s.maxStops = MAX_A_DAY;
     s.leads = s.leads.map((l) => (l.speed == null && DEFAULT_SPEED[l.id] ? { ...l, speed: DEFAULT_SPEED[l.id] } : l));
     return s;
   }
@@ -41,7 +44,7 @@ export async function getSettings(): Promise<Settings> {
     const u = users.find((x) => x.name.toLowerCase() === name.toLowerCase() || x.jobberName?.toLowerCase() === name.toLowerCase());
     return { id: name.toLowerCase(), name, crew: u?.crew || `crew${i + 1}`, on: true, color: LEAD_COLORS[i % LEAD_COLORS.length], speed: DEFAULT_SPEED[name.toLowerCase()] };
   });
-  return { leads, startAddress: s?.startAddress || "", dayStart: "08:00", dayMinutes: 600, maxStops: 12, workdays: [1, 2, 3, 4, 5, 6], ...(s ?? {}), ...(s?.leads?.length ? {} : { leads }) };
+  return { leads, startAddress: s?.startAddress || "", dayStart: "08:00", dayMinutes: 600, maxStops: MAX_A_DAY, workdays: [1, 2, 3, 4, 5, 6], ...(s ?? {}), ...(s?.leads?.length ? {} : { leads }) };
 }
 export const saveSettings = (s: Settings) => kvSet(SET, s);
 export const getPlan = async () => (await kvGet<PlanDoc>(PLAN)) ?? { days: [], at: 0, by: "", start: today() };
@@ -117,7 +120,8 @@ export async function makePlan(opts: { start?: string; days?: number; leads?: st
   const busy: Record<string, number> = {};
   for (const d of keepDays) busy[`${d.date}|${d.lead}`] = (busy[`${d.date}|${d.lead}`] ?? 0) + d.minutes;
   const crews: Crew[] = leads.map((l) => ({ id: l.id, name: l.name, skills: [] }));
-  const pstops: AStop[] = todo.map((x, i) => ({ id: x.id, pt: pts[i], minutes: x.minutes, zip: x.address.match(/\b(\d{5})\b(?!.*\d{5})/)?.[1] }));
+  const installer = await installersFor(todo, leads);
+  const pstops: AStop[] = todo.map((x, i) => ({ id: x.id, pt: pts[i], minutes: x.minutes, zip: x.address.match(/\b(\d{5})\b(?!.*\d{5})/)?.[1], pref: installer.get(x.id) }));
   const days = Math.min(Math.max(opts.days || 21, 1), 90);
   const plan = planAreas({ stops: pstops, leads: crews.map((c) => c.id), speed: Object.fromEntries(leads.map((l) => [l.id, l.speed || 1])), start, days, home, busy, s });
   const fresh: DayRoute[] = plan.days;
@@ -310,13 +314,44 @@ export async function reorderToday() {
   for (const d of doc.days.filter((x) => x.date === t)) await reorderDay(t, d.lead, null, "Morning re-order").catch(() => {});
 }
 
+/** Which lead's crew installed each house (the Jobber install visit's assigned people, or its crew), so the same
+    crew can take it down (chris, 2027-01-01: "for the jobs the crew installed try to put those crews on the same takedown"). */
+async function installersFor(stops: Stop[], leads: Lead[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const { getJobs } = await import("../jobs");
+  const jobs = Object.values(await getJobs().catch(() => ({} as Record<string, import("../jobs").Job>)));
+  const users = await listUsers().catch(() => [] as User[]);
+  const first = (x?: string) => (x ?? "").toLowerCase().trim().split(/\s+/)[0];
+  const byJobber = new Map<string, { names: string[]; crew?: string }>();
+  for (const j of jobs) {
+    if (j.source !== "jobber" || !j.jobberJobId || j.kind === "takedown" || j.kind === "fix") continue;
+    const cur = byJobber.get(j.jobberJobId) ?? { names: [] };
+    cur.names.push(...j.assignedNames); cur.crew ||= j.crew;
+    byJobber.set(j.jobberJobId, cur);
+  }
+  const leadNames = leads.map((l) => {
+    const u = users.find((x) => x.name.toLowerCase() === l.name.toLowerCase() || x.jobberName?.toLowerCase() === l.name.toLowerCase());
+    return { id: l.id, crew: l.crew, names: [l.name, u?.name, u?.jobberName].filter(Boolean).map((n) => n!.toLowerCase().trim()) };
+  });
+  for (const st of stops) {
+    const v = st.jobberJobId ? byJobber.get(st.jobberJobId) : undefined;
+    if (!v) continue;
+    const assigned = v.names.map((n) => n.toLowerCase().trim());
+    const hit = leadNames.find((l) => assigned.some((a) => l.names.includes(a)))
+      ?? leadNames.find((l) => assigned.some((a) => l.names.some((n) => first(n) === first(a))))
+      ?? (v.crew ? leadNames.find((l) => l.crew === v.crew) : undefined);
+    if (hit) out.set(st.id, hit.id);
+  }
+  return out;
+}
+
 /* ---------- Grouping by area ----------
    1. Territories: the season's houses are cut into one compact area per lead (straight cuts across the map, each
       area about the same amount of work), so every lead works the same part of the map all season.
    2. Days: each area is cut again into day-sized neighborhoods (a full day of work and driving, at most maxStops).
    3. Order: a lead's days run neighborhood to next-door neighborhood, starting nearest the shop, and each day's
       houses are in driving order. Houses with no map point join the neighborhood with the same ZIP code. */
-type AStop = PStop & { zip?: string };
+type AStop = PStop & { zip?: string; pref?: string };
 const dayCost = (xs: AStop[], home: P | null) => {
   if (!xs.length) return 0;
   const o = orderStops(home, xs.map((x) => ({ ...x })));
@@ -368,6 +403,32 @@ function neighborhoods(xs: AStop[], home: P | null, dayMinutes: number, maxStops
   return out;
 }
 
+/** A house the lead's own crew installed moves into that lead's area when it sits close to houses already there
+    (within 3 km), and that lead doesn't end up with much more than their share of the work. */
+function preferInstallers(areas: AStop[][], leads: string[], sp: (l: string) => number) {
+  const NEAR = 3000;
+  const total = areas.flat().reduce((n, x) => n + x.minutes, 0);
+  const wt = areas.reduce((n, _, i) => n + sp(leads[i]), 0);
+  const cap = (i: number) => (total * sp(leads[i])) / wt * 1.15;
+  const load = areas.map((a) => a.reduce((n, x) => n + x.minutes, 0));
+  const moves: { x: AStop; from: number; to: number; d: number }[] = [];
+  areas.forEach((a, ai) => {
+    for (const x of a) {
+      const to = x.pref ? leads.indexOf(x.pref) : -1;
+      if (to < 0 || to === ai || !areas[to]) continue;
+      const d = Math.min(Infinity, ...areas[to].filter((y) => y.pref === x.pref || !y.pref).map((y) => meters(x.pt!, y.pt!)));
+      if (d <= NEAR) moves.push({ x, from: ai, to, d });
+    }
+  });
+  for (const m of moves.sort((a, b) => a.d - b.d)) {
+    if (load[m.to] + m.x.minutes > cap(m.to)) continue;
+    const k = areas[m.from].indexOf(m.x);
+    if (k < 0) continue;
+    areas[m.from].splice(k, 1); areas[m.to].push(m.x);
+    load[m.from] -= m.x.minutes; load[m.to] += m.x.minutes;
+  }
+}
+
 export function planAreas(o: { stops: AStop[]; leads: string[]; speed?: Record<string, number>; start: string; days: number; home: P | null; busy: Record<string, number>; s: Pick<Settings, "dayStart" | "dayMinutes" | "maxStops" | "workdays"> }) {
   const out: DayRoute[] = [];
   const unplaced: { id: string; why: string }[] = [];
@@ -376,13 +437,14 @@ export function planAreas(o: { stops: AStop[]; leads: string[]; speed?: Record<s
   // A quicker lead gets a bigger area (more work in the same days).
   const sp = (lead: string) => o.speed?.[lead] || 1;
   const areas = withPt.length ? territories(withPt, o.leads.slice(0, withPt.length).map(sp)) : [];
+  preferInstallers(areas, o.leads, sp);
   const centroid = (g: AStop[]) => (g.length ? { lat: g.reduce((n, x) => n + x.pt!.lat, 0) / g.length, lng: g.reduce((n, x) => n + x.pt!.lng, 0) / g.length } : null);
   // Each lead's days, neighborhood to the next-door one, starting nearest the shop (or the area's edge).
   const perLead = areas.map((area, li) => {
     const v = sp(o.leads[li]);
     // On-site time shrinks with speed (driving doesn't); a quicker lead can take a house or two more.
     const scaled = area.map((x) => ({ ...x, minutes: Math.round(x.minutes / v) }));
-    const hoods = neighborhoods(scaled, o.home, o.s.dayMinutes, o.s.maxStops + Math.max(0, Math.round((v - 1) * 10))).map((g) => g.map((x) => area.find((y) => y.id === x.id)!));
+    const hoods = neighborhoods(scaled, o.home, o.s.dayMinutes, Math.min(o.s.maxStops, MAX_A_DAY)).map((g) => g.map((x) => area.find((y) => y.id === x.id)!));
     const chain: AStop[][] = [];
     let at = o.home ?? (() => { const c0 = centroid(area)!; return hoods.map(centroid).sort((a, b) => meters(c0, b!) - meters(c0, a!))[0]; })();
     const left = [...hoods];

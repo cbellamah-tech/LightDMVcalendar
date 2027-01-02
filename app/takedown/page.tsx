@@ -431,7 +431,7 @@ function PlannerCard({ d, busy, unplanned, onPlan }: { d: Data; busy: boolean; u
   return (
     <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
       <div className="font-bold text-slate-900">Plan takedown routes</div>
-      <p className="text-sm text-slate-600">Each lead gets their own part of the map for the whole takedown, cut into full days of next-door houses (8 AM to 6 PM: time on site from the job&apos;s price, 5 minutes to pack up, and the drive between houses), in driving order, up to {d.settings.maxStops} houses. Days already planned stay as they are unless you start over. Houses a crew has started or finished never move.</p>
+      <p className="text-sm text-slate-600">Each lead gets their own part of the map for the whole takedown, cut into full days of next-door houses (8 AM to 6 PM: time on site from the job&apos;s price, 5 minutes to pack up, and the drive between houses), in driving order, up to {d.settings.maxStops} houses a day. The crew that installed a house takes it down when it's near their area. Days already planned stay as they are unless you start over. Houses a crew has started or finished never move.</p>
       <div className="flex flex-wrap gap-2">
         {d.settings.leads.map((l) => (
           <button key={l.id} onClick={() => setOn((x) => (x.includes(l.id) ? x.filter((y) => y !== l.id) : [...x, l.id]))}
@@ -459,14 +459,14 @@ function SetupCard({ s, busy, onSave }: { s: Settings; busy: boolean; onSave: (s
   return (
     <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
       <div className="font-bold text-slate-900">Crew leads</div>
-      <p className="text-xs text-slate-500">Tap the color square to pick each crew&apos;s color on the calendar and routes. A quicker lead gets a bigger area and a house or two more a day.</p>
+      <p className="text-xs text-slate-500">Tap the color square to pick each crew&apos;s color on the calendar and routes. A quicker lead gets a bigger area and fuller days (never more than 10 houses). Houses each crew installed go to that crew when they sit near its area.</p>
       <div className="space-y-2">
         {leads.map((l, i) => (
           <div key={l.id} className="flex items-center gap-2">
             <input type="color" aria-label={`${l.name || "Lead"} color`} value={l.color || PALETTE[i % PALETTE.length]} onChange={(e) => setLeads(leads.map((x, k) => (k === i ? { ...x, color: e.target.value } : x)))} className="h-10 w-10 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-1" />
             <input value={l.name} onChange={(e) => setLeads(leads.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 px-2 text-sm" />
             <select aria-label={`${l.name || "Lead"} speed`} value={String(l.speed || 1)} onChange={(e) => setLeads(leads.map((x, k) => (k === i ? { ...x, speed: Number(e.target.value) } : x)))} className="h-10 rounded-lg border border-slate-300 bg-white px-1 text-sm">
-              <option value="1">Normal pace</option><option value="1.1">A bit quicker</option><option value="1.2">Quicker (+1 to 2 houses)</option><option value="1.3">Fastest</option>
+              <option value="1">Normal pace</option><option value="1.1">A bit quicker</option><option value="1.2">Quicker</option><option value="1.3">Fastest</option>
             </select>
             <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={l.on} onChange={(e) => setLeads(leads.map((x, k) => (k === i ? { ...x, on: e.target.checked } : x)))} /> Working</label>
             <IconBtn label="Remove" onClick={() => setLeads(leads.filter((_, k) => k !== i))}><X size={14} /></IconBtn>
@@ -477,7 +477,7 @@ function SetupCard({ s, busy, onSave }: { s: Settings; busy: boolean; onSave: (s
       <label className="block text-sm"><span className="text-xs font-semibold text-slate-500">Vans start from (warehouse address)</span><input value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="Street, city, state" className="mt-1 block h-10 w-full rounded-lg border border-slate-300 px-2" /></label>
       <div className="flex flex-wrap gap-3 text-sm">
         <label className="block"><span className="text-xs font-semibold text-slate-500">Day starts</span><input type="time" value={start} onChange={(e) => setStart(e.target.value)} className="mt-1 block h-10 rounded-lg border border-slate-300 px-2" /></label>
-        <label className="block"><span className="text-xs font-semibold text-slate-500">Most houses a day</span><input type="number" min={1} max={30} value={max} onChange={(e) => setMax(Number(e.target.value) || 1)} className="mt-1 block h-10 w-20 rounded-lg border border-slate-300 px-2" /></label>
+        <label className="block"><span className="text-xs font-semibold text-slate-500">Most houses a day</span><input type="number" min={1} max={10} value={max} onChange={(e) => setMax(Number(e.target.value) || 1)} className="mt-1 block h-10 w-20 rounded-lg border border-slate-300 px-2" /></label>
       </div>
       <button disabled={busy} onClick={() => onSave({ leads: leads.map((l, i) => ({ ...l, color: l.color || PALETTE[i % PALETTE.length] })), startAddress: addr, maxStops: max, dayStart: start })} className="h-10 rounded-lg bg-[#112E5B] px-4 text-sm font-bold text-white disabled:opacity-50">{busy ? "Saving…" : "Save"}</button>
     </div>
