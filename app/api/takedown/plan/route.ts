@@ -36,7 +36,7 @@ export async function POST(req: Request) {
         startAddress: typeof x.startAddress === "string" ? x.startAddress.slice(0, 200) : cur.startAddress,
         dayStart: /^\d\d:\d\d$/.test(x.dayStart || "") ? x.dayStart! : cur.dayStart,
         dayMinutes: Number(x.dayMinutes) >= 120 && Number(x.dayMinutes) <= 900 ? Number(x.dayMinutes) : cur.dayMinutes,
-        maxStops: Number(x.maxStops) >= 1 && Number(x.maxStops) <= 30 ? Number(x.maxStops) : cur.maxStops,
+        maxStops: Number(x.maxStops) >= 1 && Number(x.maxStops) <= 10 ? Number(x.maxStops) : cur.maxStops,
         workdays: Array.isArray(x.workdays) && x.workdays.length ? x.workdays.map(Number).filter((d) => d >= 0 && d <= 6) : cur.workdays,
       };
       await saveSettings(next);
