@@ -26,7 +26,7 @@ export const MAX_A_DAY = 10;
 import { FIRST_DAY } from "./constants";
 import { requestsFor, type Req } from "./requests";
 export { FIRST_DAY };
-const PLAN_V = 8; // 7: big jobs by crew hours; no day holds more than one crew day of work. 8: invoice totals, line-by-line times.
+const PLAN_V = 9; // 7: big jobs by crew hours; no day holds more than one crew day of work. 8: invoice totals, line-by-line times.
 const _PV6 = 6; // 6: customers' takedown requests from the office sheet (dates, windows, first thing, a set lead).
 const _PV5 = 5; // 4: season starts Monday Jan 4. 5: no 1-house days, no-map houses planned by ZIP, big jobs weigh more. 3: at most 10 houses a day, installing crew does the takedown where it fits (chris, 2027-01-01)
 
@@ -63,7 +63,9 @@ export function askLabel(r?: Req): string | null {
   if (!r) return null;
   const when = r.after || r.before || r.notBefore || r.first || r.early;
   const bits = [r.first ? "First house of the day" : r.early ? "Early in the day" : "", r.notBefore ? `Not before ${Number(r.notBefore.slice(0, 2)) % 12 || 12}${r.notBefore.slice(2) === ":00" ? "" : r.notBefore.slice(2)} ${Number(r.notBefore.slice(0, 2)) < 12 ? "AM" : "PM"}` : ""].filter(Boolean);
-  if (when) return `Customer asked: ${bits.length ? bits.join(", ") : r.text}`;
+  const more = [r.careful ? `Take care: ${r.careful}. Pull clips off gently and don't lean ladders on it.` : "", r.noMarketing ? "No marketing: no yard sign, flyer or door hanger here." : ""].filter(Boolean);
+  if (when) return [`Customer asked: ${bits.length ? bits.join(", ") : r.text}`, ...more].join(" ");
+  if (more.length) return more.join(" ");
   return r.note ? `Customer note: ${r.note}` : null;
 }
 export const getPlan = async () => (await kvGet<PlanDoc>(PLAN)) ?? { days: [], at: 0, by: "", start: today() };
