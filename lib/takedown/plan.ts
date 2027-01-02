@@ -23,7 +23,9 @@ export type DayRoute = { date: string; lead: string; stops: { id: string; start:
 export type PlanDoc = { days: DayRoute[]; at: number; by: string; start: string; v?: number };
 /** 2 = planned by area (planAreas). A plan made by the older planner is redone once, keeping started and finished houses. */
 export const MAX_A_DAY = 10;
-const PLAN_V = 3; // 3: at most 10 houses a day, installing crew does the takedown where it fits (chris, 2027-01-01)
+/** First takedown day of the season: nothing is planned before it (chris: "Starting day Monday", 2027-01-01). */
+export const FIRST_DAY = "2027-01-04";
+const PLAN_V = 4; // 4: season starts Monday Jan 4. 3: at most 10 houses a day, installing crew does the takedown where it fits (chris, 2027-01-01)
 
 const SET = "ldmv:td:settings";
 const PLAN = "ldmv:td:plan";
@@ -99,7 +101,8 @@ export async function makePlan(opts: { start?: string; days?: number; leads?: st
   const { stops } = await loadSeason();
   const prev = await getPlan();
   const t = today();
-  const start = opts.start && opts.start >= t ? opts.start : addDays(t, 1).endsWith("-01-01") ? addDays(t, 2) : addDays(t, 1);
+  let start = opts.start && opts.start >= t ? opts.start : addDays(t, 1).endsWith("-01-01") ? addDays(t, 2) : addDays(t, 1);
+  if (start < FIRST_DAY) start = FIRST_DAY;
   const leads = s.leads.filter((l) => l.on && (!opts.leads?.length || opts.leads.includes(l.id)));
   const checks = await kvGetMany<{ completedAt?: number; arrivedAt?: number }>(stops.map((x) => `ldmv:check:${x.id}`));
   const doneOrStarted = new Set(stops.filter((_, i) => checks[i]?.completedAt || checks[i]?.arrivedAt).map((x) => x.id));
@@ -300,7 +303,7 @@ export async function ensurePlan() {
   const old = await getPlan();
   const t = today();
   // New Year's Day off: a fresh plan starts the next workday after it.
-  const next = (() => { let d = addDays(t, 1); if (d.endsWith("-01-01")) d = addDays(d, 1); return d; })();
+  const next = (() => { let d = addDays(t, 1); if (d.endsWith("-01-01")) d = addDays(d, 1); return d < FIRST_DAY ? FIRST_DAY : d; })();
   if (!old.at || !old.days.length) return makePlan({ start: next, days: 45, by: "Auto plan" }).catch(() => null);
   if ((old.v ?? 1) < PLAN_V) return makePlan({ replan: true, start: old.start >= next ? old.start : next, days: 45, by: "Area planner" }).catch(() => null);
   return null;
