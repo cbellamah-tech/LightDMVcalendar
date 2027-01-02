@@ -19,7 +19,7 @@ import OnMyWay from "./OnMyWay";
 import TakedownMarkup from "./TakedownMarkup";
 import TakedownLines from "./TakedownLines";
 import NextYear from "./NextYear";
-import { cleanName } from "@/lib/takedown/classify";
+import { jobParts } from "@/lib/sops";
 import { MarkupEditor } from "@/components/crm/Markup";
 import { uploadBlob } from "@/components/PhotoButton";
 
@@ -66,7 +66,9 @@ export default function JobPage({ params }: { params: { id: string } }) {
   const bins = [...new Set([...(detail?.drive?.bins ?? []).map((b) => b.bin), ...(detail?.bins ?? [])])];
   const last = (job.client || "").replace(/^sample:\s*/i, "").trim().split(/\s+/).pop() || "";
   const markTitle = [bins[0] ? `Bin ${bins[0]}` : "", last].filter(Boolean).join(" · ");
-  const markLabels = [...new Set((detail?.lines ?? []).map((l) => cleanName(l.name)).filter((n) => n && !/discount|deposit|tax|fee\b|travel|trip charge|warranty|service call/i.test(n)))].slice(0, 30);
+  // One label per part of the house, in the quote's own words ("Front Roofline", "Left Side Roofline", "Tree Lighting 2"),
+  // never the included-services line or a blanket category.
+  const markLabels = jobParts(detail?.lines ?? []).map((p) => p.name).slice(0, 30);
   const tdItem = sop.items.find((i) => i.id === "takedown-photos");
   const saveMarked = (urls: string[]) => tdItem && update({ itemId: tdItem.id, addPhotos: urls, done: true });
 
