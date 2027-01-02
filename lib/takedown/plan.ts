@@ -140,7 +140,7 @@ export async function makePlan(opts: { start?: string; days?: number; leads?: st
   if (allPts.some((x, i) => !x && stops[i].address)) {
     // Still missing: one at a time, with fallbacks (lib/tracker geocodeHard). Only a house nothing can find is placed by ZIP.
     const { geocodeHard } = await import("../tracker");
-    if (await geocodeHard(stops.filter((x, i) => !allPts[i] && x.cls === "takedown").map((x) => x.address), 25_000).catch(() => 0)) allPts = await points(stops);
+    if (await geocodeHard(stops.filter((x, i) => !allPts[i] && x.cls === "takedown").map((x) => x.address), 15_000).catch(() => 0)) allPts = await points(stops);
   }
   const ptMap = new Map(stops.map((x, i) => [x.id, allPts[i]]));
   const mins = new Map(stops.map((x) => [x.id, x.minutes]));
@@ -442,7 +442,12 @@ export async function ensurePlan() {
   // New Year's Day off: a fresh plan starts the next workday after it.
   const next = (() => { let d = addDays(t, 1); if (d.endsWith("-01-01")) d = addDays(d, 1); return d < FIRST_DAY ? FIRST_DAY : d; })();
   if (!old.at || !old.days.length) return makePlan({ start: next, days: 45, by: "Auto plan" }).catch(() => null);
-  if ((old.v ?? 1) < PLAN_V) return makePlan({ replan: true, start: old.start >= next ? old.start : next, days: 45, by: "Area planner" }).catch(() => null);
+  if ((old.v ?? 1) < PLAN_V) {
+    // A replan after an update runs once in the background; pages keep showing the current plan meanwhile
+    // (several phones opening at once used to each start a slow replan and hang).
+    const { laterOnce } = await import("../background");
+    await laterOnce("td-replan", () => makePlan({ replan: true, start: old.start >= next ? old.start : next, days: 45, by: "Area planner" }), 5 * 60_000);
+  }
   return null;
 }
 
