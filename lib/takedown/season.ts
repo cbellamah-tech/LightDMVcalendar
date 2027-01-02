@@ -214,7 +214,8 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
     const { cls, why } = never ? { cls: "skip" as const, why: "Never installed (install visit not checked off in Jobber)" } : c0;
     const lines = buildLines(r.title, r.lines, r.invoice);
     attachImages(lines, harvests[i], details[i]);
-    const bin = r.bin || details[i]?.bins?.[0];
+    // The bin sheets in Drive ("2027 Bins" new customers, older sheets for returning ones) by name and address.
+    const bin = r.bin || (dIdx ? driveFor(dIdx, r.client, [], r.address).bins[0]?.bin : undefined) || details[i]?.bins?.[0];
     return {
       id: stopId(r.jobberJobId || r.crmJobId || `${r.client}|${r.address}`), jobberJobId: r.jobberJobId, jobNumber: r.jobNumber, crmJobId: r.crmJobId, crmClientId: r.crmClientId,
       client: r.client, last: last(r.client), address: r.address, lat: r.lat, lng: r.lng, bin, phone: r.phone, installedOn: r.start, installDone: r.done, notInstalled: never, partial: !!r.jobberJobId && ok[r.jobberJobId] === "partial",

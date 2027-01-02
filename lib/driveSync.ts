@@ -51,10 +51,10 @@ async function readBins() {
     const rows: string[][] = j.values ?? [];
     const head = (rows[0] ?? []).map((h) => String(h).toLowerCase());
     const col = (re: RegExp, d: number) => { const i = head.findIndex((h) => re.test(h)); return i >= 0 ? i : d; };
-    const cb = col(/box|bin/, 0), cn = col(/name|customer|client/, 1), cs = col(/status/, 2);
+    const cb = col(/box|bin/, 0), cn = col(/name|customer|client/, 1), cs = head.length && !head.some((h) => /status/.test(h)) && head.some((h) => /address/.test(h)) ? -1 : col(/status/, 2);
     for (const r of rows.slice(1)) {
       const bin = String(r[cb] ?? "").trim(), name = String(r[cn] ?? "").trim();
-      if (bin && name) bins.push({ bin, name, status: String(r[cs] ?? "").trim(), source: f.name.trim() });
+      if (bin && name) bins.push({ bin, name, status: cs >= 0 ? String(r[cs] ?? "").trim() : "", source: f.name.trim() });
     }
   }
   return { bins, sheets: sheets.map((f) => f.name.trim()) };
@@ -91,7 +91,7 @@ export const driveSyncStatus = async () => (await kvGet<DriveSyncStatus>(STATUS)
 export async function syncDriveIndex(force = false): Promise<DriveSyncStatus> {
   const prev = await driveSyncStatus();
   // v2 reads each takedown photo's GPS: rebuild once right away instead of waiting out the 6 hours.
-  if (!force && prev.at && Date.now() - prev.at < MAX_AGE && (prev.v ?? 1) >= 2) return prev;
+  if (!force && prev.at && Date.now() - prev.at < MAX_AGE && (prev.v ?? 1) >= 3) return prev; // v3: read the new "2027 Bins" sheet right away
   if (!(await googleStatus()).connected) return prev;
   try {
     const [{ bins, sheets }, { takedown, install, folders }] = await Promise.all([readBins(), readPhotos()]);
@@ -104,11 +104,11 @@ export async function syncDriveIndex(force = false): Promise<DriveSyncStatus> {
       takedownPhotos: takedown.length ? takedown : old.takedownPhotos,
       installPhotos: install.length ? install : old.installPhotos ?? [],
     }, true);
-    const s: DriveSyncStatus = { at: Date.now(), bins: bins.length, takedown: takedown.length, install: install.length, sheets, folders, gps: takedown.filter((p) => p.lat != null).length, v: 2 };
+    const s: DriveSyncStatus = { at: Date.now(), bins: bins.length, takedown: takedown.length, install: install.length, sheets, folders, gps: takedown.filter((p) => p.lat != null).length, v: 3 };
     await kvSet(STATUS, s);
     return s;
   } catch (e: any) {
-    const s = { ...prev, at: Date.now() - MAX_AGE + 30 * 60_000, error: e.message, v: 2 }; // try again in half an hour
+    const s = { ...prev, at: Date.now() - MAX_AGE + 30 * 60_000, error: e.message, v: 3 }; // try again in half an hour
     await kvSet(STATUS, s);
     return s;
   }
