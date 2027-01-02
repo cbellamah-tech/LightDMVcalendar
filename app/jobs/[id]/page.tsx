@@ -19,7 +19,7 @@ import OnMyWay from "./OnMyWay";
 import TakedownMarkup from "./TakedownMarkup";
 import TakedownLines from "./TakedownLines";
 import NextYear from "./NextYear";
-import { jobParts } from "@/lib/sops";
+import { jobParts, ownLights } from "@/lib/sops";
 import { MarkupEditor } from "@/components/crm/Markup";
 import { uploadBlob } from "@/components/PhotoButton";
 
@@ -65,7 +65,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
   const takedown = job.kind === "takedown";
   const bins = [...new Set([...(detail?.drive?.bins ?? []).map((b) => b.bin), ...(detail?.bins ?? [])])];
   const last = (job.client || "").replace(/^sample:\s*/i, "").trim().split(/\s+/).pop() || "";
-  const markTitle = [bins[0] ? `Bin ${bins[0]}` : "", last].filter(Boolean).join(" · ");
+  const markTitle = [takedown && ownLights(job.title) ? "Leave lights" : bins[0] ? `Bin ${bins[0]}` : "", last].filter(Boolean).join(" · ");
   // One label per part of the house, in the quote's own words ("Front Roofline", "Left Side Roofline", "Tree Lighting 2"),
   // never the included-services line or a blanket category.
   const markLabels = jobParts(detail?.lines ?? []).map((p) => p.name).slice(0, 30);
@@ -127,7 +127,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
       {job.source !== "sample" && <NextYear jobId={job.id} edit={takedown} onView={setViewer} />}
 
       {bring && <Bring lists={[bring.items]} repeatBins={detail?.repeat ? detail.drive.bins.map((b) => b.bin) : undefined} />}
-      {detail && <JobInfo d={detail} onView={setViewer} hideTakedownPhotos={takedown && linesShown} hideLines={takedown} />}
+      {detail && <JobInfo d={detail} onView={setViewer} hideTakedownPhotos={takedown && linesShown} hideLines={takedown} leave={takedown && ownLights(job.title)} />}
 
       <div className="flex items-center justify-between">
         <h2 className="font-bold">{sop.title}</h2>

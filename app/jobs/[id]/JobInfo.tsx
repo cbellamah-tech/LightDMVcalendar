@@ -6,9 +6,9 @@ import { ExternalLink, FileText, Image as ImageIcon, Package, StickyNote } from 
 import type { DetailFile, DrivePhoto, JobDetail } from "../types";
 
 /** Everything the crew needs from Jobber and Drive: repeat or new, bin, last takedown photos, notes, line items. No prices. */
-export default function JobInfo({ d, onView, hideTakedownPhotos, hideLines }: { d: JobDetail; onView: (url: string) => void; hideTakedownPhotos?: boolean; hideLines?: boolean }) {
+export default function JobInfo({ d, onView, hideTakedownPhotos, hideLines, leave }: { d: JobDetail; onView: (url: string) => void; hideTakedownPhotos?: boolean; hideLines?: boolean; leave?: boolean }) {
   const [allLines, setAllLines] = useState(false);
-  const bins = d.drive.bins;
+  const bins = leave ? [] : d.drive.bins;
   const lines = d.lines.filter((l) => l.name.trim().toUpperCase() !== "NOTE" || l.description);
   const shown = allLines ? lines : lines.slice(0, 8);
 
@@ -19,6 +19,7 @@ export default function JobInfo({ d, onView, hideTakedownPhotos, hideLines }: { 
           <span className={`text-xs font-extrabold px-2 py-1 rounded ${d.repeat ? "bg-amber-100 text-amber-800" : "bg-sky-100 text-sky-800"}`}>
             {d.repeat ? "REPEAT CUSTOMER" : "NEW CUSTOMER"}
           </span>
+          {leave && <span className="text-xs font-extrabold px-2 py-1 rounded bg-sky-100 text-sky-900">LEAVE LIGHTS</span>}
           {bins.map((b) => (
             <span key={b.bin} className={`text-xs font-extrabold px-2 py-1 rounded flex items-center gap-1 ${binClass(b.bin)}`}>
               <Package size={12} /> {binLabel(b.bin).toUpperCase()}{b.status ? ` · ${b.status}` : ""}
@@ -27,7 +28,7 @@ export default function JobInfo({ d, onView, hideTakedownPhotos, hideLines }: { 
           {d.quoteNumber && <span className="text-xs text-slate-400">Quote #{d.quoteNumber}</span>}
         </div>
         {d.repeatWhy && <p className="text-xs text-slate-500">{d.repeatWhy}.</p>}
-        {d.repeat && !bins.length && <p className="text-xs text-amber-700">No bin number found in Jobber notes or the bin list. Check the storage unit.</p>}
+        {d.repeat && !bins.length && !leave && <p className="text-xs text-amber-700">No bin number found in Jobber notes or the bin list. Check the storage unit.</p>}
 
         {/* On a takedown the pick list above shows the season-checked photos; don't list them twice. */}
         {!hideTakedownPhotos && <PhotoStrip title="Takedown photos" empty="No takedown photo" photos={d.drive.photos} onView={onView} />}
