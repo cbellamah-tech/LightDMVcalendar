@@ -3,7 +3,7 @@
 import { kvGet, kvSet } from "./store";
 
 type BinRow = { bin: string; name: string; status: string; source: string };
-type PhotoRow = { fileId: string; title: string; bin: string | null; label: string; year: number; mimeType?: string; lat?: number; lng?: number };
+type PhotoRow = { fileId: string; title: string; bin: string | null; label: string; year: number; mimeType?: string; lat?: number; lng?: number; at?: number };
 export type DriveIndex = { generatedAt: string | null; bins: BinRow[]; takedownPhotos: PhotoRow[]; installPhotos?: PhotoRow[]; auto?: boolean };
 const KEY = "ldmv:drive:index";
 const EMPTY: DriveIndex = { generatedAt: null, bins: [], takedownPhotos: [], installPhotos: [] };
@@ -21,6 +21,7 @@ export async function saveDriveIndex(raw: unknown, auto = false): Promise<DriveI
   const photo = (p: any): PhotoRow => ({
     fileId: p.fileId, title: String(p.title || ""), bin: p.bin ? String(p.bin) : null, label: String(p.label || ""), year: Number(p.year) || 0,
     ...(Number.isFinite(p.lat) && Number.isFinite(p.lng) ? { lat: Number(p.lat), lng: Number(p.lng) } : {}),
+    ...(Number.isFinite(p.at) ? { at: Number(p.at) } : {}),
   });
   if (!x || !Array.isArray(x.bins) || !Array.isArray(x.takedownPhotos)) throw new Error("That isn't a Drive index file.");
   const idx: DriveIndex = {

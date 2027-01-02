@@ -24,7 +24,8 @@ type Lead = { id: string; name: string; crew: string; on: boolean; color?: strin
 type Settings = { leads: Lead[]; startAddress: string; dayStart: string; dayMinutes: number; maxStops: number; workdays: number[] };
 type Day = { date: string; lead: string; stops: { id: string; start: string; end: string; driveMin: number }[]; driveMin: number; minutes: number };
 type Data = { rows: Row[]; source: string; noMapPoint?: number; settings: Settings; plan: { at: number; by: string; start: string; days: Day[] }; leaveUp: Row[]; jobsInSeason?: number;
-  photoReport?: { total: number; gps: number; notBack: number; byYear: { year: number; files: number; houses: number }[]; unassigned: { fileId: string; title: string; year: number; why: string }[] } | null; skipped: { id: string; client: string; title: string; why: string; jobNumber?: number; jobberJobId?: string; never?: boolean }[] };
+  photoReport?: { total: number; gps: number; notBack: number; byYear: { year: number; files: number; houses: number }[]; unassigned: Unassigned[] } | null; skipped: { id: string; client: string; title: string; why: string; jobNumber?: number; jobberJobId?: string; never?: boolean }[] };
+type Unassigned = { fileId: string; title: string; year: number; why: string; at?: number; suggest?: { stopId: string; client: string; conf: "high" | "medium" | "low"; why: string }; checked?: "none" | "error" };
 type Tab = "calendar" | "routes" | "requests" | "unplanned" | "leave" | "done" | "skipped";
 
 const NAVY = "#112E5B";
@@ -121,7 +122,7 @@ export default function TakedownPage() {
       {planner && <PlannerCard d={d} busy={busy === "plan"} unplanned={unplanned.length} onPlan={(o) => act({ action: "plan", ...o }, "plan").then(() => { setPlanner(false); setTab("routes"); })} />}
 
       <CountCard d={d} />
-      {d.photoReport && <PhotoReportCard r={d.photoReport} houses={d.rows.length} />}
+      {d.photoReport && <PhotoReportCard r={d.photoReport} houses={d.rows.length} people={[...d.rows, ...d.leaveUp]} onChanged={load} />}
 
       {(noPics > 0 || mismatch > 0 || uncounted > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
@@ -340,10 +341,32 @@ function CountCard({ d }: { d: Data }) {
   );
 }
 
-function PhotoReportCard({ r, houses }: { r: NonNullable<Data["photoReport"]>; houses: number }) {
+function PhotoReportCard({ r, houses, people, onChanged }: { r: NonNullable<Data["photoReport"]>; houses: number; people: Row[]; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
-  const [big, setBig] = useState("");
-  const groups = [...new Set(r.unassigned.map((u) => u.why))].map((why) => ({ why, list: r.unassigned.filter((u) => u.why === why) }));
+  const [big, setBig] = useState<Unassigned | null>(null);
+  const [run, setRun] = useState<{ busy: boolean; msg: string }>({ busy: false, msg: "" });
+  const sugg = r.unassigned.filter((u) => u.suggest);
+  const groups = [...new Set(r.unassigned.filter((u) => !u.suggest).map((u) => u.why))].map((why) => ({ why, list: r.unassigned.filter((u) => !u.suggest && u.why === why) }));
+  const unread = r.unassigned.filter((u) => !u.suggest && !u.checked).length;
+  const suggest = async (again = false) => {
+    setRun({ busy: true, msg: "Claude is looking at the photos..." });
+    let found = 0, read = 0;
+    try {
+      for (let k = 0; k < 20; k++) {
+        const x = await api<{ left: number; read: number; found: number; total: number }>("/api/takedown/photos", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "suggest", again: again && k === 0 }) });
+        found += x.found; read += x.read;
+        setRun({ busy: true, msg: `Looked at ${read} photos, ${found} suggested. ${x.left} left...` });
+        if (!x.left || !x.read) break;
+      }
+      setRun({ busy: false, msg: `Done: looked at ${read} photos, ${found} suggested. Confirm each one below.` });
+      onChanged();
+    } catch (e: any) { setRun({ busy: false, msg: e.message }); }
+  };
+  const chip = (u: Unassigned) => (
+    <button key={u.fileId} onClick={() => setBig(u)} className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs hover:bg-slate-50 ${u.suggest ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-200 text-slate-700"}`}>
+      <Camera size={11} /> {u.suggest ? `Suggested: ${u.suggest.client} (${u.suggest.conf})` : `${u.year || ""} ${u.at ? new Date(u.at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""} · ${u.title}`}
+    </button>
+  );
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
       <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between font-semibold text-slate-800">
@@ -354,21 +377,72 @@ function PhotoReportCard({ r, houses }: { r: NonNullable<Data["photoReport"]>; h
           <ul className="space-y-1">
             {r.byYear.filter((y) => y.year).map((y) => <li key={y.year}><b>{y.year}</b>: {y.files} photos in Drive, {y.houses} of this season&apos;s {houses} houses have one</li>)}
             <li><b>{r.notBack}</b> photos are of customers who aren&apos;t on this season&apos;s list</li>
-            <li className="text-xs text-slate-500">Matched by bin number first, then by last name when there&apos;s no bin, then by where the phone took the picture ({r.gps} photos have a location). A last name two customers share goes to neither.</li>
+            <li className="text-xs text-slate-500">Matched by bin number first, then by last name when there&apos;s no bin, then by where the phone took the picture ({r.gps} photos have a location). A last name two customers share goes to neither. Tap any photo to see it and say whose house it is.</li>
           </ul>
+          {!!r.unassigned.length && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button onClick={() => suggest(!unread)} disabled={run.busy} className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#112E5B] px-3 text-sm font-semibold text-white disabled:opacity-50">{run.busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {unread ? `Have Claude match ${unread} photos` : "Have Claude try again"}</button>
+              {run.msg && <span className="text-xs">{run.msg}</span>}
+            </div>
+          )}
+          {!!sugg.length && (
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wide text-amber-700">Suggested, tap to confirm ({sugg.length})</div>
+              <div className="mt-1 flex flex-wrap gap-1.5">{sugg.sort((a, b) => "hml".indexOf(a.suggest!.conf[0]) - "hml".indexOf(b.suggest!.conf[0])).map(chip)}</div>
+            </div>
+          )}
           {groups.map((g) => (
             <div key={g.why}>
               <div className="text-xs font-bold uppercase tracking-wide text-slate-500">Not assigned: {g.why} ({g.list.length})</div>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {g.list.map((u) => (
-                  <button key={u.fileId} onClick={() => { setBig(`/api/jobs/drive-img/${encodeURIComponent(u.fileId)}`); }} className="rounded border border-slate-200 px-1.5 py-0.5 text-xs text-slate-700 hover:bg-slate-50">{u.year} · {u.title}</button>
-                ))}
-              </div>
+              <div className="mt-1 flex flex-wrap gap-1.5">{g.list.map(chip)}</div>
             </div>
           ))}
         </div>
       )}
-      {big && <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/90 p-4" onClick={() => setBig("")}><img src={big} alt="" className="max-h-full max-w-full object-contain" /></div>}
+      {big && <PhotoPicker u={big} people={people} onClose={() => setBig(null)} onSaved={() => { setBig(null); onChanged(); }} />}
+    </div>
+  );
+}
+
+/** One untitled photo, big, with Claude's suggestion and a search to say whose house it is. */
+function PhotoPicker({ u, people, onClose, onSaved }: { u: Unassigned; people: Row[]; onClose: () => void; onSaved: () => void }) {
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const list = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    if (!t) return [];
+    const seen = new Set<string>();
+    return people.filter((p) => `${p.client} ${p.address} ${p.bin ?? ""}`.toLowerCase().includes(t)).filter((p) => { const k = `${p.client}|${p.address}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 12);
+  }, [q, people]);
+  const pick = (stopId: string) => {
+    setBusy(stopId); setErr("");
+    api("/api/takedown/photos", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "pick", fileId: u.fileId, stopId }) })
+      .then(onSaved).catch((e) => setErr(e.message)).finally(() => setBusy(""));
+  };
+  return (
+    <div className="fixed inset-0 z-[2000] flex flex-col bg-black/90 p-3 text-white">
+      <div className="flex items-center justify-between"><span className="text-sm">{u.title}{u.at ? ` · taken ${new Date(u.at).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}</span><button onClick={onClose} aria-label="Close"><X size={22} /></button></div>
+      <div className="flex min-h-0 flex-1 items-center justify-center py-2"><img src={`/api/jobs/drive-img/${encodeURIComponent(u.fileId)}`} alt="" className="max-h-full max-w-full object-contain" /></div>
+      <div className="space-y-2 rounded-xl bg-white p-3 text-slate-900">
+        {u.suggest && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-2 text-sm">
+            <span><b>Suggested: {u.suggest.client}</b> ({u.suggest.conf}). {u.suggest.why}</span>
+            <button onClick={() => pick(u.suggest!.stopId)} disabled={!!busy} className="h-9 rounded-lg bg-emerald-600 px-3 font-semibold text-white disabled:opacity-50">{busy === u.suggest.stopId ? <Loader2 size={14} className="animate-spin" /> : "Confirm"}</button>
+          </div>
+        )}
+        <input autoFocus={!u.suggest} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Whose house? Search name, address or bin" className="h-11 w-full rounded-lg border border-slate-300 px-3 text-base" />
+        {!!list.length && (
+          <ul className="max-h-48 space-y-1 overflow-y-auto">
+            {list.map((p) => (
+              <li key={p.id}><button onClick={() => pick(p.id)} disabled={!!busy} className="flex w-full items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-left text-sm hover:bg-slate-50">
+                <span><b>{p.client}</b> · {p.address}</span>{busy === p.id ? <Loader2 size={14} className="animate-spin" /> : p.bin ? <span className={`rounded px-1.5 text-xs font-bold ${binClass(p.bin)}`}>{binLabel(p.bin)}</span> : null}
+              </button></li>
+            ))}
+          </ul>
+        )}
+        {err && <div className="text-sm text-red-700">{err}</div>}
+      </div>
     </div>
   );
 }
