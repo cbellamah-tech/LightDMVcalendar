@@ -189,8 +189,12 @@ export async function loadSeason(opts: { now?: Date } = {}): Promise<{ stops: St
   const [{ getSettings: crmSettings }, { minutesForTotal }, { learnedMinutes, savedOnSite }] = await Promise.all([import("../crm/setup"), import("../crm/planner"), import("../crm/onsite")]);
   const [crmS, learned] = await Promise.all([crmSettings().catch(() => null), savedOnSite().catch(() => null)]);
   const PACK_UP = 5;
-  const siteMin = (total: number | undefined, lines: TdLine[]) =>
-    (total && total > 0 ? learnedMinutes(learned, "takedown", total) ?? minutesForTotal(total, crmS?.planner) : takedownMinutes(lines)) + PACK_UP;
+  // The bigger of the price time and the pieces time, so a big job (a church, a long roofline) is never sized like
+  // a small house (chris, 2027-01-01, about a large church job counted as 1 of 9 for the day).
+  const siteMin = (total: number | undefined, lines: TdLine[]) => {
+    const byPrice = total && total > 0 ? Math.max(learnedMinutes(learned, "takedown", total) ?? 0, minutesForTotal(total, crmS?.planner)) : 0;
+    return Math.max(byPrice, takedownMinutes(lines)) + PACK_UP;
+  };
   const { loadDriveIndex, driveFor } = await import("../drive");
   const dIdx = await loadDriveIndex().catch(() => null);
   const { kvGet: getOk } = await import("../store");

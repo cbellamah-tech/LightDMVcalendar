@@ -25,7 +25,7 @@ export type PlanDoc = { days: DayRoute[]; at: number; by: string; start: string;
 export const MAX_A_DAY = 10;
 /** First takedown day of the season: nothing is planned before it (chris: "Starting day Monday", 2027-01-01). */
 export const FIRST_DAY = "2027-01-04";
-const PLAN_V = 4; // 4: season starts Monday Jan 4. 3: at most 10 houses a day, installing crew does the takedown where it fits (chris, 2027-01-01)
+const PLAN_V = 5; // 4: season starts Monday Jan 4. 5: no 1-house days, no-map houses planned by ZIP, big jobs weigh more. 3: at most 10 houses a day, installing crew does the takedown where it fits (chris, 2027-01-01)
 
 const SET = "ldmv:td:settings";
 const PLAN = "ldmv:td:plan";
@@ -355,6 +355,9 @@ async function installersFor(stops: Stop[], leads: Lead[]): Promise<Map<string, 
    3. Order: a lead's days run neighborhood to next-door neighborhood, starting nearest the shop, and each day's
       houses are in driving order. Houses with no map point join the neighborhood with the same ZIP code. */
 type AStop = PStop & { zip?: string; pref?: string };
+/** How many of the day's 10 a house uses: a big job (over 1.5 hours on site) counts as 2, over 3 hours as 3. */
+const slots = (x: { minutes: number }) => (x.minutes > 180 ? 3 : x.minutes > 90 ? 2 : 1);
+const used = (xs: { minutes: number }[]) => xs.reduce((n, x) => n + slots(x), 0);
 const dayCost = (xs: AStop[], home: P | null) => {
   if (!xs.length) return 0;
   const o = orderStops(home, xs.map((x) => ({ ...x })));
@@ -394,16 +397,30 @@ function neighborhoods(xs: AStop[], home: P | null, dayMinutes: number, maxStops
     let seed: AStop | null = null, far = -1;
     for (const x of left.values()) { const d = mid ? meters(mid, x.pt!) : 0; if (d > far) { far = d; seed = x; } }
     const day: AStop[] = [seed!]; left.delete(seed!.id);
-    while (day.length < maxStops && left.size) {
+    while (used(day) < maxStops && left.size) {
       const c = cen(day);
       const near = [...left.values()].map((x) => ({ x, d: Math.min(meters(c, x.pt!), ...day.map((y) => meters(y.pt!, x.pt!))) })).sort((p, q) => p.d - q.d).slice(0, 8);
-      const pick = near.find(({ x }) => dayCost([...day, x], home) <= dayMinutes);
-      if (!pick || pick.d > 15000) break;
+      const pick = near.find(({ x }) => used([...day, x]) <= maxStops && dayCost([...day, x], home) <= dayMinutes);
+      // Stay in the neighborhood (15 km), but a day that is still nearly empty reaches further rather than
+      // sending a crew out for one far-off house.
+      if (!pick || pick.d > (day.length < 4 ? 40000 : 15000)) break;
       day.push(pick.x); left.delete(pick.x.id);
     }
     out.push(day);
   }
-  return out;
+  // A short day (under 4 houses and under half a day of work) is folded into the closest days that have room.
+  const short = (g: AStop[]) => g.length < 4 && dayCost(g, home) < dayMinutes / 2;
+  for (let i = out.length - 1; i >= 0; i--) {
+    if (!short(out[i]) || out.length < 2) continue;
+    const rest: AStop[] = [];
+    for (const x of out[i]) {
+      const to = out.map((g, k) => ({ g, k, d: k === i || !g.length ? Infinity : Math.min(...g.map((y) => meters(y.pt!, x.pt!))) }))
+        .sort((p, q) => p.d - q.d).find(({ g, d }) => d < 40000 && used([...g, x]) <= maxStops && dayCost([...g, x], home) <= dayMinutes);
+      if (to) to.g.push(x); else rest.push(x);
+    }
+    out[i] = rest;
+  }
+  return out.filter((g) => g.length);
 }
 
 /** A house the lead's own crew installed moves into that lead's area when it sits close to houses already there
@@ -449,21 +466,38 @@ export function planAreas(o: { stops: AStop[]; leads: string[]; speed?: Record<s
     const scaled = area.map((x) => ({ ...x, minutes: Math.round(x.minutes / v) }));
     const hoods = neighborhoods(scaled, o.home, o.s.dayMinutes, Math.min(o.s.maxStops, MAX_A_DAY)).map((g) => g.map((x) => area.find((y) => y.id === x.id)!));
     const chain: AStop[][] = [];
-    let at = o.home ?? (() => { const c0 = centroid(area)!; return hoods.map(centroid).sort((a, b) => meters(c0, b!) - meters(c0, a!))[0]; })();
-    const left = [...hoods];
+    // Start at the shop, else the middle of all the season's houses (where the shop would be), never at an outlier.
+    let at = o.home ?? centroid(withPt);
+    const full = (g: AStop[]) => dayCost(g, o.home) >= o.s.dayMinutes * 0.6 || used(g) >= o.s.maxStops - 1;
+    const left = [...hoods.filter(full)];
+    const tail = hoods.filter((g) => !full(g));
     while (left.length) {
       let bi = 0;
       left.forEach((g, i) => { if (at && meters(at, centroid(g)!) < meters(at, centroid(left[bi])!)) bi = i; });
       const g = left.splice(bi, 1)[0];
       chain.push(g); at = centroid(g);
     }
+    // Part days go at the end of the lead's run.
+    chain.push(...tail);
     return chain;
   });
   // Houses with no map point: same ZIP as a neighborhood, else the lead with the least work, as their own day.
+  // Else they get days of their own by ZIP code, given to the lead with the fewest days.
+  const zipDays = new Map<string, AStop[][]>();
   for (const x of noPt) {
-    const home = perLead.flat().find((g) => x.zip && g.some((y) => y.zip === x.zip) && g.length < o.s.maxStops);
-    if (home) home.push(x);
-    else unplaced.push({ id: x.id, why: "No map point for this address" });
+    const room = (g: AStop[]) => used([...g, x]) <= o.s.maxStops && g.reduce((n, y) => n + y.minutes + 15, 0) + x.minutes + 15 <= o.s.dayMinutes;
+    const same = perLead.flat().find((g) => x.zip && g.some((y) => y.zip === x.zip) && room(g));
+    if (same) { same.push(x); continue; }
+    const key = x.zip || "none";
+    const gs = zipDays.get(key) ?? [];
+    const g = gs.find(room);
+    if (g) g.push(x); else gs.push([x]);
+    zipDays.set(key, gs);
+  }
+  for (const gs of zipDays.values()) for (const g of gs) {
+    if (!perLead.length) { unplaced.push(...g.map((x) => ({ id: x.id, why: "No map point for this address" }))); continue; }
+    const li = perLead.map((c, i) => ({ i, n: c.length / sp(o.leads[i]) })).sort((a, b) => a.n - b.n)[0].i;
+    perLead[li].push(g);
   }
   // Lay the days onto each lead's workdays.
   const dates: string[] = [];
