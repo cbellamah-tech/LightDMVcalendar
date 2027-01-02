@@ -8,6 +8,7 @@ import { ago, api, fmtDay, fmtTime, NAVY } from "@/components/ui";
 import { CREW_LABEL } from "../../signs/types";
 import type { Checklist, CrewPay, Job, JobDetail, Progress, ReviewBonus as Bonus, SopItem } from "../types";
 import { dur } from "../types";
+import { timesLabel, timesOf } from "@/lib/takedown/times";
 import JobInfo from "./JobInfo";
 import Bring from "../Bring";
 import type { Bring as BringList } from "@/lib/materials";
@@ -102,7 +103,12 @@ export default function JobPage({ params }: { params: { id: string } }) {
 
       {job.source !== "sample" && <OnMyWay jobId={job.id} open={!c.arrivedAt && !c.completedAt} />}
 
-      {(c.arrivedAt || c.completedAt) && (
+      {takedown && timesLabel(timesOf(c)) && (
+        <div className="text-sm font-semibold text-slate-700 bg-white rounded-xl border border-slate-200 px-4 py-2">
+          {timesLabel(timesOf(c))}{timesOf(c).gps && <span className="font-normal text-slate-500"> (from GPS)</span>}
+        </div>
+      )}
+      {!takedown && (c.arrivedAt || c.completedAt) && (
         <div className="text-sm text-slate-600 bg-white rounded-xl border border-slate-200 px-4 py-2">
           {c.arrivedAt ? <>Arrived {fmtTime(new Date(c.arrivedAt).toISOString())}</> : null}
           {c.completedAt ? <>{c.arrivedAt ? " · " : ""}Done {fmtTime(new Date(c.completedAt).toISOString())}</> : null}
@@ -119,7 +125,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
       {job.source !== "sample" && <NextYear jobId={job.id} edit={takedown} onView={setViewer} />}
 
       {bring && <Bring lists={[bring.items]} repeatBins={detail?.repeat ? detail.drive.bins.map((b) => b.bin) : undefined} />}
-      {detail && <JobInfo d={detail} onView={setViewer} hideTakedownPhotos={takedown && linesShown} />}
+      {detail && <JobInfo d={detail} onView={setViewer} hideTakedownPhotos={takedown && linesShown} hideLines={takedown} />}
 
       <div className="flex items-center justify-between">
         <h2 className="font-bold">{sop.title}</h2>

@@ -7,7 +7,7 @@ import { NAVY } from "@/components/ui";
 import type { DetailFile, DrivePhoto, JobDetail } from "../types";
 
 /** Everything the crew needs from Jobber and Drive: repeat or new, bin, last takedown photos, notes, line items. No prices. */
-export default function JobInfo({ d, onView, hideTakedownPhotos }: { d: JobDetail; onView: (url: string) => void; hideTakedownPhotos?: boolean }) {
+export default function JobInfo({ d, onView, hideTakedownPhotos, hideLines }: { d: JobDetail; onView: (url: string) => void; hideTakedownPhotos?: boolean; hideLines?: boolean }) {
   const [allLines, setAllLines] = useState(false);
   const bins = d.drive.bins;
   const lines = d.lines.filter((l) => l.name.trim().toUpperCase() !== "NOTE" || l.description);
@@ -35,7 +35,7 @@ export default function JobInfo({ d, onView, hideTakedownPhotos }: { d: JobDetai
         <PhotoStrip title="Install photos from our library" empty="No install photos in our library" photos={d.drive.installPhotos ?? []} onView={onView} />
       </div>
 
-      {(d.instructions || d.notes.length > 0) && (
+      {!hideLines && (d.instructions || d.notes.length > 0) && (
         <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2">
           <div className="font-bold flex items-center gap-2"><StickyNote size={16} /> Notes</div>
           {d.instructions && <Note label="Job instructions" text={d.instructions} />}
@@ -48,7 +48,7 @@ export default function JobInfo({ d, onView, hideTakedownPhotos }: { d: JobDetai
         </div>
       )}
 
-      {lines.length > 0 && (
+      {lines.length > 0 && !hideLines && (
         <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
           <div className="font-bold flex items-center gap-2"><FileText size={16} /> What we're installing</div>
           <p className="text-xs text-slate-500">
