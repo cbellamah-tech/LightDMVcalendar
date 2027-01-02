@@ -1,5 +1,6 @@
 "use client";
 
+import { binLabel } from "@/lib/takedown/constants";
 import { useState } from "react";
 import { ExternalLink, FileText, Image as ImageIcon, Package, StickyNote } from "lucide-react";
 import { NAVY } from "@/components/ui";
@@ -21,7 +22,7 @@ export default function JobInfo({ d, onView, hideTakedownPhotos }: { d: JobDetai
           </span>
           {bins.map((b) => (
             <span key={b.bin} className="text-xs font-extrabold px-2 py-1 rounded text-white flex items-center gap-1" style={{ background: NAVY }}>
-              <Package size={12} /> BIN {b.bin}{b.status ? ` · ${b.status}` : ""}
+              <Package size={12} /> {binLabel(b.bin).toUpperCase()}{b.status ? ` · ${b.status}` : ""}
             </span>
           ))}
           {d.quoteNumber && <span className="text-xs text-slate-400">Quote #{d.quoteNumber}</span>}
