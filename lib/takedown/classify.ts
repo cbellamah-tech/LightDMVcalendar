@@ -145,7 +145,20 @@ export function counts(lines: TdLine[]) {
 
 /** Rough on-site minutes for a takedown: about 40% of the install's time, by what's up (never prices). */
 export function takedownMinutes(lines: TdLine[]) {
-  const per: Record<Cat, number> = { roofline: 18, tree: 12, wreath: 4, garland: 6, bushes: 6, pillar: 3, railing: 5, pathway: 5, window: 5, arch: 6, inflatable: 4, other: 6 };
-  const m = lines.filter((l) => l.action !== "stays").reduce((t, l) => t + per[l.cat] * (l.cat === "roofline" ? 1 : Math.min(l.qty, 12)), 0);
-  return Math.max(20, Math.min(240, Math.round(m / 5) * 5 || 30));
+  // Crew minutes to take one piece down, line by line. Trees wrapped up the trunk and branches take the longest
+  // (a tall wrapped tree is half an hour); roofline is by the foot when the line is in feet.
+  const per: Record<Cat, number> = { roofline: 18, tree: 15, wreath: 4, garland: 6, bushes: 8, pillar: 5, railing: 6, pathway: 4, window: 5, arch: 8, inflatable: 5, other: 8 };
+  let m = 10; // ladder, cords, timers and packing the van
+  for (const l of lines.filter((x) => x.action !== "stays")) {
+    const q = Math.max(1, l.qty || 1);
+    if (l.cat === "roofline") { m += q >= 20 ? Math.round(q / 3) : per.roofline * q; continue; }
+    if (l.cat === "tree") {
+      const ft = Number((`${l.name} ${l.description ?? ""}`.match(/(\d{1,2})\s*(?:ft|feet|foot|')/i) ?? [])[1]) || 0;
+      const wrapped = /trunk|branch|canopy/i.test(`${l.name} ${l.description ?? ""}`);
+      m += q * (ft >= 20 ? 40 : ft >= 12 || wrapped ? 30 : per.tree);
+      continue;
+    }
+    m += per[l.cat] * q;
+  }
+  return Math.max(20, Math.round(m / 5) * 5);
 }
