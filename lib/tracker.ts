@@ -68,7 +68,7 @@ export async function savePing(crew: string, p: { lat: number; lng: number; acc?
 
 // ---------- addresses to map points ----------
 
-type Geo = P | { miss: true; at: number };
+type Geo = P | { miss: true; at: number; hard?: boolean };
 
 /** Map points already known for these addresses (one database read). */
 export async function geoFor(addresses: string[]): Promise<(P | null)[]> {
@@ -90,6 +90,30 @@ export async function geocodeMissing(addresses: string[], budgetMs = 20_000) {
     const hit = (await census(list[i]).catch(() => null)) ?? (await osm(list[i]).catch(() => null));
     await kvSet<Geo>(GEO(list[i]), hit ?? { miss: true, at: Date.now() });
     n++;
+    await new Promise((r) => setTimeout(r, 1100));
+  }
+  return n;
+}
+
+/** Every address still without a point, tried harder (the takedown planner): Census, then OpenStreetMap, then
+    OpenStreetMap with the street name and ZIP only (no house number), marked approx. Old misses are retried. */
+export async function geocodeHard(addresses: string[], budgetMs = 20_000) {
+  const started = Date.now();
+  const list = [...new Set(addresses.filter((a) => a && a.length > 5))];
+  const known = await kvGetMany<Geo>(list.map(GEO));
+  let n = 0;
+  for (let i = 0; i < list.length; i++) {
+    const k = known[i];
+    if (k && "lat" in k) continue;
+    if (k && Date.now() - k.at < 6 * 3600_000 && (k as { hard?: boolean }).hard) continue; // tried hard in the last 6 hours
+    if (Date.now() - started > budgetMs) break;
+    const a = list[i];
+    const zip = a.match(/\b(\d{5})\b(?!.*\d{5})/)?.[1];
+    const street = a.split(",")[0].replace(/^\s*\d+[a-z]?\s+/i, "").trim();
+    let hit: (P & { approx?: boolean }) | null = (await census(a).catch(() => null)) ?? (await osm(a).catch(() => null));
+    if (!hit && zip && street) { await new Promise((r) => setTimeout(r, 1100)); const h = await osm(`${street}, ${zip}`).catch(() => null); if (h) hit = { ...h, approx: true }; }
+    await kvSet(GEO(a), hit ?? { miss: true, at: Date.now(), hard: true });
+    if (hit) n++;
     await new Promise((r) => setTimeout(r, 1100));
   }
   return n;
