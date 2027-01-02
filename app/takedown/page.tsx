@@ -1,5 +1,6 @@
 "use client";
 
+import { timesLabel, type TdTimes } from "@/lib/takedown/times";
 import { binLabel } from "@/lib/takedown/constants";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -16,7 +17,7 @@ type Row = {
   id: string; jobberJobId?: string; jobNumber?: number; crmJobId?: string; client: string; last: string; address: string; bin?: string; installedOn?: string; installDone: boolean; notInstalled?: boolean; partial?: boolean;
   past: { fileId: string; year: number; sure: boolean; thumb: string; kind: "takedown" | "install"; how?: "bin" | "name" | "gps" }[]; pastCount?: { trees: number; wreaths: number; year: number; differs: boolean }; merged?: { jobNumber?: number; client: string; title: string }[];
   title: string; cls: string; why: string; lines: Line[]; c: Counts; minutes: number; photoCheck: "none" | "some" | "all"; hasPhone: boolean;
-  slot: { date: string; lead: string; order: number; start: string } | null; done: boolean; started: boolean; photos: number; picked: number; toPick: number;
+  slot: { date: string; lead: string; order: number; start: string } | null; done: boolean; started: boolean; times?: TdTimes; photos: number; picked: number; toPick: number;
 };
 type Lead = { id: string; name: string; crew: string; on: boolean; color?: string; speed?: number; dayRate?: number };
 type Settings = { leads: Lead[]; startAddress: string; dayStart: string; dayMinutes: number; maxStops: number; workdays: number[] };
@@ -275,6 +276,7 @@ function StopCard({ r, n, color, time, leads, flat, busy, note, onMove, onUnplan
             {r.c.designMismatch.length > 0 && <Chip warn>Design count differs</Chip>}
             {r.photoCheck === "none" && <Chip muted>No design pictures</Chip>}
             {(r.started || r.done) && <Chip ok>{r.picked}/{r.toPick} lines · <Camera size={11} className="inline" /> {r.photos}</Chip>}
+            {timesLabel(r.times) && <Chip>{timesLabel(r.times)}</Chip>}
           </div>
           {note && <div className="mt-1 text-xs font-semibold text-amber-800">{note}</div>}
         </div>

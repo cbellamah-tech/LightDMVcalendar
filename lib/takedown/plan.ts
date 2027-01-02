@@ -24,6 +24,7 @@ export type PlanDoc = { days: DayRoute[]; at: number; by: string; start: string;
 /** 2 = planned by area (planAreas). A plan made by the older planner is redone once, keeping started and finished houses. */
 export const MAX_A_DAY = 10;
 import { FIRST_DAY } from "./constants";
+import { timesOf } from "./times";
 import { requestsFor, type Req } from "./requests";
 export { FIRST_DAY };
 const PLAN_V = 10; // 7: big jobs by crew hours; no day holds more than one crew day of work. 8: invoice totals, line-by-line times.
@@ -91,7 +92,7 @@ export async function overview() {
   for (const d of plan.days) d.stops.forEach((x, i) => slot.set(x.id, { date: d.date, lead: d.lead, order: i + 1, start: x.start }));
   const route = stops.filter((x) => x.cls === "takedown");
   const [checks, pts] = await Promise.all([
-    kvGetMany<{ completedAt?: number; arrivedAt?: number; items: Record<string, { counts?: Record<string, number>; photos?: string[] }> }>(route.map((x) => `ldmv:check:${x.id}`)),
+    kvGetMany<{ completedAt?: number; arrivedAt?: number; gpsArriveAt?: number; gpsLeftAt?: number; items: Record<string, { counts?: Record<string, number>; photos?: string[] }> }>(route.map((x) => `ldmv:check:${x.id}`)),
     points(route),
   ]);
   const rows = route.map((x, i) => {
@@ -100,7 +101,7 @@ export async function overview() {
     const need = x.lines.filter((l) => l.action !== "stays");
     return {
       ...publicStop(x), slot: slot.get(x.id) ?? null, pt: pts[i],
-      done: !!c?.completedAt, started: !!c?.arrivedAt, photos: c?.items?.["takedown-photos"]?.photos?.length ?? 0,
+      done: !!c?.completedAt, started: !!(c?.arrivedAt || c?.gpsArriveAt), times: timesOf(c), photos: c?.items?.["takedown-photos"]?.photos?.length ?? 0,
       picked: need.filter((l) => (picked[l.key] ?? 0) >= l.qty).length, toPick: need.length,
     };
   });
@@ -123,8 +124,8 @@ export async function makePlan(opts: { start?: string; days?: number; leads?: st
   let start = opts.start && opts.start >= t ? opts.start : addDays(t, 1).endsWith("-01-01") ? addDays(t, 2) : addDays(t, 1);
   if (start < FIRST_DAY) start = FIRST_DAY;
   const leads = s.leads.filter((l) => l.on && (!opts.leads?.length || opts.leads.includes(l.id)));
-  const checks = await kvGetMany<{ completedAt?: number; arrivedAt?: number }>(stops.map((x) => `ldmv:check:${x.id}`));
-  const doneOrStarted = new Set(stops.filter((_, i) => checks[i]?.completedAt || checks[i]?.arrivedAt).map((x) => x.id));
+  const checks = await kvGetMany<{ completedAt?: number; arrivedAt?: number; gpsArriveAt?: number }>(stops.map((x) => `ldmv:check:${x.id}`));
+  const doneOrStarted = new Set(stops.filter((_, i) => checks[i]?.completedAt || checks[i]?.arrivedAt || checks[i]?.gpsArriveAt).map((x) => x.id));
   // Keep what's done, started, or (without replan) already planned from today on; plan the rest.
   const keepDays = prev.days.map((d) => ({ ...d, stops: d.stops.filter((x) => doneOrStarted.has(x.id) || (!opts.replan && d.date >= t)) })).filter((d) => d.stops.length);
   const kept = new Set(keepDays.flatMap((d) => d.stops.map((x) => x.id)));
@@ -247,8 +248,8 @@ export async function syncCrewJobs(doc: PlanDoc, stops: Stop[], s: Settings) {
     });
   }
   const keep = new Set(planned.map((j) => j.id));
-  const started = await kvGetMany<{ arrivedAt?: number; completedAt?: number }>([...byId.keys()].map((id) => `ldmv:check:${id}`));
-  const startedIds = new Set([...byId.keys()].filter((_, i) => started[i]?.arrivedAt || started[i]?.completedAt));
+  const started = await kvGetMany<{ arrivedAt?: number; completedAt?: number; gpsArriveAt?: number }>([...byId.keys()].map((id) => `ldmv:check:${id}`));
+  const startedIds = new Set([...byId.keys()].filter((_, i) => started[i]?.arrivedAt || started[i]?.completedAt || started[i]?.gpsArriveAt));
   await kvUpdate<Record<string, Job>>("ldmv:jobs", {}, (all) => {
     for (const [id, j] of Object.entries(all)) if (j.source === "takedown" && !keep.has(id) && !startedIds.has(id)) delete all[id];
     for (const j of planned) all[j.id] = { ...(all[j.id] ?? {}), ...j };
@@ -301,7 +302,7 @@ export async function dayView(leadId: string, date: string) {
   const byId = new Map(stops.map((x) => [x.id, x]));
   const list = (d?.stops ?? []).map((x) => ({ slot: x, st: byId.get(x.id) })).filter((x) => x.st) as { slot: DayRoute["stops"][number]; st: Stop }[];
   const [checks, pts, home] = await Promise.all([
-    kvGetMany<{ completedAt?: number; arrivedAt?: number }>(list.map((x) => `ldmv:check:${x.st.id}`)),
+    kvGetMany<{ completedAt?: number; arrivedAt?: number; gpsArriveAt?: number; gpsLeftAt?: number }>(list.map((x) => `ldmv:check:${x.st.id}`)),
     points(list.map((x) => x.st)),
     homePoint(s.startAddress),
   ]);
@@ -312,7 +313,8 @@ export async function dayView(leadId: string, date: string) {
     stops: list.map(({ slot, st }, i) => ({
       id: st.id, client: st.client, address: st.address, bin: st.bin ?? null, start: slot.start, end: slot.end, driveMin: slot.driveMin,
       title: st.title, pieces: st.lines.filter((l) => l.action !== "stays").reduce((n, l) => n + l.qty, 0), partial: !!st.partial,
-      status: checks[i]?.completedAt ? "done" as const : checks[i]?.arrivedAt ? "started" as const : "todo" as const,
+      status: checks[i]?.completedAt ? "done" as const : checks[i]?.arrivedAt || checks[i]?.gpsArriveAt ? "started" as const : "todo" as const,
+      times: timesOf(checks[i]),
       pt: pts[i], photo: st.past.find((p) => p.kind === "takedown")?.thumb ?? null, ask: askLabel(REQ.get(st.id)),
     })),
   };
@@ -331,9 +333,9 @@ export async function reorderDay(date: string, leadId: string, from: P | null, b
   const inDay = d.stops.map((x) => byId.get(x.id)).filter(Boolean) as Stop[];
   const pts = await points(inDay);
   const ptMap = new Map(inDay.map((x, i) => [x.id, pts[i]]));
-  const checks = await kvGetMany<{ completedAt?: number; arrivedAt?: number }>(d.stops.map((x) => `ldmv:check:${x.id}`));
-  const fixed = d.stops.filter((_, i) => checks[i]?.completedAt || checks[i]?.arrivedAt);
-  const rest = d.stops.filter((_, i) => !(checks[i]?.completedAt || checks[i]?.arrivedAt));
+  const checks = await kvGetMany<{ completedAt?: number; arrivedAt?: number; gpsArriveAt?: number }>(d.stops.map((x) => `ldmv:check:${x.id}`));
+  const fixed = d.stops.filter((_, i) => checks[i]?.completedAt || checks[i]?.arrivedAt || checks[i]?.gpsArriveAt);
+  const rest = d.stops.filter((_, i) => !(checks[i]?.completedAt || checks[i]?.arrivedAt || checks[i]?.gpsArriveAt));
   const home = await homePoint(s.startAddress);
   await loadReqs(stops, s);
   const start = from ?? (fixed.length ? ptMap.get(fixed[fixed.length - 1].id) ?? null : null) ?? home;

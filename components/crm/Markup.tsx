@@ -13,6 +13,37 @@ import { Hash, Pencil, Type, Undo2 } from "lucide-react";
 const COLORS = ["#E11D48", "#2563EB", "#16A34A", "#F59E0B", "#9333EA", "#0891B2", "#EA580C", "#DB2777", "#65A30D", "#475569"];
 type Dot = { t: "dot"; x: number; y: number; n: number; color: string; label?: string };
 type Line = { t: "line"; pts: [number, number][]; color: string };
+type P = [number, number];
+/* Tidy a finger-drawn stroke: a roughly straight stroke becomes one clean line, a roofline or corner a few
+   straight segments (near-level or near-plumb ones snap exactly level/plumb). Real curves stay as drawn.
+   ax/ay = the photo's shown width/height so distances are true on screen. */
+function snapStroke(pts: P[], ax: number, ay: number): P[] {
+  if (pts.length < 3) return pts;
+  const sc = (p: P): P => [p[0] * ax, p[1] * ay];
+  const q = pts.map(sc);
+  const len = q.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - q[i][0], p[1] - q[i][1]), 0);
+  if (len < 12) return pts;
+  const tol = Math.max(6, Math.min(18, len * 0.04));
+  const rdp = (a: number, b: number): number[] => {
+    let far = -1, fd = 0;
+    const [x1, y1] = q[a], [x2, y2] = q[b], L = Math.hypot(x2 - x1, y2 - y1) || 1;
+    for (let i = a + 1; i < b; i++) {
+      const dd = Math.abs((x2 - x1) * (y1 - q[i][1]) - (x1 - q[i][0]) * (y2 - y1)) / L;
+      if (dd > fd) { fd = dd; far = i; }
+    }
+    return fd > tol && far > 0 ? [...rdp(a, far).slice(0, -1), ...rdp(far, b)] : [a, b];
+  };
+  const keep = rdp(0, q.length - 1);
+  if (keep.length > 5) return pts; // a real curve (swag, garland loop): leave it
+  const out: P[] = keep.map((i) => [...q[i]] as P);
+  for (let i = 1; i < out.length; i++) {
+    const dx = out[i][0] - out[i - 1][0], dy = out[i][1] - out[i - 1][1];
+    const deg = Math.abs((Math.atan2(dy, dx) * 180) / Math.PI) % 180;
+    if (deg < 6 || deg > 174) out[i][1] = out[i - 1][1]; // level
+    else if (Math.abs(deg - 90) < 6) out[i][0] = out[i - 1][0]; // plumb
+  }
+  return out.map(([x, y]) => [Math.min(1, Math.max(0, x / ax)), Math.min(1, Math.max(0, y / ay))]);
+}
 type Text = { t: "text"; x: number; y: number; text: string; color: string };
 type Mark = Dot | Line | Text;
 type Tool = "dot" | "draw" | "text";
@@ -27,6 +58,7 @@ export function MarkupEditor({ src, title: title0, labels = [], onDone, onCancel
   const [title, setTitle] = useState(title0);
   const [tool, setTool] = useState<Tool>("dot");
   const [color, setColor] = useState(COLORS[0]);
+  const [straight, setStraight] = useState(true); // tidy messy strokes into straight lines
   const [autoColor, setAutoColor] = useState(true); // each new line marker gets the next color
   const [pick, setPick] = useState<number | null>(null); // the marker whose label is being chosen
   const drawing = useRef<Line | null>(null);
@@ -71,7 +103,11 @@ export function MarkupEditor({ src, title: title0, labels = [], onDone, onCancel
     drawing.current.pts.push(pos(e));
     setMarks((m) => [...m]);
   };
-  const up = () => { drawing.current = null; };
+  const up = () => {
+    const d = drawing.current;
+    drawing.current = null;
+    if (d && straight && fit) { d.pts = snapStroke(d.pts, fit.w, fit.h); setMarks((m) => [...m]); }
+  };
   const label = (n: number, l: string) => { setMarks(marks.map((m) => (m.t === "dot" && m.n === n ? { ...m, label: l } : m))); setPick(null); };
   const key = dots.map((d) => ({ n: d.n, label: d.label || "", color: d.color }));
   const render = () => {
@@ -160,6 +196,7 @@ export function MarkupEditor({ src, title: title0, labels = [], onDone, onCancel
               {tools.map(([t, l, I]) => <button key={t} onClick={() => setTool(t)} className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg text-[13px] font-bold ${tool === t ? "bg-white text-black" : "bg-white/15"}`}><I size={15} />{l}</button>)}
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {tool === "draw" && <button onClick={() => setStraight(!straight)} className={`rounded-full px-3 py-1 text-[13px] font-semibold ${straight ? "bg-white text-black" : "bg-white/15"}`}>Straighten lines</button>}
               {tool === "dot" && <button onClick={() => setAutoColor(!autoColor)} className={`rounded-full px-3 py-1 text-[13px] font-semibold ${autoColor ? "bg-white text-black" : "bg-white/15"}`}>New color each line</button>}
               {(tool !== "dot" || !autoColor) && COLORS.slice(0, 7).map((c) => <button key={c} aria-label={`Color ${c}`} onClick={() => setColor(c)} className={`h-8 w-8 rounded-full border-2 ${color === c ? "border-white" : "border-transparent"}`} style={{ background: c }} />)}
             </div>

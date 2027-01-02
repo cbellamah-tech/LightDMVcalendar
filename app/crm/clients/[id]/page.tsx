@@ -1,5 +1,6 @@
 "use client";
 
+import { dur } from "@/lib/takedown/times";
 import { PhotosPanel } from "@/components/crm/Photos";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -212,7 +213,7 @@ function NextYearNotes({ name, addresses }: { name: string; addresses: string[] 
   );
 }
 
-type TD = { id: string; title: string; address: string; bin: string | null; jobNumber: number | null; arrivedAt: number | null; completedAt: number | null; completedBy: string | null;
+type TD = { id: string; title: string; address: string; bin: string | null; jobNumber: number | null; arrivedAt: number | null; completedAt: number | null; minutes?: number | null; gps?: boolean; completedBy: string | null;
   lines: { name: string; qty: number; down: number; leave: boolean }[]; items: { id: string; text: string; done: boolean; by: string | null; photos: string[]; note: string | null }[] };
 
 /** This season's takedown as the crew filled it in: pieces down, photos and markups, notes, who and when. */
@@ -233,6 +234,7 @@ function TakedownData({ clientId, name, addresses }: { clientId: string; name: s
           <div key={x.id} className="space-y-2 text-[14px]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-bold text-[var(--crm-ink)]">{x.completedAt ? `Done ${when(x.completedAt)}${x.completedBy ? ` by ${x.completedBy}` : ""}` : x.arrivedAt ? `Started ${when(x.arrivedAt)}` : "Not started"}</span>
+              {x.arrivedAt && <span className="text-[13px] text-[var(--crm-muted)]">Arrived {when(x.arrivedAt)}{x.completedAt ? ` · Done ${when(x.completedAt)}` : ""}{x.minutes != null ? ` · Takedown ${dur(x.minutes)}` : ""}{x.gps ? " (GPS)" : ""}</span>}
               <Link href={`/jobs/${x.id}`} className="crm-link text-[13px] font-semibold">Open the checklist</Link>
             </div>
             {x.lines.length > 0 && (

@@ -28,7 +28,7 @@ export type CheckEntry = { done: boolean; by?: string; byName?: string; at?: num
   photoBy?: Record<string, string>; // photo url -> who took it
 };
 /** arrivedAt: the arrival photo (or the first box touched when the checklist has none); completedAt is when the job was marked done. */
-export type Checklist = { jobId: string; kind: JobKind; items: Record<string, CheckEntry>; arrivedAt?: number; completedAt?: number; completedBy?: string; rev: number };
+export type Checklist = { jobId: string; kind: JobKind; items: Record<string, CheckEntry>; arrivedAt?: number; completedAt?: number; completedBy?: string; rev: number; gpsArriveAt?: number; gpsLeftAt?: number }; // gps*: takedown times from the lead's phone (lib/takedown/gpsTimes)
 
 const JOBS = "ldmv:jobs";
 const checkKey = (jobId: string) => `ldmv:check:${jobId}`;

@@ -1,5 +1,6 @@
 "use client";
 
+import { timesLabel, type TdTimes } from "@/lib/takedown/times";
 import { binLabel } from "@/lib/takedown/constants";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -16,7 +17,7 @@ const SignMap = dynamic(() => import("@/components/SignMap"), { ssr: false });
 type P = { lat: number; lng: number };
 type Stop = {
   id: string; client: string; address: string; bin: string | null; start: string; end: string; driveMin: number; title: string;
-  pieces: number; partial: boolean; status: "todo" | "started" | "done"; pt: P | null; photo: string | null; ask?: string | null;
+  pieces: number; partial: boolean; status: "todo" | "started" | "done"; pt: P | null; photo: string | null; ask?: string | null; times?: TdTimes;
 };
 type Day = { date: string; home: P | null; startAddress: string; days: { date: string; n: number }[]; driveMin: number; minutes: number; stops: Stop[] };
 type Lead = { id: string; name: string; color?: string; on?: boolean; dayRate?: number };
@@ -333,6 +334,7 @@ function VisitCard({ s, n, next, color }: { s: Stop; n: number; next: boolean; c
             {s.status === "done" && <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-700">Completed</span>}
             {s.status === "started" && <span className="rounded bg-blue-50 px-1.5 py-0.5 font-semibold text-blue-700">In progress</span>}
           </div>
+          {timesLabel(s.times) && <div className="mt-1 text-xs font-semibold text-slate-600">{timesLabel(s.times)}</div>}
         </div>
         {s.photo && <img src={s.photo} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-lg border border-slate-200 object-cover" />}
       </Link>

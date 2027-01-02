@@ -45,17 +45,21 @@ export const SOPS: Record<JobKind, { title: string; items: SopItem[] }> = {
   },
   takedown: {
     title: "Takedown SOP",
+    // chris 2027-01-02: bin labeled; tape, clips and left-behind lights removed; staples removed; keep the pictures box.
     items: [
       { id: "ladder-wind", text: "Windy? Tie ladder to gutter", required: true },
-      { id: "no-tape", text: "No tape" },
-      { id: "no-staples", text: "No staples" },
+      { id: "no-tape", text: "Remove tape, clips and any lights left behind" },
+      { id: "no-staples", text: "Remove staples" },
       { id: "female-ends", text: "Female the ends" },
       { id: "inlines", text: "Inlines" },
+      { id: "coil", text: "Coil and tie strands, don't stuff them" },
       { id: "phase-out-yellow", text: "Phase out the yellow-bottom lights" },
       { id: "phase-out-hd", text: "Phase out Home Depot lights" },
-      { id: "takedown-photos", text: "Take takedown pictures", hint: "Send them to the group chat.", required: true, photo: true },
-      { id: "cleanup", text: "Clean up after the job" },
+      { id: "bin-labeled", text: "Bin is labeled", required: true },
       { id: "all-material", text: "Make sure we have all material before leaving" },
+      { id: "takedown-photos", text: "Take takedown pictures", hint: "Send them to the group chat.", required: true, photo: true },
+      { id: "cleanup", text: "Final walk-around: roof, gutters, yard", hint: "Pick up any debris. Snap a photo.", photo: true },
+      { id: "outlet-gate", text: "Outlet working, gate closed" },
     ],
   },
   fix: {
