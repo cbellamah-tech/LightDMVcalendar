@@ -15,6 +15,8 @@ export const timesFor = async (ids: string[]) =>
 /** Called after each GPS ping from a crew lead's phone on a takedown day. */
 export async function gpsPing(sess: { uid: string; name: string; role: string; crew?: string }, p: P & { acc?: number }, date: string) {
   if (p.acc != null && p.acc > 250) return; // too rough to tell one house from the next
+  const h = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/New_York" }));
+  if (h < 6 || h >= 20) return; // crews work days: a phone near a house at night isn't a takedown
   const { lead } = await leadFor(sess);
   if (!lead) return;
   const day = await dayView(lead.id, date);

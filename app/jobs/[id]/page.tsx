@@ -9,7 +9,7 @@ import { CREW_LABEL } from "../../signs/types";
 import type { Checklist, CrewPay, Job, JobDetail, Progress, ReviewBonus as Bonus, SopItem } from "../types";
 import { dur } from "../types";
 import { timesLabel, timesOf } from "@/lib/takedown/times";
-import JobInfo from "./JobInfo";
+import JobInfo, { CustomerBadges } from "./JobInfo";
 import Bring from "../Bring";
 import type { Bring as BringList } from "@/lib/materials";
 import PayLine from "./PayLine";
@@ -92,6 +92,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
           {job.jobNumber ? ` · ${job.source === "takedown" ? "install " : ""}Jobber #${job.jobNumber}` : ""}{job.source === "sample" ? " · sample" : ""}
         </div>
         <h1 className="text-xl font-extrabold" style={{ color: NAVY }}>{job.client || job.title}</h1>
+        {takedown && detail && <CustomerBadges d={detail} leave={ownLights(job.title)} />}
         <div className="text-sm text-slate-600">{job.title}</div>
         {job.address && (
           <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(job.address)}`} target="_blank" rel="noreferrer"
@@ -127,7 +128,7 @@ export default function JobPage({ params }: { params: { id: string } }) {
       {job.source !== "sample" && <NextYear jobId={job.id} edit={takedown} onView={setViewer} />}
 
       {bring && <Bring lists={[bring.items]} repeatBins={detail?.repeat ? detail.drive.bins.map((b) => b.bin) : undefined} />}
-      {detail && <JobInfo d={detail} onView={setViewer} hideTakedownPhotos={takedown && linesShown} hideLines={takedown} leave={takedown && ownLights(job.title)} />}
+      {detail && <JobInfo d={detail} onView={setViewer} hideTakedownPhotos={takedown && linesShown} hideLines={takedown} leave={takedown && ownLights(job.title)} noHeader={takedown} />}
 
       <div className="flex items-center justify-between">
         <h2 className="font-bold">{sop.title}</h2>

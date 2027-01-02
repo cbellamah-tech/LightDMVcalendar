@@ -2,6 +2,7 @@ import { kvGet, kvSet } from "./store";
 import { gql } from "./jobber";
 import { buildSelection, fieldsMatching, fieldType, rows, Spec } from "./jobberSchema";
 import { driveFor, DriveIndex, DriveMatch } from "./drive";
+import { isNewBin } from "./takedown/constants";
 import { jobParts, JobPart } from "./sops";
 import { attachMockups, mockupsFor, type Mockup } from "./mockups";
 import { bringFor, type Bring, type Rates } from "./materials";
@@ -198,7 +199,8 @@ export async function getJobDetail(jobberJobId: string, opts: { refresh?: boolea
 export function withDrive(idx: DriveIndex, d: JobDetail | null, clientName: string, lib?: MockupLibrary): JobDetailView | null {
   const base = d ?? { fetchedAt: 0, lines: [], notes: [], clientTags: [], otherJobs: [], repeat: false, bins: [] };
   const drive = driveFor(idx, clientName || base.clientName || "", base.bins);
-  const repeat = base.repeat || drive.bins.length > 0 || drive.photos.length > 0 || drive.installPhotos.length > 0;
+  // A bin handed out this season ("New 530") means a new customer, not a returning one.
+  const repeat = base.repeat || drive.bins.some((b) => !isNewBin(b.bin)) || drive.photos.length > 0 || drive.installPhotos.length > 0;
   const { value: _value, linePrices: _lp, quoteLines: _ql, quoteId: _q, ...shown } = base; // never send the job's price to the browser
   delete (shown as any).quotePdf; // saved by an older version
   if (lib && !shown.lines.some((l) => l.images.length) && !shown.quoteMockups?.length) {

@@ -3,7 +3,9 @@ export type TdTimes = { arriveAt: number | null; finishAt: number | null; minute
 export type C = { arrivedAt?: number; completedAt?: number; gpsArriveAt?: number; gpsLeftAt?: number };
 
 export function timesOf(c: C | null | undefined): TdTimes {
-  const arriveAt = c?.gpsArriveAt ?? c?.arrivedAt ?? null;
+  // Only the crew lead's GPS on the scheduled day counts as arriving (anyone opening or tapping the checklist, an owner
+  // looking at it at night included, is not an arrival).
+  const arriveAt = c?.gpsArriveAt ?? null;
   const finishAt = c?.completedAt ?? c?.gpsLeftAt ?? null;
   const minutes = arriveAt && finishAt && finishAt > arriveAt ? Math.round((finishAt - arriveAt) / 60000) : null;
   return { arriveAt, finishAt, minutes, gps: !!c?.gpsArriveAt };
