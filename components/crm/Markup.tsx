@@ -185,7 +185,7 @@ export function MarkupEditor({ src, title: title0, labels = [], onDone, onCancel
           <div>
             <div className="mb-1.5 text-[13px] text-white/70">What is line {pick}?</div>
             <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
-              {labels.map((l) => <button key={l} onClick={() => label(pick, l)} className="rounded-full bg-white/15 px-3 py-1.5 text-[13px] font-semibold">{l}</button>)}
+              {[...labels].sort((a, b) => Number(dots.some((d) => d.label === a)) - Number(dots.some((d) => d.label === b))).map((l) => { const used = dots.some((d) => d.label === l && d.n !== pick); return <button key={l} onClick={() => label(pick, l)} className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ${used ? "bg-white/5 text-white/40" : "bg-white/15"}`}>{l}{used ? " ✓" : ""}</button>; })}
               <button onClick={() => { const l = prompt("What is this line?"); if (l?.trim()) label(pick, l.trim().slice(0, 60)); else setPick(null); }} className="rounded-full bg-white px-3 py-1.5 text-[13px] font-semibold text-black">Type it</button>
               <button onClick={() => setPick(null)} className="rounded-full px-3 py-1.5 text-[13px] text-white/60">Skip</button>
             </div>
