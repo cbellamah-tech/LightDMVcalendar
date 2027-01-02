@@ -17,7 +17,7 @@ export type Stop = {
   installDone: boolean;       // the install job is closed in Jobber (CASH jobs stay open on purpose, so this alone means nothing)
   notInstalled: boolean;      // its install visit is past its date and not checked off in Jobber: we never installed there
   partial?: boolean;          // the office says it was partly installed: the crew takes down only what went up
-  past: { fileId: string; year: number; sure: boolean; thumb: string; kind: "takedown" | "install"; how?: "bin" | "name" | "gps" }[]; // last seasons' photos in Drive
+  past: { fileId: string; year: number; sure: boolean; thumb: string; kind: "takedown" | "install"; how?: "bin" | "name" | "gps" | "office" }[]; // last seasons' photos in Drive
   merged?: { jobNumber?: number; client: string; title: string }[]; // other install jobs at the same house, folded into this stop
   pastCount?: { trees: number; wreaths: number; year: number; differs: boolean }; // what Claude counted on the newest takedown photo
   title: string; cls: TdClass; why: string;
@@ -118,15 +118,17 @@ function attachImages(lines: TdLine[], h: Harvest | null, detail: { lines?: { na
 
 export type PhotoReport = {
   total: number; byYear: { year: number; files: number; houses: number }[];
-  unassigned: { fileId: string; title: string; year: number; why: string }[]; notBack: number; gps: number;
+  unassigned: { fileId: string; title: string; year: number; why: string; at?: number; suggest?: { stopId: string; client: string; conf: "high" | "medium" | "low"; why: string }; checked?: "none" | "error" }[]; notBack: number; gps: number;
 };
 
 /** Last seasons' takedown photos, settled across the whole season at once:
     - a name-only match that two different customers share goes to neither (no guessing between two customers named Doe);
     - an untitled phone photo ("photo-output") goes to the one house within 80 m of where it was taken. */
+/** One customer's house, the same way every season: house number + street, and last name. */
+export const whoOf = (s: Stop) => `${s.address ? houseKey(s.address) : s.id}|${norm(s.last)}`;
 export async function settlePastPhotos(stops: Stop[], idx: import("../drive").DriveIndex): Promise<PhotoReport> {
   const { unnamedPhoto } = await import("../drive");
-  const who = (s: Stop) => `${s.address ? houseKey(s.address) : s.id}|${norm(s.last)}`;
+  const who = whoOf;
   const claims = new Map<string, Set<string>>(), sureFor = new Set<string>();
   for (const s of stops) for (const p of s.past) {
     if (p.kind !== "takedown") continue;
@@ -159,6 +161,19 @@ export async function settlePastPhotos(stops: Stop[], idx: import("../drive").Dr
     }
   }
 
+  // The office's own picks ("this photo is this customer") win over everything above.
+  const { getPicks, getSuggestions } = await import("./photoPicks");
+  const [picks, sugg] = await Promise.all([getPicks().catch(() => ({} as Awaited<ReturnType<typeof getPicks>>)), getSuggestions().catch(() => ({} as Awaited<ReturnType<typeof getSuggestions>>))]);
+  const byFile = new Map(idx.takedownPhotos.map((p) => [p.fileId, p]));
+  for (const [fileId, pk] of Object.entries(picks)) {
+    const p = byFile.get(fileId);
+    if (!p) continue;
+    for (const s of stops) s.past = s.past.filter((x) => x.fileId !== fileId);
+    for (const s of stops.filter((x) => who(x) === pk.who)) {
+      s.past = [{ fileId, year: p.year, sure: true, thumb: `/api/jobs/drive-img/${encodeURIComponent(fileId)}`, kind: "takedown" as const, how: "office" as const }, ...s.past]
+        .sort((a, b) => Number(b.kind === "takedown") - Number(a.kind === "takedown") || Number(b.sure) - Number(a.sure) || b.year - a.year);
+    }
+  }
   const used = new Map<string, Set<string>>();
   for (const s of stops) for (const p of s.past) if (p.kind === "takedown") (used.get(p.fileId) ?? used.set(p.fileId, new Set()).get(p.fileId)!).add(who(s));
   const lastsOnList = new Set(stops.filter((s) => s.cls !== "skip").map((s) => norm(s.last)));
@@ -171,7 +186,11 @@ export async function settlePastPhotos(stops: Stop[], idx: import("../drive").Dr
       : !p.bin && lastsOnList.has(norm(p.label).split(" ").pop() ?? "") ? "only a last name, and no bin to confirm it" : "";
     // Everything else is a customer who isn't on this season's list (a bin someone else has, or a name nobody has now).
     if (!why || why.startsWith("taken at a house that isn't")) notBack++;
-    else unassigned.push({ fileId: p.fileId, title: p.title, year: p.year, why });
+    else {
+      const g = sugg[p.fileId];
+      const ok = g?.who && stops.some((x) => who(x) === g.who);
+      unassigned.push({ fileId: p.fileId, title: p.title, year: p.year, why, ...(p.at ? { at: p.at } : {}), ...(ok ? { suggest: { stopId: g!.stopId!, client: g!.client ?? "", conf: g!.conf ?? "low", why: g!.why } } : g ? { checked: g.error ? "error" : "none" } : {}) });
+    }
   }
   const years = [...new Set(idx.takedownPhotos.map((p) => p.year))].sort();
   return {
