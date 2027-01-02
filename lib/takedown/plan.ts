@@ -255,6 +255,25 @@ export async function syncCrewJobs(doc: PlanDoc, stops: Stop[], s: Settings) {
   });
 }
 
+/** One planned takedown as a crew checklist job (see syncCrewJobs), or null when the stop isn't on the plan. */
+export async function takedownJob(id: string): Promise<Job | null> {
+  const { cachedSeason } = await import("./season");
+  const [doc, s, stops] = await Promise.all([getPlan(), getSettings(), cachedSeason()]);
+  const st = stops.find((x) => x.id === id);
+  if (!st || st.cls !== "takedown") return null;
+  const d = doc.days.find((x) => x.stops.some((y) => y.id === id));
+  const slot = d?.stops.find((y) => y.id === id);
+  const lead = d ? s.leads.find((l) => l.id === d.lead) : undefined;
+  const users = await listUsers().catch(() => [] as User[]);
+  const u = users.find((x) => lead && (x.name.toLowerCase() === lead.name.toLowerCase() || x.jobberName?.toLowerCase() === lead.name.toLowerCase()));
+  const date = d?.date ?? FIRST_DAY;
+  return {
+    id: st.id, source: "takedown", jobberJobId: st.jobberJobId, jobNumber: st.jobNumber, title: `Takedown · ${st.title}`.slice(0, 160),
+    client: st.client, address: st.address, start: etIso(date, slot?.start ?? "08:00"), end: etIso(date, slot?.end ?? "09:00"), kind: "takedown",
+    crew: u?.crew || lead?.crew, assignedNames: lead ? [lead.name] : [], updatedAt: Date.now(),
+  };
+}
+
 /* ---------- The crew lead's day (the /route page) ---------- */
 
 /** Which lead a signed-in person is: by name (or Jobber name), else by crew. Office can look at any lead. */

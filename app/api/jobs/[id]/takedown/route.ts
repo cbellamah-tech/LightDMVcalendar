@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
-import { getJobs, getChecklist, jobVisibleTo, saveChecklist } from "@/lib/jobs";
+import { getJobs, getChecklist, jobVisibleTo, saveChecklist, jobOrTakedown } from "@/lib/jobs";
 import { listUsers } from "@/lib/users";
 import { cachedSeason, publicStop } from "@/lib/takedown/season";
 
@@ -13,7 +13,7 @@ async function load(id: string) {
   const s = await requireRole();
   if (s instanceof NextResponse) return { err: s };
   const [jobs, users] = await Promise.all([getJobs(), listUsers()]);
-  const job = jobs[id];
+  const job = await jobOrTakedown(jobs, id);
   if (!job || !jobVisibleTo(job, s, users.find((u) => u.id === s.uid))) return { err: NextResponse.json({ error: "Job not found" }, { status: 404 }) };
   const stops = await cachedSeason();
   const stop = stops.find((x) => x.id === id) ?? (job.jobberJobId ? stops.find((x) => x.jobberJobId === job.jobberJobId) : undefined);
