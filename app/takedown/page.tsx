@@ -22,7 +22,7 @@ type Settings = { leads: Lead[]; startAddress: string; dayStart: string; dayMinu
 type Day = { date: string; lead: string; stops: { id: string; start: string; end: string; driveMin: number }[]; driveMin: number; minutes: number };
 type Data = { rows: Row[]; source: string; noMapPoint?: number; settings: Settings; plan: { at: number; by: string; start: string; days: Day[] }; leaveUp: Row[]; jobsInSeason?: number;
   photoReport?: { total: number; gps: number; notBack: number; byYear: { year: number; files: number; houses: number }[]; unassigned: { fileId: string; title: string; year: number; why: string }[] } | null; skipped: { id: string; client: string; title: string; why: string; jobNumber?: number; jobberJobId?: string; never?: boolean }[] };
-type Tab = "calendar" | "routes" | "unplanned" | "leave" | "done" | "skipped";
+type Tab = "calendar" | "routes" | "requests" | "unplanned" | "leave" | "done" | "skipped";
 
 const NAVY = "#112E5B";
 /* Crew colors: each lead's own pick (Leads button), else this palette in lead order. Same list as lib/takedown/plan.ts. */
@@ -130,7 +130,7 @@ export default function TakedownPage() {
       {toast && <div className="rounded-lg bg-slate-100 p-2 text-sm text-slate-800">{toast}</div>}
 
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {([["calendar", "Calendar"], ["routes", `Routes ${planned.length}`], ["unplanned", `Not planned ${unplanned.length}`], ["leave", `Not taking down ${d.leaveUp.length}`], ["done", `Done ${done.length}`], ...(d.skipped.length ? [["skipped", `Never installed ${d.skipped.length}`]] : [])] as [Tab, string][]).map(([k, l]) => (
+        {([["calendar", "Calendar"], ["routes", `Routes ${planned.length}`], ["requests", "Requests"], ["unplanned", `Not planned ${unplanned.length}`], ["leave", `Not taking down ${d.leaveUp.length}`], ["done", `Done ${done.length}`], ...(d.skipped.length ? [["skipped", `Never installed ${d.skipped.length}`]] : [])] as [Tab, string][]).map(([k, l]) => (
           <button key={k} onClick={() => { setTab(k); setOnlyDay(""); }} className={`h-10 shrink-0 rounded-full px-4 text-sm font-semibold ${tab === k ? "bg-[#112E5B] text-white" : "border border-slate-300 bg-white text-slate-700"}`}>{l}</button>
         ))}
         {tab === "routes" && (
@@ -187,6 +187,8 @@ export default function TakedownPage() {
           {d.leaveUp.map((r) => <StopCard key={r.id} r={r} leads={[]} note={r.why} />)}
         </div>
       )}
+
+      {tab === "requests" && <RequestsTab onChanged={load} />}
 
       {tab === "skipped" && (
         <div className="space-y-1">
@@ -673,3 +675,56 @@ const IconBtn = ({ children, onClick, label }: { children: React.ReactNode; onCl
 );
 const Empty = ({ text }: { text: string }) => <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">{text}</div>;
 void NAVY;
+
+type ReqCheck = { rows: { row: string; request: string; want: string; lead?: string; leadPick?: string; ok: boolean;
+  houses: { client: string; lead?: string; date?: string; stop?: number; of?: number; start?: string; ok: boolean; why: string }[] }[];
+  planAt: number; leads: { id: string; name: string }[] };
+
+/** Each row of the office's "Takedown Requests" sheet tab, checked against the saved routes. */
+function RequestsTab({ onChanged }: { onChanged: () => void }) {
+  const [c, setC] = useState<ReqCheck | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api<ReqCheck>("/api/takedown/requests").then(setC).catch((e) => setErr(e.message)); }, []);
+  const post = (b: object) => { setBusy(true); return api<ReqCheck>("/api/takedown/requests", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((x) => { setC(x); onChanged(); }).catch((e) => setErr(e.message)).finally(() => setBusy(false)); };
+  if (err) return <p className="text-sm text-red-700">{err}</p>;
+  if (!c) return <p className="text-sm text-slate-500">Checking every request against the routes…</p>;
+  const wrong = c.rows.filter((r) => !r.ok).length;
+  const day = (x?: string) => x ? new Date(x + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "";
+  const time = (x?: string) => { if (!x) return ""; const h = Number(x.slice(0, 2)); return `${h % 12 || 12}:${x.slice(3, 5)} ${h < 12 ? "AM" : "PM"}`; };
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-slate-600">From the “Takedown Requests” tab of your sheet. {wrong ? <b className="text-red-700">{wrong} not met.</b> : <b className="text-emerald-700">Every request is met.</b>}</p>
+        <button disabled={busy} onClick={() => post({ replan: true })} className="h-10 rounded-lg bg-[#112E5B] px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Planning…" : "Plan again to meet every request"}</button>
+      </div>
+      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-2">Sheet row</th><th className="px-3 py-2">Asked</th><th className="px-3 py-2">Lead</th><th className="px-3 py-2">Day</th><th className="px-3 py-2">Stop</th><th className="px-3 py-2">Start</th><th className="px-3 py-2">Check</th><th className="px-3 py-2">Set lead</th></tr></thead>
+          <tbody>
+            {c.rows.map((r) => {
+              const hs = r.houses.length ? r.houses : [{ client: "", ok: false, why: "No takedown customer matches this name" } as ReqCheck["rows"][number]["houses"][number]];
+              return hs.map((h, i) => (
+                <tr key={r.row + i} className="border-t border-slate-100 align-top">
+                  <td className="px-3 py-2"><b>{r.row}</b>{h.client && h.client.toLowerCase() !== r.row.toLowerCase() && <div className="text-xs text-slate-500">{h.client}</div>}</td>
+                  <td className="px-3 py-2">{r.request}{r.want && <div className="text-xs text-slate-500">{r.want}</div>}</td>
+                  <td className="px-3 py-2">{h.lead ?? "-"}</td>
+                  <td className="px-3 py-2 whitespace-nowrap">{day(h.date) || "-"}</td>
+                  <td className="px-3 py-2 whitespace-nowrap">{h.stop ? `${h.stop} of ${h.of}` : "-"}</td>
+                  <td className="px-3 py-2 whitespace-nowrap">{time(h.start) || "-"}</td>
+                  <td className={`px-3 py-2 font-semibold ${h.ok ? "text-emerald-700" : "text-red-700"}`}>{h.ok ? "Correct" : "Wrong"}<div className="text-xs font-normal text-slate-500">{h.why}</div></td>
+                  <td className="px-3 py-2">{i === 0 && (
+                    <select disabled={busy} value={r.leadPick ?? ""} onChange={(e) => post({ row: r.row, lead: e.target.value, replan: true })} className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm">
+                      <option value="">Any lead</option>
+                      {c.leads.map((l) => <option key={l.id} value={l.name}>{l.name}</option>)}
+                    </select>)}</td>
+                </tr>
+              ));
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-slate-500">Picking a lead here saves it in the app (the sheet isn't changed) and plans again. Houses already started or done stay where they are.</p>
+    </div>
+  );
+}

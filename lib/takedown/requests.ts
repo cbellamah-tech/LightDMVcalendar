@@ -11,8 +11,9 @@ import { FIRST_DAY } from "./constants";
      inside that window (a set date is kept exactly), and not before a set time.
    - "first thing": first house of the day. "close to first thing": first or second.
    - a crew lead's name: that lead does it.
-   - anything else ("new siding"): shown to the crew as the customer's request. "Do not retarget" is about ads and is
-     left out. */
+   - "new siding" (or paint, gutters, roof): the crew is told to take care not to damage it.
+   - "do not retarget": taken down as usual, then no marketing afterward (no ads, texts or yard sign).
+   - anything else: shown to the crew as the customer's request. */
 
 export type Req = {
   after?: string; before?: string;    // yyyy-mm-dd window, inclusive
@@ -20,9 +21,14 @@ export type Req = {
   first?: boolean; early?: boolean;
   lead?: string;                      // lead id
   note?: string;                      // shown to the crew
+  careful?: string;                   // something the crew must not damage ("new siding")
+  noMarketing?: boolean;              // "do not retarget": take it down, then no ads, texts or yard sign
   text: string;                       // the request as written (office view)
 };
 type Row = { name: string; text: string; extra: string };
+// The office's own additions to a sheet row (kv only, never the repo): { match: the row's column A, add: text such as a lead's name }.
+const EXTRA = "ldmv:td:requestsExtra";
+export type Extra = { match: string; add: string };
 
 const CACHE = "ldmv:td:requests";
 const FOUND = "ldmv:td:requestsSheet";
@@ -75,7 +81,7 @@ export function parseReq(raw: string, leads: { id: string; name: string }[]): Re
   if ((m = t.match(/\b(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\b/))) { const d = ymd(y, +m[1], +m[2]); r.after = d; r.before = d; }
   else if ((m = t.match(/first week of (\w+)/))) { const k = mon(m[1]); if (k) { r.after = k === 1 ? FIRST_DAY : ymd(y, k, 1); r.before = ymd(y, k, 9); } }
   else if ((m = t.match(/\bmid(?:dle of|-)? ?(\w+)/))) { const k = mon(m[1]); if (k) { r.after = ymd(y, k, 11); r.before = ymd(y, k, 20); } }
-  else if ((m = t.match(/\bend of (\w+)/))) { const k = mon(m[1]); if (k) { r.after = ymd(y, k, lastDay(y, k) - 9); r.before = ymd(y, k, lastDay(y, k)); } }
+  else if ((m = t.match(/\bend of (\w+)/))) { const k = mon(m[1]); if (k) { r.after = ymd(y, k, lastDay(y, k) - 6); r.before = ymd(y, k, lastDay(y, k)); } }
   else if ((m = t.match(/\bafter (\w+) (\d{1,2})\b/))) { const k = mon(m[1]); if (k) r.after = ymd(y, k, +m[2] + 1); }
   else if ((m = t.match(/\bbefore (\w+) (\d{1,2})\b/))) { const k = mon(m[1]); if (k) r.before = ymd(y, k, +m[2] - 1); }
   if ((m = t.match(/\bafter (\d{1,2})(?::(\d{2}))? ?(am|pm)\b/))) { let h = +m[1]; if (m[3] === "pm" && h < 12) h += 12; r.notBefore = `${String(h).padStart(2, "0")}:${m[2] ?? "00"}`; }
@@ -83,17 +89,22 @@ export function parseReq(raw: string, leads: { id: string; name: string }[]): Re
   else if (/\bfirst thing\b/.test(t)) r.first = true;
   const lead = leads.find((l) => new RegExp(`\\b${l.name.toLowerCase()}\\b`).test(t));
   if (lead) r.lead = lead.id;
+  if (/\b(do not|don't|dont|no) re-?target/.test(t)) r.noMarketing = true;
+  if ((m = t.match(/\bnew (siding|paint|gutters?|roof|trim|shutters)\b/))) r.careful = `new ${m[1]}`;
   const timing = r.after || r.before || r.notBefore || r.first || r.early;
-  if (!timing && !/do not retarget|don't retarget/.test(t) && t) r.note = raw.trim();
+  if (!timing && !r.noMarketing && !r.careful && t) r.note = raw.trim();
   return r;
 }
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
 
-/** Requests by stop id. A row that names a crew lead (in any column) goes to that lead. */
-export async function requestsFor(stops: { id: string; client: string }[], leads: { id: string; name: string }[]): Promise<Map<string, Req>> {
+export type RowHit = { name: string; text: string; ids: string[]; req: Req | null };
+
+/** Every sheet row with the house it matched (none when the name fits no one, or more than one customer). */
+export async function requestRows(stops: { id: string; client: string }[], leads: { id: string; name: string }[]): Promise<RowHit[]> {
   const rows = await readRows();
-  const out = new Map<string, Req>();
+  const extra = (await kvGet<Extra[]>(EXTRA)) ?? [];
+  const out: RowHit[] = [];
   const people = stops.map((s) => ({ s, n: norm(s.client).split(" ") }));
   for (const row of rows) {
     // "Pat Sample first thing": the request can follow the name in column A.
@@ -106,9 +117,19 @@ export async function requestsFor(stops: { id: string; client: string }[], leads
     let hits = people.filter((p) => p.n.includes(last) && (!first || p.n.includes(first)));
     if (!hits.length && first) hits = people.filter((p) => p.n[p.n.length - 1] === last && p.n[0]?.[0] === first[0]);
     if (!hits.length) hits = people.filter((p) => p.n[p.n.length - 1] === last);
-    if (hits.length !== 1 && !(hits.length > 1 && hits.every((h) => norm(h.s.client) === norm(hits[0].s.client)))) continue;
-    const req = parseReq(`${text} ${row.extra}`.trim(), leads);
-    for (const h of hits) out.set(h.s.id, req);
+    const ok = hits.length === 1 || (hits.length > 1 && hits.every((h) => norm(h.s.client) === norm(hits[0].s.client)));
+    const add = extra.filter((e) => norm(e.match) && norm(e.match) === norm(row.name)).map((e) => e.add).join(" ");
+    const req = parseReq(`${text} ${row.extra} ${add}`.trim(), leads);
+    out.push({ name: row.name, text: row.text, ids: ok ? hits.map((h) => h.s.id) : [], req: ok ? req : null });
   }
+  return out;
+}
+export const setRequestExtras = (x: Extra[]) => kvSet(EXTRA, x);
+export const getRequestExtras = async () => (await kvGet<Extra[]>(EXTRA)) ?? [];
+
+/** Requests by stop id. A row that names a crew lead (in any column) goes to that lead. */
+export async function requestsFor(stops: { id: string; client: string }[], leads: { id: string; name: string }[]): Promise<Map<string, Req>> {
+  const out = new Map<string, Req>();
+  for (const r of await requestRows(stops, leads)) if (r.req) for (const id of r.ids) out.set(id, r.req);
   return out;
 }
