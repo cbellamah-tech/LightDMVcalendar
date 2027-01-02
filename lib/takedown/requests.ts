@@ -103,7 +103,7 @@ export type RowHit = { name: string; text: string; ids: string[]; req: Req | nul
 /** Every sheet row with the house it matched (none when the name fits no one, or more than one customer). */
 export async function requestRows(stops: { id: string; client: string }[], leads: { id: string; name: string }[]): Promise<RowHit[]> {
   const rows = await readRows();
-  const extra = (await kvGet<Extra[]>(EXTRA)) ?? [];
+  const extra = await seedExtras(rows);
   const out: RowHit[] = [];
   const people = stops.map((s) => ({ s, n: norm(s.client).split(" ") }));
   for (const row of rows) {
@@ -123,6 +123,21 @@ export async function requestRows(stops: { id: string; client: string }[], leads
     out.push({ name: row.name, text: row.text, ids: ok ? hits.map((h) => h.s.id) : [], req: ok ? req : null });
   }
   return out;
+}
+/* One-time office instruction (chris, 2027-01-02): the row asking for "1/4 ... after 10 am" goes to Gary. Kept as a
+   lead pick in the app (the Requests tab shows it and can change it), matched by the request, never by a name. */
+const SEEDS: { when: RegExp; add: string; flag: string }[] = [{ when: /^\s*1\/4\b.*after 10\s*am/i, add: "Gary", flag: "ldmv:td:seed:jan4-10am" }];
+async function seedExtras(rows: Row[]): Promise<Extra[]> {
+  let extra = (await kvGet<Extra[]>(EXTRA)) ?? [];
+  for (const sd of SEEDS) {
+    if (await kvGet<boolean>(sd.flag)) continue;
+    const hit = rows.filter((r) => sd.when.test(r.text));
+    if (hit.length !== 1) continue;
+    if (!extra.some((e) => e.match.toLowerCase() === hit[0].name.toLowerCase())) extra = [...extra, { match: hit[0].name, add: sd.add }];
+    await kvSet(EXTRA, extra);
+    await kvSet(sd.flag, true);
+  }
+  return extra;
 }
 export const setRequestExtras = (x: Extra[]) => kvSet(EXTRA, x);
 export const getRequestExtras = async () => (await kvGet<Extra[]>(EXTRA)) ?? [];
