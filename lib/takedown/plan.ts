@@ -96,12 +96,23 @@ export async function overview() {
     kvGetMany<{ completedAt?: number; arrivedAt?: number; gpsArriveAt?: number; gpsLeftAt?: number; items: Record<string, { counts?: Record<string, number>; photos?: string[] }> }>(route.map((x) => `ldmv:check:${x.id}`)),
     points(route),
   ]);
+  // Houses still off the map: a long lookup runs in the background (every way of writing the address, Google
+  // when a key is set), then the plan runs again with the new points. Pages never wait on it.
+  const lost = route.filter((_, i) => !pts[i]).map((x) => x.address).filter(Boolean);
+  if (lost.length) {
+    const { laterOnce } = await import("../background");
+    await laterOnce("td-geo", async () => {
+      const { geocodeHard } = await import("../tracker");
+      if (await geocodeHard(lost, 200_000).catch(() => 0)) await makePlan({ replan: true, start: plan.start, days: 45, by: "New map points" });
+    }, 30 * 60_000);
+  }
+  const { addressProblem } = await import("../addressClean");
   const rows = route.map((x, i) => {
     const c = checks[i];
     const picked = c?.items?.["td-lines"]?.counts ?? {};
     const need = x.lines.filter((l) => l.action !== "stays");
     return {
-      ...publicStop(x), slot: slot.get(x.id) ?? null, pt: pts[i],
+      ...publicStop(x), slot: slot.get(x.id) ?? null, pt: pts[i], mapIssue: pts[i] ? null : addressProblem(x.address) ?? "Not found",
       done: !!c?.completedAt, started: !!(c?.arrivedAt || c?.gpsArriveAt), times: timesOf(c), photos: c?.items?.["takedown-photos"]?.photos?.length ?? 0,
       picked: need.filter((l) => (picked[l.key] ?? 0) >= l.qty).length, toPick: need.length,
     };

@@ -69,7 +69,11 @@ async function fromCrm(range: { from: string; to: string }): Promise<Raw[] | nul
     for (const i of d.invoices) if (i.status !== "void") for (const jid of i.jobIds) invByJob.set(jid, [...(invByJob.get(jid) ?? []), i]);
     return jobs.filter((j) => { const s = j.startDate || j.createdAt.slice(0, 10); return s >= range.from && s <= range.to; }).map((j) => {
       const c = cs.get(j.clientId);
-      const p = c?.properties.find((x) => x.id === j.propertyId) || c?.properties[0];
+      const p0 = c?.properties.find((x) => x.id === j.propertyId) || c?.properties[0];
+      // A job address with no city or ZIP ("12 Elm place (neighbors house)"): take them from the client's
+      // billing address or another of their houses, so it can be found on the map.
+      const other = [c?.billing, ...(c?.properties ?? [])].find((x) => x && x.zip && x !== p0);
+      const p = p0 && !p0.zip && !p0.city && other ? { ...p0, street1: (p0.street1 || "").replace(/\s*\(.*?\)\s*/g, " ").trim(), city: other.city, state: other.state, zip: other.zip } : p0;
       const inv = (invByJob.get(j.id) ?? []).flatMap((i) => i.items);
       return {
         jobberJobId: j.importedFrom!.slice(7), jobNumber: j.num, crmJobId: j.id, crmClientId: c?.id,

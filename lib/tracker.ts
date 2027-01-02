@@ -68,7 +68,7 @@ export async function savePing(crew: string, p: { lat: number; lng: number; acc?
 
 // ---------- addresses to map points ----------
 
-type Geo = P | { miss: true; at: number; hard?: boolean };
+type Geo = P | { miss: true; at: number; hard?: boolean | number };
 
 /** Map points already known for these addresses (one database read). */
 export async function geoFor(addresses: string[]): Promise<(P | null)[]> {
@@ -95,26 +95,59 @@ export async function geocodeMissing(addresses: string[], budgetMs = 20_000) {
   return n;
 }
 
-/** Every address still without a point, tried harder (the takedown planner): Census, then OpenStreetMap, then
-    OpenStreetMap with the street name and ZIP only (no house number), marked approx. Old misses are retried. */
+import { addressProblem, addressVariants } from "./addressClean";
+export { addressProblem, addressVariants };
+
+const inDMV = (p: P) => p.lat > 37.8 && p.lat < 39.9 && p.lng > -78.6 && p.lng < -76.3;
+
+async function google(address: string): Promise<(P & { approx?: boolean }) | null> {
+  const key = process.env.GOOGLE_MAPS_KEY?.trim();
+  if (!key) return null;
+  const u = new URL("https://maps.googleapis.com/maps/api/geocode/json");
+  u.searchParams.set("address", address);
+  u.searchParams.set("components", "country:US");
+  u.searchParams.set("bounds", "37.8,-78.6|39.9,-76.3");
+  u.searchParams.set("key", key);
+  const d = await (await fetch(u, { signal: AbortSignal.timeout(8000) })).json();
+  const r = d?.results?.[0];
+  if (!r?.geometry?.location) return null;
+  const types: string[] = r.types ?? [];
+  if (!types.some((t) => ["street_address", "premise", "subpremise", "route"].includes(t))) return null; // a ZIP or town isn't a house
+  return { lat: r.geometry.location.lat, lng: r.geometry.location.lng, ...(types.includes("route") && !types.includes("street_address") ? { approx: true } : {}) };
+}
+
+/** Every address still without a point, tried harder (the takedown planner): each clean way of writing it with
+    Google (when a key is set), Census and OpenStreetMap, then the street and ZIP only, marked approx. */
 export async function geocodeHard(addresses: string[], budgetMs = 20_000) {
   const started = Date.now();
   const list = [...new Set(addresses.filter((a) => a && a.length > 5))];
   const known = await kvGetMany<Geo>(list.map(GEO));
   let n = 0;
+  const wait = () => new Promise((r) => setTimeout(r, 1100));
   for (let i = 0; i < list.length; i++) {
     const k = known[i];
     if (k && "lat" in k) continue;
-    if (k && Date.now() - k.at < 6 * 3600_000 && (k as { hard?: boolean }).hard) continue; // tried hard in the last 6 hours
+    if (k && Date.now() - k.at < 6 * 3600_000 && (k as { hard?: number | boolean }).hard === 2) continue; // tried this way in the last 6 hours
     if (Date.now() - started > budgetMs) break;
     const a = list[i];
-    const zip = a.match(/\b(\d{5})\b(?!.*\d{5})/)?.[1];
-    const street = a.split(",")[0].replace(/^\s*\d+[a-z]?\s+/i, "").trim();
-    let hit: (P & { approx?: boolean }) | null = (await census(a).catch(() => null)) ?? (await osm(a).catch(() => null));
-    if (!hit && zip && street) { await new Promise((r) => setTimeout(r, 1100)); const h = await osm(`${street}, ${zip}`).catch(() => null); if (h) hit = { ...h, approx: true }; }
-    await kvSet(GEO(a), hit ?? { miss: true, at: Date.now(), hard: true });
+    if (addressProblem(a) === "No house number") { await kvSet(GEO(a), { miss: true, at: Date.now(), hard: 2 }); continue; }
+    let hit: (P & { approx?: boolean }) | null = null;
+    for (const v of addressVariants(a)) {
+      for (const f of [google, census, osm]) {
+        const h = await f(v).catch(() => null);
+        if (h && inDMV(h)) { hit = h; break; }
+        if (f === osm) await wait();
+      }
+      if (hit || Date.now() - started > budgetMs) break;
+    }
+    if (!hit) {
+      const v = addressVariants(a);
+      const z = a.match(/\b(\d{5})\b(?!.*\d{5})/)?.[1];
+      const street = (v[0] ?? a).split(",")[0].replace(/^\s*\d+[a-z]?\s+/i, "").trim();
+      if (z && street) { const h = await osm(`${street}, ${z}`).catch(() => null); if (h && inDMV(h)) hit = { ...h, approx: true }; await wait(); }
+    }
+    await kvSet(GEO(a), hit ?? { miss: true, at: Date.now(), hard: 2 });
     if (hit) n++;
-    await new Promise((r) => setTimeout(r, 1100));
   }
   return n;
 }
